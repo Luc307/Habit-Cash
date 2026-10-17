@@ -2,7 +2,7 @@
   "cli": { "appVersionSource": "remote" },
   "build": {
     "development": { "developmentClient": true, "distribution": "internal" },
-    "preview": { "distribution": "internal" },
+    "preview": { "distribution": "internal", "developmentClient": false },
     "production": { "autoIncrement": true }
   },
   "submit": { "production": {} }

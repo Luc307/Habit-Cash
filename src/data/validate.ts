@@ -1,3 +1,4 @@
+import { CATEGORIES, CATEGORY_COLORS } from '../domain/categories';
 import { AXES, dateAt, dayStart, addDays, validDate, versionAt, type State } from '../domain/model';
 
 export function parseBackup(text: string): State {
@@ -15,19 +16,19 @@ export function parseBackup(text: string): State {
   const versions = (rows: any[], check: (row: any) => boolean) => Array.isArray(rows) && rows.length > 0 && rows.every((v, i) => validDate(v.from) && (!i || rows[i - 1].from < v.from) && check(v));
   for (const c of s.categories) if (!string(c.name) || c.name.trim().length > 80 || !versions(c.versions, v => AXES.includes(v.axis))) fail();
   const categoryIds = new Set(s.categories.map((c: any) => c.id));
-  for (const i of s.items) if (!['habit', 'task'].includes(i.kind) || !string(i.title) || !i.title.trim() || i.title.length > 80 || !time(i.created) || (i.due !== null && !validDate(i.due)) || !versions(i.versions, v => categoryIds.has(v.category) && !!versionAt(s.categories.find((c: any) => c.id === v.category).versions, v.from) && (v.due === undefined || v.due === null || validDate(v.due)) && typeof v.archived === 'boolean' && Array.isArray(v.days) && v.days.every((d: number) => Number.isInteger(d) && d >= 0 && d < 7) && (i.kind !== 'habit' || v.days.length > 0))) fail();
-  if (s.items.filter((i: any) => i.kind === 'habit' && !i.versions.at(-1).archived).length > 10) fail();
+  for (const i of s.items) if (!['habit', 'task'].includes(i.kind) || !string(i.title) || !i.title.trim() || i.title.length > 80 || !time(i.created) || (i.deleted !== undefined && typeof i.deleted !== 'boolean') || (i.due !== null && !validDate(i.due)) || !versions(i.versions, v => categoryIds.has(v.category) && !!versionAt(s.categories.find((c: any) => c.id === v.category).versions, v.from) && (v.due === undefined || v.due === null || validDate(v.due)) && (v.kind === undefined || ['habit', 'task'].includes(v.kind)) && (v.reward === undefined || [5, 12, 20].includes(v.reward)) && (v.color === undefined || CATEGORY_COLORS.includes(v.color)) && typeof v.archived === 'boolean' && Array.isArray(v.days) && v.days.every((d: number) => Number.isInteger(d) && d >= 0 && d < 7) && ((v.kind ?? i.kind) !== 'habit' || v.days.length > 0))) fail();
+  if (s.items.filter((i: any) => i.kind === 'habit' && !i.deleted && !i.versions.at(-1).archived).length > 10) fail();
   const itemIds = new Set(s.items.map((i: any) => i.id));
   let previousEnd = 0;
   for (const r of s.runs) {
-    if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.version !== 1 || r.rules.initial !== 100 || r.rules.hourly !== .5 || r.rules.gain !== 6 || r.rules.cap !== 24) fail();
+    if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || r.rules.version === 2 && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
     previousEnd = r.ended ?? Infinity;
   }
   const runIds = new Set(s.runs.map((r: any) => r.id));
   const seen = new Set<string>();
   for (const c of s.completions) {
-    if (!itemIds.has(c.item) || !validDate(c.date) || !time(c.at) || c.date !== dateAt(c.at, s.zone) || (c.undone !== null && (!time(c.undone) || c.undone < c.at || c.undone > s.lastSeen)) || (c.run !== null && !runIds.has(c.run))) fail();
-    if (!c.undone) { const item = s.items.find((i: any) => i.id === c.item); const key = `${c.item}/${item.kind === 'habit' ? c.date : 'task'}`; if (seen.has(key)) fail(); seen.add(key); }
+    if ((c.kind !== undefined && !['habit', 'task'].includes(c.kind)) || (c.reward !== undefined && ![5, 12, 20].includes(c.reward)) || !itemIds.has(c.item) || !validDate(c.date) || !time(c.at) || c.date !== dateAt(c.at, s.zone) || (c.undone !== null && (!time(c.undone) || c.undone < c.at || c.undone > s.lastSeen)) || (c.run !== null && !runIds.has(c.run))) fail();
+    if (!c.undone) { const item = s.items.find((i: any) => i.id === c.item); const key = `${c.item}/${(c.kind ?? item.kind) === 'habit' ? c.date : 'task'}`; if (seen.has(key)) fail(); seen.add(key); }
     const runIndex = s.runs.findIndex((r: any) => r.id === c.run), run = s.runs[runIndex];
     // Undo can reveal a zero before a later recorded completion. Keep that audit record with zero gain.
     if (run && (c.at < run.start || (s.runs[runIndex + 1] && c.at > s.runs[runIndex + 1].start))) fail();
@@ -36,9 +37,15 @@ export function parseBackup(text: string): State {
   for (const p of s.plans) {
     if (!validDate(p.date) || planDates.has(p.date) || p.zone !== s.zone || !time(p.start) || !time(p.end) || p.start !== dayStart(p.date, s.zone) || p.end !== dayStart(addDays(p.date, 1), s.zone) || !Array.isArray(p.entries)) fail();
     planDates.add(p.date); const ids = new Set();
-    for (const e of p.entries) { if (!itemIds.has(e.item) || s.items.find((i: any) => i.id === e.item).kind !== 'habit' || !categoryIds.has(e.category) || !versionAt(s.categories.find((c: any) => c.id === e.category).versions, p.date) || !AXES.includes(e.axis) || ids.has(e.item)) fail(); ids.add(e.item); }
+    for (const e of p.entries) {
+      const item = s.items.find((i: any) => i.id === e.item), version: any = item && versionAt(item.versions, p.date);
+      if (!item || (version?.kind ?? item.kind) !== 'habit' || !categoryIds.has(e.category) || !versionAt(s.categories.find((c: any) => c.id === e.category).versions, p.date) || !AXES.includes(e.axis) || ids.has(e.item)) fail();
+      ids.add(e.item);
+    }
   }
   if (s.items.some((i: any) => i.created > s.lastSeen) || s.completions.some((c: any) => c.at > s.lastSeen)) fail();
+  if (s.preferences?.categoryColors !== undefined && (!s.preferences.categoryColors || typeof s.preferences.categoryColors !== 'object' || Array.isArray(s.preferences.categoryColors) || Object.entries(s.preferences.categoryColors).some(([key, value]) => !CATEGORIES.some(c => c.id === key) || !CATEGORY_COLORS.includes(value as string)))) fail();
+  for (const key of ['sounds', 'haptics']) if (s.preferences?.[key] !== undefined && typeof s.preferences[key] !== 'boolean') fail();
   // Whitelist persisted user data: imported purchase/consent flags never enter the app.
-  return { schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all' } };
+  return { schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all', ...(s.preferences?.sounds !== undefined ? { sounds: s.preferences.sounds } : {}), ...(s.preferences?.haptics !== undefined ? { haptics: s.preferences.haptics } : {}), ...(s.preferences?.categoryColors ? { categoryColors: s.preferences.categoryColors } : {}) } };
 }

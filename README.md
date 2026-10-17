@@ -17,6 +17,43 @@ Prüfen: `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run typecheck`.
 Native Development Builds sind in `eas.json` vorbereitet. Geräteabnahme sowie
 Werbung und Store-Käufe sind noch kein freigegebener kommerzieller Release.
 
+## Lokaler Offline-MVP und Datenreset
+
+Die installierte Handy-App speichert Habits, Tasks, Kategorien, Einstellungen und
+Verlauf ausschließlich in ihrer lokalen SQLite-Datenbank. Kein Konto, Backend,
+Cloud-Sync oder Analytics. Berechnungen nach Tagen ohne Internet laufen mit der
+Gerätezeit; neue Einträge und Abschlüsse werden auch offline sofort gespeichert.
+Manueller Export/Import und Teilen bleiben ausdrückliche Nutzeraktionen.
+Systembackups des Betriebssystems können App-Daten enthalten.
+
+Mit dem Reset vom 17.10.2026 wird der bisherige lokale Datenbestand beim ersten
+Start dieser Version atomar durch den leeren Ausgangszustand ersetzt, einschließlich
+eigener Kategorien und Einstellungen. Die vier Standardkategorien bleiben verfügbar.
+Eine lokale Speichergeneration verhindert erneutes Löschen bei weiteren Starts.
+Danach gespeicherte oder ausdrücklich importierte Daten bleiben erhalten.
+Bereits exportierte Dateien und Daten auf Geräten ohne diese Version werden durch
+die Codeänderung nicht gelöscht. Spätere Resets: Settings → Delete all local data.
+
+Für einen Start ohne Entwicklungsserver einen eigenständigen Preview-Build installieren:
+
+```powershell
+npx.cmd eas-cli@latest build --platform android --profile preview
+# Auf registrierten iPhones entsprechend: --platform ios --profile preview
+```
+
+Das Preview-Profil enthält das JavaScript-Bundle und verwendet keinen Development
+Client. Expo Go und `npm start` ersetzen diesen Offline-Nachweis nicht. Die
+Browser-Vorschau speichert separat in IndexedDB; ein Offline-Kaltstart der Website
+ist nicht Teil des mobilen MVP.
+
+Geräteabnahme: Preview installieren, Flugmodus aktivieren, App starten, Habit und
+Task anlegen/abschließen, App vollständig schließen und erneut öffnen. Einträge,
+Verlauf und Einstellungen müssen erhalten bleiben. Anschließend Gerät neu starten
+und weiterhin im Flugmodus prüfen. Dieser echte Gerätetest steht noch aus.
+
+Grundlagen: [SQLite in SDK 57](https://docs.expo.dev/versions/v57.0.0/sdk/sqlite/)
+und [interne EAS-Builds](https://docs.expo.dev/build/internal-distribution/).
+
 ## Abhaengigkeiten und Sicherheitsmeldungen
 
 Stand: 16.10.2026, Expo SDK 57. Nach der MVP-Implementierung meldet `npm audit`

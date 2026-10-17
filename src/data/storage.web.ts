@@ -1,4 +1,5 @@
-import { emptyState, type State } from '../domain/model';
+import type { State } from '../domain/model';
+import { restoreState, storedState } from './persistence';
 
 let database: Promise<IDBDatabase> | null = null;
 function db() {
@@ -12,12 +13,7 @@ function db() {
   return database;
 }
 export async function load(): Promise<State> {
-  const database = await db();
-  return new Promise((resolve, reject) => {
-    const request = database.transaction('state').objectStore('state').get('app');
-    request.onsuccess = () => resolve(request.result ?? emptyState());
-    request.onerror = () => reject(request.error);
-  });
+  return transact(state => state);
 }
 export async function transact(change: (state: State) => State): Promise<State> {
   const database = await db();
@@ -27,7 +23,7 @@ export async function transact(change: (state: State) => State): Promise<State> 
     let next: State, failure: unknown;
     const request = store.get('app');
     request.onsuccess = () => {
-      try { next = change(request.result ?? emptyState()); store.put(next, 'app'); }
+      try { next = change(restoreState(request.result)); store.put(storedState(next), 'app'); }
       catch (error) { failure = error; transaction.abort(); }
     };
     transaction.oncomplete = () => resolve(next);

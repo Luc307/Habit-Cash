@@ -42,7 +42,7 @@ Das sind versionierte Balanceannahmen, kein validiertes Optimum. Keine rückwirk
 | Kategorien | Mind, Body, Craft, Life vorgegeben, frei erweiterbar. Jede genau einer Radarachse zuordnen |
 | Änderungen | Planung/Kategorie-/Achsenzuordnung ab morgen; erster Setup-Plan sofort. Titel sofort änderbar. Vergangene Plan-Snapshots bleiben |
 | Archivieren | Nach Bestätigung aus künftigen Plänen entfernen; heutigen Plan und historische Abschlüsse erhalten |
-| Undo | Heutige Abschlüsse des aktiven Runs rücknehmbar; ältere/abgeschlossene Runs schreibgeschützt. Betroffene Folge chronologisch neu berechnen |
+| Undo | Heutige und vergangene Abschlüsse setzbar und rücknehmbar, auch ohne aktiven Run. Zukünftige Tage nur lesbar. Nachträge am Tagesende mit damaligem Preis buchen. Betroffene Folge chronologisch neu berechnen; beendete Runs bleiben beendet. |
 
 Undo kann bislang unbelohnten späteren Abschlüssen Budget geben oder einen früheren Nullpunkt aufdecken; Wirkung vor Bestätigung erklären. Umbenennen, Archivieren/Wiederherstellen und Run-Neustart setzen Identitäten/Budget nicht zurück. Titel trimmen, 1–80 Zeichen, keine still abgeschnittenen Eingaben.
 

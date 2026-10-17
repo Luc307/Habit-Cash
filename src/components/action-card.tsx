@@ -1,0 +1,38 @@
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+import { useFeedback } from './feedback';
+import { useStore } from '../data/store';
+import { dateAt, done, planFor, toggleCompletion, versionAt, type Item } from '../domain/model';
+import { categoryStyle } from '../domain/categories';
+import { colors, Icon, styles } from './ui';
+
+export function CategoryIcon({ categoryId, tint }: { categoryId: string; tint?: string }) {
+  const { state } = useStore();
+  const category = categoryStyle(state?.categories.find(c => c.id === categoryId));
+  const color = tint ?? state?.preferences.categoryColors?.[category.id] ?? category.color;
+  return <View accessibilityLabel={category.name} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: `${color}25`, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 25, lineHeight: 32 }}>{category.icon}</Text></View>;
+}
+
+export function ActionCard({ item, categoryId, date, onComplete }: { item: Item; categoryId?: string; date?: string; onComplete?: () => void }) {
+  const { state, now, busy, act } = useStore();
+  const feedback = useFeedback();
+  if (!state) return null;
+  const today = dateAt(now, state.zone), selectedDate = date ?? today, version = versionAt(item.versions, selectedDate) ?? item.versions.at(-1)!;
+  const kind = version.kind ?? item.kind, readOnly = selectedDate > today;
+  const category = categoryStyle(state.categories.find(c => c.id === (categoryId ?? version.category)));
+  const tint = version.color ?? state.preferences.categoryColors?.[category.id] ?? category.color;
+  const checked = !!done(state, item, selectedDate);
+  const disabled = busy || readOnly || (!checked && (version.archived || (kind === 'habit' && !planFor(state, selectedDate).entries.some(e => e.item === item.id))));
+  return <View style={[styles.tile, { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: `${tint}50`, opacity: checked ? .5 : 1 }]}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderTopRightRadius: 7, borderBottomLeftRadius: 7, backgroundColor: `${tint}12` }} />
+    <CategoryIcon categoryId={categoryId ?? version.category} tint={tint} />
+    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center', gap: 4, opacity: pressed ? .65 : 1 })}>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>{item.title}</Text>
+      <Text style={styles.small}>{kind === 'habit' ? 'Habit' : 'Task'}</Text>
+    </Pressable>
+    <Text accessibilityLabel={`Price: ${version.reward ?? 5} dollars`} style={{ color: tint, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], marginRight: 12 }}>$ {version.reward ?? 5}</Text>
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={`${checked ? 'Undo completion of' : 'Complete'} ${item.title}`} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onComplete ?? (async () => { if (await act((s, at) => { toggleCompletion(s, item.id, at, date); })) feedback('success'); })} style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .45 : pressed ? .65 : 1 })}>
+      <View style={{ width: 26, height: 28, borderWidth: 1.5, borderColor: disabled && !checked ? colors.divider : tint, borderRadius: 4, backgroundColor: checked ? tint : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{checked && <Icon name="Check" color={colors.background} />}</View>
+    </Pressable>
+  </View>;
+}

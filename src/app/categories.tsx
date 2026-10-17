@@ -1,10 +1,16 @@
-import { useState } from 'react';
-import { View } from 'react-native';
-import { Button, Copy, Divider, Field, Heading, Screen, styles } from '../components/ui';
+import { Pressable, View } from 'react-native';
+import { CategoryIcon } from '../components/action-card';
+import { Copy, Divider, Heading, Icon, Screen, colors, styles } from '../components/ui';
 import { useStore } from '../data/store';
-import { AXES, saveCategory, type Axis } from '../domain/model';
+import { CATEGORY_COLORS, categoryChoices } from '../domain/categories';
+
 export default function Categories() {
   const { state, busy, act } = useStore();
-  const [name, setName] = useState(''), [axis, setAxis] = useState<Axis>('Mind'), [id, setId] = useState<string>();
-  return <Screen back title="Categories"><Divider />{state?.categories.map(c => <Button key={c.id} onPress={() => { setId(c.id); setName(c.name); setAxis(c.versions.at(-1)!.axis); }}>{c.name} · {c.versions.at(-1)!.axis}</Button>)}<Heading>{id ? 'Edit category' : 'New category'}</Heading><Field label="Category name" value={name} onChangeText={setName} /><Copy>Radar axis</Copy><View style={styles.row}>{AXES.map(a => <Button key={a} selected={axis === a} onPress={() => setAxis(a)}>{a}</Button>)}</View><Copy small>Axis changes begin tomorrow after your first run. Historical plans keep their original axis.</Copy><Button disabled={busy} onPress={async () => { if (await act((s, at) => saveCategory(s, name, axis, at, id))) { setName(''); setId(undefined); } }}>Save category</Button>{id && <Button quiet onPress={() => { setId(undefined); setName(''); }}>Cancel editing</Button>}</Screen>;
+  return <Screen back title="Categories"><Divider />{state && categoryChoices(state.categories).map(category => {
+    const selected = state.preferences.categoryColors?.[category.id] ?? category.color;
+    return <View key={category.id} style={{ gap: 12 }}>
+      <View style={styles.row}><CategoryIcon categoryId={category.categoryId} /><Heading>{category.name}</Heading></View>
+      <View style={styles.row}>{CATEGORY_COLORS.map(color => <Pressable key={color} accessibilityRole="radio" accessibilityLabel={`${category.name}: ${color}`} aria-checked={selected === color} accessibilityState={{ checked: selected === color, disabled: busy }} disabled={busy} onPress={() => { void act(s => { s.preferences.categoryColors = { ...s.preferences.categoryColors, [category.id]: color }; }); }} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 12, backgroundColor: `${color}25`, borderWidth: 1, borderColor: selected === color ? color : colors.divider, alignItems: 'center', justifyContent: 'center', opacity: busy ? .45 : pressed ? .65 : 1 })}>{selected === color ? <Icon name="Check" color={color} /> : <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: color }} />}</Pressable>)}</View>
+    </View>;
+  })}<Copy small>Choose an icon color for each category.</Copy></Screen>;
 }

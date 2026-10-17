@@ -66,6 +66,12 @@ Nur ca. 120–180 ms Opacity/Check-Feedback, einfache Übergänge. Keine Dauersc
 
 ## Sechs aktuelle Referenzen
 
+### Startsequenz und Feedback (17.10.2026)
+
+Die ausdrücklich gewünschte Startsequenz ist eine Ausnahme von den obigen Bewegungs- und Farbregeln: einmal pro App-Sitzung etwa 4,4 Sekunden reine schwarze/weiße Linienanimation. Nach gut einer halben Sekunde Schwarz fliegt eine dicke weiße Linie von links ins Bild. Sie schießt zunächst weit nach rechts und stürzt dann steil ab; die Flugphase dauert 1520 ms: 800 ms leicht absinkender Vorlauf mit doppelter horizontaler Distanz, danach die bisherigen 720 ms Flugbewegung. Pro Sitzung leicht zufällige Kurven und ungleichmäßige Temposchübe ersetzen den perfekten Bogen. Gemeinsame Tangenten verbinden alle Kurven weich ohne eckige Knicke. Die Spitze bewegt sich weiterhin nur nach rechts/unten und trifft mit 65 Grad auf. Die Kamera lässt die Spitze vorauseilen und folgt bis zur Bodenlinie. Die gezeichnete Spur bleibt bestehen. Der Text erscheint 420 ms nach dem Aufprall (vorher 920 ms). Kräftiger kurzer Kamerastoß, asymmetrische Partikel, Schwarzschnitt, kräftiges „Save Yourself.“, Ausblenden in die normale blaue App. Keine Verläufe oder grauen Flächen; Transparenz nur beim abschließenden Fade. Kein Skip-Button. Reduce Motion zeigt nur eine kurze Titelblende. Rückkehr aus dem Hintergrund und Navigation spielen die Sequenz nicht erneut ab.
+
+Buttons und Tabs geben Haptik ohne Klicksound. Intro, gespeicherte Abschlüsse und Speicherfehler behalten ihre Sounds und Haptik. Der Intro-Aufprall verwendet Fehler-Haptik (iOS Error / Android Reject), einen tiefen Aufprallsound und einen auf die schnellere Flugphase abgestimmten Fall-Sound. Sounds und Haptik können in Settings getrennt deaktiviert werden; Einstellungen bleiben lokal gespeichert und werden im Backup erhalten. Audio bleibt im Vordergrund und respektiert den Stummschalter, soweit vom Betriebssystem unterstützt. Die Sounds sind selbst erzeugte PCM-Dateien; `node scripts/generate-sounds.cjs` reproduziert sie.
+
 | Board | Zweck |
 |---|---|
 | [app-concept.png](visuals/app-concept.png) | Hauptseiten und Typografie |

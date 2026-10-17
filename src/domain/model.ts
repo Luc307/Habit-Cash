@@ -1,15 +1,16 @@
 export const AXES = ['Mind', 'Body', 'Focus', 'Craft', 'Life'] as const;
 export type Axis = typeof AXES[number];
 export type Category = { id: string; name: string; versions: { from: string; axis: Axis }[] };
-export type Item = { id: string; kind: 'habit' | 'task'; title: string; created: number; due: string | null; versions: { from: string; days: number[]; category: string; archived: boolean; due?: string | null }[] };
+export type Item = { id: string; kind: 'habit' | 'task'; title: string; created: number; deleted?: boolean; due: string | null; versions: { from: string; days: number[]; category: string; archived: boolean; kind?: 'habit' | 'task'; reward?: number; color?: string; due?: string | null }[] };
 export type Plan = { date: string; zone: string; start: number; end: number; entries: { item: string; category: string; axis: Axis }[] };
-export const RULES = { version: 1, initial: 100, hourly: 0.5, gain: 6, cap: 24 };
-export type Run = { id: string; start: number; zone: string; rules: typeof RULES; ended: number | null };
-export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null };
-export type State = { schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; category: string } };
+export type RunRules = { version: number; initial: number; hourly: number; gain: number; cap: number };
+export const RULES: RunRules = { version: 2, initial: 100, hourly: .01, gain: 5, cap: 0 };
+export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; ended: number | null };
+export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task'; reward?: number };
+export type State = { schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
 export const id = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 export function emptyState(): State {
-  return { schema: 1, lastSeen: 0, zone: '', onboarded: false, categories: ['Mind', 'Body', 'Craft', 'Life'].map(name => ({ id: name.toLowerCase(), name, versions: [{ from: '0001-01-01', axis: name as Axis }] })), items: [], plans: [], runs: [], completions: [], preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all' } };
+  return { schema: 1, lastSeen: 0, zone: '', onboarded: false, categories: ['Mind', 'Body', 'Craft', 'Life'].map((axis, i) => ({ id: axis.toLowerCase(), name: ['Intelligence', 'Strength', 'Focus', 'Discipline'][i], versions: [{ from: '0001-01-01', axis: axis as Axis }] })), items: [], plans: [], runs: [], completions: [], preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all' } };
 }
 const formatters = new Map<string, Intl.DateTimeFormat>();
 export function dateAt(at: number, zone: string): string {
@@ -39,7 +40,7 @@ export function planFor(state: State, date: string): Plan {
   const zone = state.zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   return { date, zone, start: dayStart(date, zone), end: dayStart(addDays(date, 1), zone), entries: state.items.flatMap(item => {
     const v = versionAt(item.versions, date);
-    if (item.kind !== 'habit' || !v || v.archived || !v.days.includes(weekday(date))) return [];
+    if ((item.deleted && date >= dateAt(state.lastSeen, zone)) || !v || (v.kind ?? item.kind) !== 'habit' || v.archived || !v.days.includes(weekday(date))) return [];
     const category = state.categories.find(c => c.id === v.category)!;
     return [{ item: item.id, category: category.id, axis: versionAt(category.versions, date)!.axis }];
   }) };
@@ -54,10 +55,29 @@ export function replay(state: State, now: number): Record<string, RunResult> {
     const gains: Record<string, number> = Object.fromEntries(state.completions.filter(c => c.run === run.id && !c.undone && c.at <= now).map(c => [c.id, 0]));
     const points = [{ at, value }];
     const until = Math.min(Math.max(now, run.start), run.ended ?? Infinity);
+    let hour = hourStart(at, run.zone), hourValue = value;
     const decay = (to: number) => {
-      const zero = at + value / run.rules.hourly * 3600000;
-      if (to >= zero) { value = 0; ended = zero; at = zero; }
-      else { value -= (to - at) / 3600000 * run.rules.hourly; at = to; }
+      if (run.rules.version === 1) {
+        const zero = at + value / run.rules.hourly * 3600000;
+        if (to >= zero) { value = 0; ended = zero; at = zero; }
+        else { value -= (to - at) / 3600000 * run.rules.hourly; at = to; }
+        return;
+      }
+      if (run.upgradedAt !== undefined && at < run.upgradedAt) {
+        const boundary = Math.min(to, run.upgradedAt), zero = at + value / .5 * 3600000;
+        if (boundary >= zero) { value = 0; ended = zero; at = zero; return; }
+        value -= (boundary - at) / 3600000 * .5; at = boundary;
+        points.push({ at, value });
+        hour = hourStart(at, run.zone); hourValue = value;
+      }
+      while (at < to && ended === null) {
+        const next = Math.min(to, hour + 3600000, (Math.floor(at / 600000) + 1) * 600000);
+        value = Math.max(0, value - hourValue * run.rules.hourly * (hourProgress(hour, (next - hour) / 3600000) - hourProgress(hour, (at - hour) / 3600000)));
+        at = next;
+        if (value < .005) { value = 0; ended = at; }
+        points.push({ at, value });
+        if (at >= hour + 3600000) { hour = at; hourValue = value; }
+      }
     };
     for (const c of state.completions.filter(c => c.run === run.id && !c.undone && c.at <= until).sort((a, b) => a.at - b.at)) {
       if (ended !== null) { gains[c.id] = 0; continue; }
@@ -65,11 +85,13 @@ export function replay(state: State, now: number): Record<string, RunResult> {
       if (ended !== null) { gains[c.id] = 0; continue; }
       points.push({ at, value });
       const used = budgets.get(c.date) ?? 0;
-      const gain = Math.min(run.rules.gain, Math.max(0, run.rules.cap - used));
+      const gain = Math.min((run.rules.version === 1 || (run.upgradedAt !== undefined && c.at < run.upgradedAt)) ? 6 : c.reward ?? run.rules.gain, run.rules.cap === 0 ? Infinity : Math.max(0, run.rules.cap - used));
       budgets.set(c.date, used + gain); gains[c.id] = gain; value += gain;
+      if (run.rules.version !== 1 && at === hour) hourValue = value;
       points.push({ at, value });
     }
     if (ended === null) decay(until);
+    ended ??= run.ended;
     points.push({ at, value });
     result[run.id] = { value, ended, gains, points };
   }
@@ -82,7 +104,7 @@ export function touch(state: State, clock: number): number {
   const first = state.plans.at(-1)?.date ?? (state.items.length ? dateAt(Math.min(...state.items.map(i => i.created)), state.zone) : today);
   for (let date = first; date <= today; date = addDays(date, 1)) if (!state.plans.some(p => p.date === date)) state.plans.push(planFor(state, date));
   const results = replay(state, now);
-  for (const run of state.runs) if (run.ended === null && results[run.id].ended !== null) run.ended = results[run.id].ended;
+  for (const run of state.runs) if (results[run.id].ended !== null) run.ended = results[run.id].ended;
   return now;
 }
 export function activeRun(state: State) { return state.runs.find(r => r.ended === null); }
@@ -93,23 +115,37 @@ export function startRun(state: State, clock: number) {
   state.runs.push({ id: id(), start: now, zone: state.zone, rules: { ...RULES }, ended: null });
   state.onboarded = true;
 }
-export function done(state: State, item: Item, date: string) { return state.completions.find(c => c.item === item.id && !c.undone && (item.kind === 'task' || c.date === date)); }
-export function complete(state: State, itemId: string, clock: number) {
-  const now = touch(state, clock), date = dateAt(now, state.zone);
+export function done(state: State, item: Item, date: string) { return state.completions.find(c => c.item === item.id && !c.undone && ((versionAt(item.versions, date)?.kind ?? item.kind) === 'task' ? (c.kind ?? item.kind) === 'task' && c.date <= date : c.date === date)); }
+export function complete(state: State, itemId: string, clock: number, selectedDate?: string) {
+  const now = touch(state, clock), today = dateAt(now, state.zone), date = selectedDate ?? today;
+  if (!validDate(date) || date > today) throw Error('Future completions are read-only.');
   const item = state.items.find(i => i.id === itemId);
-  if (!item) throw Error('Action no longer exists.');
+  if (!item || (item.deleted && date === today)) throw Error('Action no longer exists.');
+  const version = versionAt(item.versions, date), kind = version?.kind ?? item.kind;
+  if (!version || date < dateAt(item.created, state.zone)) throw Error('Action did not exist on this date.');
   if (done(state, item, date)) return;
-  if (item.kind === 'habit' && !planFor(state, date).entries.some(e => e.item === item.id)) throw Error('This habit is not planned today.');
-  if (item.kind === 'task' && versionAt(item.versions, date)?.archived) throw Error('Restore this task before completing it.');
-  const completion = { id: id(), item: item.id, at: now, date, run: activeRun(state)?.id ?? null, undone: null };
-  state.completions.push(completion); return completion;
+  if (kind === 'habit' && !planFor(state, date).entries.some(e => e.item === item.id)) throw Error('This habit is not planned on this date.');
+  if (kind === 'task' && version.archived) throw Error('Restore this task before completing it.');
+  if (kind === 'task' && state.completions.some(c => c.item === item.id && !c.undone && (c.kind ?? item.kind) === 'task')) return;
+  const at = date === today ? now : dayStart(addDays(date, 1), state.zone) - 1;
+  const run = state.runs.find(r => r.start <= at && (r.ended === null || at < r.ended));
+  const completion = { id: id(), item: item.id, at, date, run: run?.id ?? null, undone: null, kind, reward: version.reward ?? 5 };
+  state.completions.push(completion); touch(state, now); return completion;
 }
 export function undo(state: State, completionId: string, clock: number) {
   const now = touch(state, clock), c = state.completions.find(c => c.id === completionId);
-  if (!c || c.undone || c.date !== dateAt(now, state.zone) || !c.run || c.run !== activeRun(state)?.id) throw Error('Only today’s completions in the active run can be undone.');
+  if (!c || c.undone || c.date > dateAt(now, state.zone)) throw Error('Only existing completions through today can be undone.');
   c.undone = now; touch(state, now);
 }
-export type ItemInput = { id?: string; title: string; kind: Item['kind']; category: string; days: number[]; due: string | null };
+export function toggleCompletion(state: State, itemId: string, clock: number, selectedDate?: string) {
+  const date = selectedDate ?? dateAt(Math.max(clock, state.lastSeen), state.zone);
+  if (!validDate(date) || date > dateAt(Math.max(clock, state.lastSeen), state.zone)) throw Error('Future completions are read-only.');
+  const item = state.items.find(i => i.id === itemId);
+  const completion = item && done(state, item, date);
+  if (completion) { undo(state, completion.id, clock); return; }
+  return complete(state, itemId, clock, date);
+}
+export type ItemInput = { id?: string; title: string; kind: Item['kind']; category: string; days: number[]; due: string | null; reward?: number; color?: string };
 export function saveItem(state: State, input: ItemInput, clock: number) {
   const now = touch(state, clock), today = dateAt(now, state.zone);
   const title = input.title.trim();
@@ -117,20 +153,26 @@ export function saveItem(state: State, input: ItemInput, clock: number) {
   if (!state.categories.some(c => c.id === input.category)) throw Error('Choose a category.');
   if (input.kind === 'habit' && (!input.days.length || input.days.some(d => !Number.isInteger(d) || d < 0 || d > 6))) throw Error('Choose at least one day.');
   if (input.due && !validDate(input.due)) throw Error('Use a real date: YYYY-MM-DD.');
+  if (input.reward !== undefined && ![5, 12, 20].includes(input.reward)) throw Error('Choose Easy, Medium or Hard.');
+  if (input.color !== undefined && !/^#[0-9A-Fa-f]{6}$/.test(input.color)) throw Error('Choose a valid color.');
   const existing = state.items.find(i => i.id === input.id);
-  if (!existing && input.kind === 'habit' && state.items.filter(i => i.kind === 'habit' && !i.versions.at(-1)!.archived).length >= 10) throw Error('Keep up to 10 active habits. Archive one first.');
-  const from = state.runs.length ? addDays(today, 1) : today;
-  const v = { from, days: [...new Set(input.days)].sort(), category: input.category, due: input.due, archived: existing?.versions.at(-1)?.archived ?? false };
-  if (existing) { existing.title = title; existing.versions = existing.versions.filter(v => v.from !== from); existing.versions.push(v); }
+  if (!existing && input.kind === 'habit' && state.items.filter(i => i.kind === 'habit' && !i.deleted && !i.versions.at(-1)!.archived).length >= 10) throw Error('Keep up to 10 active habits. Archive one first.');
+  const from = today;
+  const v = { from, kind: input.kind, days: [...new Set(input.days)].sort(), category: input.category, due: input.due, reward: input.reward ?? existing?.versions.at(-1)?.reward ?? 5, color: input.color ?? existing?.versions.at(-1)?.color, archived: false };
+  if (existing) {
+    if (existing.kind !== input.kind) {
+      for (const version of existing.versions) version.kind ??= existing.kind;
+      for (const completion of state.completions.filter(c => c.item === existing.id)) completion.kind ??= existing.kind;
+    }
+    existing.title = title; existing.kind = input.kind; existing.due = input.due; existing.versions = existing.versions.filter(v => v.from < from); existing.versions.push(v); }
   else state.items.push({ id: id(), kind: input.kind, title, due: input.due, created: now, versions: [{ ...v, from: input.kind === 'task' ? today : from }] });
-  // Setup is editable until the first explicit run start.
-  if (!state.runs.length) state.plans = state.plans.filter(p => p.date !== today);
+  state.plans = state.plans.filter(p => p.date !== today);
   touch(state, now);
 }
 export function archiveItem(state: State, itemId: string, clock: number) {
   const now = touch(state, clock), item = state.items.find(i => i.id === itemId)!;
   const last = item.versions.at(-1)!;
-  if (last.archived && item.kind === 'habit' && state.items.filter(i => i.kind === 'habit' && !i.versions.at(-1)!.archived).length >= 10) throw Error('Keep up to 10 active habits.');
+  if (last.archived && item.kind === 'habit' && state.items.filter(i => i.kind === 'habit' && !i.deleted && !i.versions.at(-1)!.archived).length >= 10) throw Error('Keep up to 10 active habits.');
   const from = addDays(dateAt(now, state.zone), 1);
   item.versions = item.versions.filter(v => v.from !== from); item.versions.push({ ...last, from, archived: !last.archived });
 }
@@ -150,6 +192,12 @@ export function opportunities(state: State, itemId: string, from: string, to: st
   for (let date = from; date <= to; date = addDays(date, 1)) rows.push({ date, planned: planFor(state, date).entries.some(e => e.item === itemId), completed: !!done(state, item, date), exists: date >= dateAt(item.created, state.zone) });
   return rows;
 }
+export function completionRows(state: State, itemId: string, today: string) {
+  const item = state.items.find(i => i.id === itemId)!;
+  const created = dateAt(item.created, state.zone), windowStart = addDays(today, -27);
+  const first = created > windowStart ? created : windowStart;
+  return opportunities(state, itemId, first, addDays(first, 27));
+}
 export function streak(state: State, itemId: string, today: string) {
   const item = state.items.find(i => i.id === itemId); if (!item) return 0;
   const first = dateAt(item.created, state.zone); let count = 0;
@@ -167,11 +215,46 @@ export function attributes(state: State, today: string) {
   }
   return counts;
 }
-export const money = (value: number) => value > 0 && value < 0.01 ? '< $0.01' : `$${value.toFixed(2)}`;
+export const money = (value: number) => value > 0 && value < 0.01 ? '< $ 0.01' : `$ ${value.toFixed(2)}`;
 export function chartPoints(state: State, run: Run, now: number, days: number) {
   const result = replay(state, now)[run.id];
   const end = result.ended ?? Math.max(now, run.start), start = Math.max(run.start, end - days * 86400000);
-  const at = new Set([start, end]);
-  for (let date = addDays(dateAt(start, run.zone), 1); date <= dateAt(end, run.zone); date = addDays(date, 1)) { const boundary = dayStart(date, run.zone); if (boundary > start && boundary < end) at.add(boundary); }
-  return [...at].sort((a, b) => a - b).map(time => ({ at: time, value: replay(state, time)[run.id].value }));
+  if (run.rules.version === 1) {
+    const times = new Set([start, end]);
+    for (let date = addDays(dateAt(start, run.zone), 1); date <= dateAt(end, run.zone); date = addDays(date, 1)) { const boundary = dayStart(date, run.zone); if (boundary > start && boundary < end) times.add(boundary); }
+    return [...times].sort((a, b) => a - b).map(at => ({ at, value: replay(state, at)[run.id].value }));
+  }
+  // Keep real completion jumps and the deterministic intrahour loss samples.
+  const visible = result.points.filter(p => p.at >= start && p.at <= end);
+  return visible[0]?.at === start ? visible : [{ at: start, value: replay(state, start)[run.id].value }, ...visible];
+}
+
+export function deleteItem(state: State, itemId: string, clock: number) {
+  const now = touch(state, clock), item = state.items.find(i => i.id === itemId);
+  if (!item) return;
+  item.deleted = true;
+  const today = dateAt(now, state.zone);
+  state.plans = state.plans.filter(p => p.date !== today);
+  touch(state, now);
+}
+
+function hourStart(at: number, zone: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, minute: '2-digit', second: '2-digit' }).formatToParts(at);
+  return at - Number(parts.find(p => p.type === 'minute')!.value) * 60000 - Number(parts.find(p => p.type === 'second')!.value) * 1000 - at % 1000;
+}
+export function hourProgress(hour: number, fraction: number) {
+  const seed = Math.floor(hour / 3600000);
+  const weights = Array.from({ length: 6 }, (_, i) => 1 + ((Math.imul(seed + i * 31, 2654435761) >>> 0) % 9));
+  const position = Math.max(0, Math.min(1, fraction)) * 6, index = Math.min(5, Math.floor(position));
+  return (weights.slice(0, index).reduce((sum, v) => sum + v, 0) + weights[index] * (position - index)) / weights.reduce((sum, v) => sum + v, 0);
+}
+
+export function upgradeRules(state: State, clock: number) {
+  const now = touch(state, clock), run = activeRun(state);
+  if (run?.rules.version === 1) { run.upgradedAt = now; run.rules = { ...RULES }; }
+}
+
+export function initializeTracking(state: State, clock: number) {
+  upgradeRules(state, clock);
+  if (!state.runs.length) startRun(state, state.lastSeen);
 }

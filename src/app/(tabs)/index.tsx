@@ -1,36 +1,46 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Button, colors, Copy, Divider, Empty, Heading, Screen, styles } from '../../components/ui';
+import { Button, Divider, Heading, Icon, Screen, styles } from '../../components/ui';
+import { ActionCard } from '../../components/action-card';
 import { Chart } from '../../components/charts';
+import { useFeedback } from '../../components/feedback';
 import { useStore } from '../../data/store';
-import { activeRun, chartPoints, complete, dateAt, done, dueAt, money, planFor, replay, versionAt } from '../../domain/model';
+import { activeRun, addDays, chartPoints, dateAt, done, dueAt, money, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
 
 export default function Home() {
-  const { state, now, busy, act } = useStore();
-  const [notice, setNotice] = useState(''), [capItem, setCapItem] = useState<string | null>(null);
-  useEffect(() => { if (state && !state.onboarded) router.replace('/welcome'); }, [state]);
+  const { state, now, act } = useStore();
+  const feedback = useFeedback();
+  const [stockWidth, setStockWidth] = useState(320);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   if (!state) return <Screen />;
-  const today = dateAt(now, state.zone), plan = planFor(state, today), results = replay(state, now);
+  const today = dateAt(now, state.zone), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
   const run = activeRun(state), last = run ?? state.runs.at(-1), result = last ? results[last.id] : null;
-  const ended = last && result?.ended !== null;
-  const pending = state.items.filter(i => !done(state, i, today) && (i.kind === 'habit' ? plan.entries.some(e => e.item === i.id) : !versionAt(i.versions, today)?.archived && dueAt(i, today) && dueAt(i, today)! <= today)).sort((a, b) => Number(b.kind === 'task' && !!dueAt(b, today) && dueAt(b, today)! < today) - Number(a.kind === 'task' && !!dueAt(a, today) && dueAt(a, today)! < today) || a.created - b.created);
-  const gains = Object.assign({}, ...Object.values(results).map(r => r.gains)) as Record<string, number>;
-  const used = state.completions.filter(c => c.date === today && !c.undone).reduce((sum, c) => sum + (gains[c.id] ?? 0), 0);
+  const pending = state.items.filter(item => {
+    const version = versionAt(item.versions, date), completion = done(state, item, date);
+    if (!version || (item.deleted && date >= today)) return false;
+    if ((version.kind ?? item.kind) === 'habit') return plan.entries.some(e => e.item === item.id) || completion?.date === date;
+    if (completion) return completion.date === date;
+    const due = dueAt(item, date);
+    return !version.archived && (due ? due <= date : date <= today);
+  }).sort((a, b) => Number((versionAt(b.versions, date)?.kind ?? b.kind) === 'task' && !!dueAt(b, date) && dueAt(b, date)! < date) - Number((versionAt(a.versions, date)?.kind ?? a.kind) === 'task' && !!dueAt(a, date) && dueAt(a, date)! < date) || a.created - b.created);
+  const moveDay = (step: number) => { const next = addDays(date, step); setSelectedDate(next === today ? null : next); feedback('tap'); };
   const check = async (itemId: string) => {
-    let message = 'Already tracked.';
-    if (await act((s, at) => { const c = complete(s, itemId, at); if (c) { const gain = c.run ? replay(s, at)[c.run].gains[c.id] ?? 0 : 0; message = !c.run ? 'Tracked. No active run.' : gain ? `Saved. +${money(gain)}` : 'Tracked. Daily stock gain reached.'; } })) { setNotice(message); setCapItem(null); }
+    if (await act((s, at) => { toggleCompletion(s, itemId, at, date); })) feedback('success');
   };
+  if (!last || !result) return <Screen />;
   return <Screen>
-    {result ? <Text accessibilityRole="header" accessibilityLabel={money(result.value)} adjustsFontSizeToFit numberOfLines={1} style={[styles.title, { fontSize: 98, letterSpacing: -3 }]}>{result.value > 0 && result.value < .01 ? '< $0.01' : <>{`$${result.value.toFixed(2).split('.')[0]}`}<Text style={{ fontSize: 44 }}>{` .${result.value.toFixed(2).split('.')[1]}`}</Text></>}</Text> : <Text style={styles.title}>Your move.</Text>}
+    <Text accessibilityRole="header" accessibilityLabel={money(result.value)} onLayout={e => setStockWidth(e.nativeEvent.layout.width)} adjustsFontSizeToFit numberOfLines={1} style={[styles.title, { fontSize: Math.min(98, stockWidth / (money(result.value).length * .64)), letterSpacing: -2, fontVariant: ['tabular-nums'] }]}>{money(result.value)}</Text>
     <Divider />
-    {last ? <Chart points={chartPoints(state, last, now, 7)} zone={last.zone} /> : <Empty title="You vs. you.">Your actions move a fictional stock. Start when you’re ready.</Empty>}
-    {!run || ended ? <View style={{ gap: 10 }}><Heading>{last ? 'Run ended.' : 'Make it count.'}</Heading><Copy>{last ? 'Your history stays. Begin again, free.' : 'No time loss until you explicitly start.'}</Copy>{last && <Button onPress={() => router.push({ pathname: '/run', params: { id: last.id } })}>Review run</Button>}<Button onPress={() => router.push('/rules')}>{last ? 'Start new run' : 'Review rules & start'}</Button></View> : null}
-    <Divider /><Heading>Today.</Heading>
-    {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy><Button quiet onPress={() => router.push('/history')}>History & undo</Button></View> : null}
-    {capItem && <View style={styles.tile}><Copy>Daily stock gain reached. This will still be tracked.</Copy><Button disabled={busy} onPress={() => { void check(capItem); }}>Track completion</Button><Button quiet onPress={() => setCapItem(null)}>Cancel</Button></View>}
-    {pending.map(item => { const category = state.categories.find(c => c.id === (plan.entries.find(e => e.item === item.id)?.category ?? versionAt(item.versions, today)?.category)); return <Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{ checked: false, disabled: busy }} accessibilityLabel={`Complete ${item.title}`} disabled={busy} onPress={() => { if (used >= 24 && run && !ended) setCapItem(item.id); else void check(item.id); }} style={({ pressed }) => [styles.tile, { flexDirection: 'row', alignItems: 'center', gap: 16, opacity: pressed ? .65 : 1 }]}><View style={{ width: 32, height: 36, borderWidth: 1, borderColor: colors.text, borderRadius: 2 }} /><View style={{ flex: 1, gap: 6 }}><Text style={[styles.subheading, { fontSize: 19 }]}>{item.title}</Text><Copy small>{category?.name} · {item.kind === 'habit' ? 'Habit' : dueAt(item, today)! < today ? 'Overdue task' : 'Due today'}</Copy></View></Pressable>; })}
-    {!pending.length && <Empty title={state.items.length ? 'All clear.' : 'Start small.'}>{state.items.length ? 'No open actions planned today. Explore your library or review your history.' : 'One manageable action is enough. Choose your own days.'}</Empty>}
-    <Button quiet onPress={() => router.push('/habits')}>Open library</Button>
+    <Chart key={last.id} points={chartPoints(state, last, now, 7)} zone={last.zone} accessible={false} live />
+    <Divider />
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <View style={{ flex: 1 }}>{date === today ? <Heading>Today.</Heading> : <Text accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit style={[styles.heading, { fontSize: 24 }]}>{date}</Text>}</View>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous day" style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })} onPress={() => moveDay(-1)}><View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" /></View></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next day" style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })} onPress={() => moveDay(1)}><Icon name="Chevron" /></Pressable>
+      </View>
+    </View>
+    {date !== today && <Button quiet onPress={() => setSelectedDate(null)}>Back to today</Button>}
+    {pending.map(item => <ActionCard key={item.id} item={item} date={date} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => { void check(item.id); }} />)}
   </Screen>;
 }

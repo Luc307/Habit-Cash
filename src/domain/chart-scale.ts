@@ -1,0 +1,70 @@
+import { addDays, dateAt, dayStart } from './model';
+
+export function smoothChartPath(points: { x: number; y: number }[]) {
+  const anchors: { x: number; y: number }[] = [];
+  for (let pointIndex = 0; pointIndex < points.length; pointIndex++) {
+    const point = points[pointIndex], next = { ...point };
+    const previous = anchors.at(-1);
+    if (previous && point.x < previous.x) continue;
+    if (previous?.x === point.x) {
+      if (previous.y === point.y) continue;
+      // Spread a completion jump over a short visual ramp before its timestamp.
+      const start = Math.max(anchors[0].x, point.x - 44);
+      let index = anchors.length - 1;
+      while (index > 0 && anchors[index].x > start) index--;
+      const left = anchors[index], right = anchors[index + 1] ?? left;
+      const y = left.x === right.x ? left.y : left.y + (right.y - left.y) * (start - left.x) / (right.x - left.x);
+      while (anchors.length && anchors.at(-1)!.x >= start) anchors.pop();
+      // Near the beginning, use the following space rather than a near-vertical rise.
+      const end = Math.max(point.x, Math.min(points.at(-1)!.x, start + 44));
+      let sample = pointIndex;
+      while (sample + 1 < points.length && points[sample + 1].x <= end) sample++;
+      const before = points[sample], after = points[sample + 1] ?? before;
+      next.x = end;
+      next.y = before.x === after.x ? before.y : before.y + (after.y - before.y) * (end - before.x) / (after.x - before.x);
+      if (start < end) anchors.push({ x: start, y });
+    }
+    anchors.push(next);
+  }
+  return anchors.map((point, index) => {
+    if (!index) return `M${point.x},${point.y}`;
+    const previous = anchors[index - 1], dx = (point.x - previous.x) / 3;
+    return `C${previous.x + dx},${previous.y} ${point.x - dx},${point.y} ${point.x},${point.y}`;
+  }).join(' ');
+}
+
+export function chartScale(values: number[], zero: boolean) {
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const pad = Math.max(2, (hi - lo) * .18);
+  const target = Math.max(1, (hi + pad - (zero ? 0 : Math.max(0, lo - pad))) / 2);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const step = [1, 2, 5, 10].find(n => n * magnitude >= target)! * magnitude;
+  const min = zero ? 0 : Math.max(0, Math.floor((lo - pad) / step) * step);
+  const max = min + Math.ceil((hi + pad - min) / (step * 2)) * step * 2;
+  return { min, max, ticks: [min, (min + max) / 2, max] };
+}
+
+export function timeTicks(start: number, end: number, zone: string, width: number) {
+  const slots = Math.max(1, Math.floor(width / 64));
+  const minutes = (end - start) / 60000 / slots;
+  const interval = [1, 5, 15, 30, 60, 120, 180, 360, 720, 1440].find(n => n >= minutes) ?? 1440;
+  const days = Math.max(1, Math.ceil(minutes / 1440));
+  const format = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: '2-digit', month: '2-digit' });
+  const ticks: { at: number; label: string }[] = [];
+  for (let date = dateAt(start, zone), index = 0; date <= dateAt(end, zone); date = addDays(date, 1), index++) {
+    const midnight = dayStart(date, zone), next = dayStart(addDays(date, 1), zone);
+    if (interval === 1440) {
+      if (index % days === 0 && midnight >= start && midnight <= end) ticks.push({ at: midnight, label: dateFormat.format(midnight) });
+      continue;
+    }
+    for (let at = midnight; at < next && at <= end; at += Math.min(interval, 60) * 60000) {
+      if (at < start) continue;
+      const time = format.format(at), [hour, minute] = time.split(':').map(Number);
+      if ((hour * 60 + minute) % interval === 0) ticks.push({ at, label: time === '00:00' ? dateFormat.format(at) : time });
+    }
+  }
+  if (!ticks.length) { const time = format.format(start); ticks.push({ at: start, label: time === '00:00' ? dateFormat.format(start) : time }); }
+  const span = Math.max(1, end - start);
+  return ticks.filter((tick, i) => !i || (tick.at - ticks[i - 1].at) / span * width >= 58); 
+}

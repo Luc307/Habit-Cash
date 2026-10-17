@@ -7,14 +7,14 @@ const HOUR = 3600000, START = Date.parse('2027-01-12T00:00:00Z');
 function setup(count = 1) {
   const s = emptyState(); s.zone = 'UTC';
   for (let i = 0; i < count; i++) saveItem(s, { title: `Action ${i}`, kind: 'habit', category: 'mind', days: [0, 1, 2, 3, 4, 5, 6], due: null }, START);
-  startRun(s, START); return s;
+  startRun(s, START); s.runs[0].rules = { version: 1, initial: 100, hourly: .5, gain: 6, cap: 24 }; return s;
 }
 const value = (s: ReturnType<typeof setup>, at: number) => replay(s, at)[s.runs.at(-1)!.id];
 test('real-time loss, exact zero, tiny positive and no revival', () => {
   const s = setup(); assert.equal(value(s, START).value, 100); assert.equal(value(s, START + HOUR).value, 99.5); assert.equal(value(s, START + 24 * HOUR).value, 88);
   assert.equal(value(s, START + 200 * HOUR).ended, START + 200 * HOUR);
   assert.equal(value(s, START + 1000 * HOUR).value, 0);
-  assert.equal(money(value(s, START + 200 * HOUR - 1000).value), '< $0.01');
+  assert.equal(money(value(s, START + 200 * HOUR - 1000).value), '< $ 0.01');
   complete(s, s.items[0].id, START + 216 * HOUR); assert.equal(s.completions[0].run, null); assert.equal(value(s, START + 216 * HOUR).value, 0);
 });
 test('atomic action identity, daily cap, fifth tracked and undo replay', () => {
@@ -31,18 +31,18 @@ test('offline fixture: 17 actions, 162 hours, stock 121', () => {
   const points = chartPoints(s, s.runs[0], START + 162 * HOUR, 7);
   assert.deepEqual(points.map(p => p.value), [100, 106, 106, 112, 106, 112, 118, 121]);
 });
-test('schedule edits, category snapshots and archive only affect tomorrow', () => {
+test('schedule and category edits apply today; legacy archive remains versioned', () => {
   const s = setup(), item = s.items[0];
   complete(s, item.id, START + HOUR);
-  saveItem(s, { id: item.id, title: 'Renamed', kind: 'habit', category: 'body', days: [3], due: null }, START + 2 * HOUR);
-  assert.equal(planFor(s, '2027-01-12').entries[0].axis, 'Mind');
+  saveItem(s, { id: item.id, title: 'Renamed', kind: 'habit', category: 'body', days: [2, 3], due: null }, START + 2 * HOUR);
+  assert.equal(planFor(s, '2027-01-12').entries[0].axis, 'Body');
   assert.equal(planFor(s, '2027-01-13').entries[0].axis, 'Body');
   archiveItem(s, item.id, START + 3 * HOUR); assert.equal(planFor(s, '2027-01-12').entries.length, 1); assert.equal(planFor(s, '2027-01-13').entries.length, 0);
 });
-test('new habits start tomorrow; tasks immediately, once overall', () => {
+test('new habits and tasks start immediately; tasks complete only once', () => {
   const s = setup();
   saveItem(s, { title: 'Later', kind: 'habit', category: 'mind', days: [0, 1, 2, 3, 4, 5, 6], due: null }, START + HOUR);
-  assert.throws(() => complete(s, s.items[1].id, START + HOUR), /not planned/);
+  assert.ok(planFor(s, '2027-01-12').entries.some(e => e.item === s.items[1].id));
   saveItem(s, { title: 'Now', kind: 'task', category: 'life', days: [], due: '2027-02-01' }, START + HOUR);
   complete(s, s.items[2].id, START + HOUR); complete(s, s.items[2].id, START + 25 * HOUR);
   assert.equal(s.completions.length, 1); assert.equal(value(s, START + HOUR).value, 105.5);
@@ -61,7 +61,7 @@ test('same-day restart keeps spent daily budget and completion identities', () =
   // A completed run can end on a day whose budget has already been used.
   complete(s, s.items[0].id, START + 192 * HOUR);
   const end = value(s, START + 220 * HOUR).ended!; touch(s, end);
-  startRun(s, end);
+  startRun(s, end); s.runs.at(-1)!.rules = { version: 1, initial: 100, hourly: .5, gain: 6, cap: 24 };
   assert.equal(s.runs.length, 2); assert.equal(s.runs[0].ended, end);
   assert.equal(s.completions.length, 1);
   for (const i of s.items.slice(1)) complete(s, i.id, end);
@@ -99,20 +99,20 @@ test('at exact zero completion cannot revive, next day budget resets', () => {
   complete(other, other.items[0].id, START + 24 * HOUR);
   assert.equal(value(other, START + 24 * HOUR).value, 118);
 });
-test('archive status survives title edits; validation does not mutate committed state', () => {
+test('editing restores a legacy archived item; validation does not mutate committed state', () => {
   const s = setup(); archiveItem(s, s.items[0].id, START);
   saveItem(s, { id: s.items[0].id, title: 'New title', kind: 'habit', category: 'mind', days: [2], due: null }, START);
-  assert.equal(s.items[0].versions.at(-1)!.archived, true);
+  assert.equal(s.items[0].versions.at(-1)!.archived, false);
   const saved = JSON.stringify(s), transaction = structuredClone(s);
   assert.throws(() => saveItem(transaction, { title: ' ', kind: 'task', category: 'mind', days: [], due: null }, START));
   assert.equal(JSON.stringify(s), saved);
 });
-test('task due date edits preserve today and become effective tomorrow', () => {
+test('task due date edits apply on the same day', () => {
   const s = setup(); saveItem(s, { title: 'Task', kind: 'task', category: 'mind', days: [], due: '2027-01-12' }, START);
   const item = s.items[1]; saveItem(s, { id: item.id, title: 'Renamed', kind: 'task', category: 'body', days: [], due: '2027-01-20' }, START + HOUR);
-  assert.equal(dueAt(item, '2027-01-12'), '2027-01-12'); assert.equal(dueAt(item, '2027-01-13'), '2027-01-20');
+  assert.equal(dueAt(item, '2027-01-12'), '2027-01-20'); assert.equal(dueAt(item, '2027-01-13'), '2027-01-20');
   assert.equal(item.title, 'Renamed');
-  assert.equal(dueAt(parseBackup(JSON.stringify(s)).items[1], '2027-01-12'), '2027-01-12');
+  assert.equal(dueAt(parseBackup(JSON.stringify(s)).items[1], '2027-01-12'), '2027-01-20');
 });
 test('import rejects category histories without temporal coverage before replacement', () => {
   const s = setup(); s.categories[0].versions[0].from = '2027-01-13';
