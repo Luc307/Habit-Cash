@@ -2,17 +2,18 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    "types": ["expo/types"],
+    "types": [
+      "expo/types"
+    ],
     "paths": {
       "@/*": [
         "./src/*"
       ]
     }
   },
+  "exclude": ["tests", ".test-build"],
   "include": [
     "**/*.ts",
-    "**/*.tsx",
-    ".expo/types/**/*.ts",
-    "expo-env.d.ts"
+    "**/*.tsx"
   ]
 }

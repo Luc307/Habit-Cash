@@ -1,0 +1,44 @@
+import { AXES, dateAt, dayStart, addDays, validDate, versionAt, type State } from '../domain/model';
+
+export function parseBackup(text: string): State {
+  if (text.length > 20_000_000) throw Error('Backup exceeds 20 MB.');
+  const s = JSON.parse(text);
+  const fail = () => { throw Error('Invalid backup. Existing data has not changed.'); };
+  const string = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 100;
+  const time = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < Date.UTC(2101, 0, 1);
+  const unique = (rows: { id: string }[]) => rows.every(r => string(r.id)) && new Set(rows.map(r => r.id)).size === rows.length;
+  if (!s || s.schema !== 1 || !time(s.lastSeen) || typeof s.onboarded !== 'boolean' || !string(s.zone)) fail();
+  try { new Intl.DateTimeFormat('en', { timeZone: s.zone }).format(); } catch { fail(); }
+  for (const key of ['items', 'categories', 'plans', 'runs', 'completions']) if (!Array.isArray(s[key]) || s[key].length > 100000) fail();
+  if (!s.categories.length) fail();
+  for (const key of ['items', 'categories', 'runs', 'completions']) if (!unique(s[key])) fail();
+  const versions = (rows: any[], check: (row: any) => boolean) => Array.isArray(rows) && rows.length > 0 && rows.every((v, i) => validDate(v.from) && (!i || rows[i - 1].from < v.from) && check(v));
+  for (const c of s.categories) if (!string(c.name) || c.name.trim().length > 80 || !versions(c.versions, v => AXES.includes(v.axis))) fail();
+  const categoryIds = new Set(s.categories.map((c: any) => c.id));
+  for (const i of s.items) if (!['habit', 'task'].includes(i.kind) || !string(i.title) || !i.title.trim() || i.title.length > 80 || !time(i.created) || (i.due !== null && !validDate(i.due)) || !versions(i.versions, v => categoryIds.has(v.category) && !!versionAt(s.categories.find((c: any) => c.id === v.category).versions, v.from) && (v.due === undefined || v.due === null || validDate(v.due)) && typeof v.archived === 'boolean' && Array.isArray(v.days) && v.days.every((d: number) => Number.isInteger(d) && d >= 0 && d < 7) && (i.kind !== 'habit' || v.days.length > 0))) fail();
+  if (s.items.filter((i: any) => i.kind === 'habit' && !i.versions.at(-1).archived).length > 10) fail();
+  const itemIds = new Set(s.items.map((i: any) => i.id));
+  let previousEnd = 0;
+  for (const r of s.runs) {
+    if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.version !== 1 || r.rules.initial !== 100 || r.rules.hourly !== .5 || r.rules.gain !== 6 || r.rules.cap !== 24) fail();
+    previousEnd = r.ended ?? Infinity;
+  }
+  const runIds = new Set(s.runs.map((r: any) => r.id));
+  const seen = new Set<string>();
+  for (const c of s.completions) {
+    if (!itemIds.has(c.item) || !validDate(c.date) || !time(c.at) || c.date !== dateAt(c.at, s.zone) || (c.undone !== null && (!time(c.undone) || c.undone < c.at || c.undone > s.lastSeen)) || (c.run !== null && !runIds.has(c.run))) fail();
+    if (!c.undone) { const item = s.items.find((i: any) => i.id === c.item); const key = `${c.item}/${item.kind === 'habit' ? c.date : 'task'}`; if (seen.has(key)) fail(); seen.add(key); }
+    const runIndex = s.runs.findIndex((r: any) => r.id === c.run), run = s.runs[runIndex];
+    // Undo can reveal a zero before a later recorded completion. Keep that audit record with zero gain.
+    if (run && (c.at < run.start || (s.runs[runIndex + 1] && c.at > s.runs[runIndex + 1].start))) fail();
+  }
+  const planDates = new Set<string>();
+  for (const p of s.plans) {
+    if (!validDate(p.date) || planDates.has(p.date) || p.zone !== s.zone || !time(p.start) || !time(p.end) || p.start !== dayStart(p.date, s.zone) || p.end !== dayStart(addDays(p.date, 1), s.zone) || !Array.isArray(p.entries)) fail();
+    planDates.add(p.date); const ids = new Set();
+    for (const e of p.entries) { if (!itemIds.has(e.item) || s.items.find((i: any) => i.id === e.item).kind !== 'habit' || !categoryIds.has(e.category) || !versionAt(s.categories.find((c: any) => c.id === e.category).versions, p.date) || !AXES.includes(e.axis) || ids.has(e.item)) fail(); ids.add(e.item); }
+  }
+  if (s.items.some((i: any) => i.created > s.lastSeen) || s.completions.some((c: any) => c.at > s.lastSeen)) fail();
+  // Whitelist persisted user data: imported purchase/consent flags never enter the app.
+  return { schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all' } };
+}

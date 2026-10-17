@@ -5,12 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "tracker2027",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#10264B",
     "web": {
       "output": "static"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-sqlite",
+      "expo-sharing"
     ],
     "extra": {
       "router": {},
