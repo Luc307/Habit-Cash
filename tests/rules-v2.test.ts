@@ -7,6 +7,7 @@ const START = Date.parse('2026-10-17T09:00:00Z'), HOUR = 3600000;
 function setup() {
   const state = emptyState(); state.zone = 'UTC';
   startRun(state, START);
+  state.runs[0].rules.version = 2;
   return state;
 }
 test('hourly one percent compounds correctly and intrahour loss is uneven and repeatable', () => {

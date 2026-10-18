@@ -1,0 +1,5 @@
+okay sehr schön implementiere jetzt den neuen Modus in die echte app. lese dafür docs\competitive. das ist ein Produkt von einem vorherigen Agent lauf von docs\competitive\initRequest.txt
+aber:
+1. jener user Content, alles in der app auf englisch lassen
+2. die Anmeldung und so auch mit implementieren, Name gibt man sich selbst, email Adresse und Passwort, wenn man noch kein Konto hat und auf competetiv klick kommt zunächst nur ein screen mit "erstelle erst ein Konto oder melde dich an", wenn das passiert ist kommt das eigentliche.
+3. implementiere auch, dass wenn man in einer community ist und Habits/Task erledigt aber offline ist, dann wird die request gequeued, und sobald Internet da ist, wird dieses Habit an den Server gesendet mit Informationen wie Datum, sodass die kurs Historie richtig manipuliert werden kann, du checkst

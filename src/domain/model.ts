@@ -4,9 +4,9 @@ export type Category = { id: string; name: string; versions: { from: string; axi
 export type Item = { id: string; kind: 'habit' | 'task'; title: string; created: number; deleted?: boolean; due: string | null; versions: { from: string; days: number[]; category: string; archived: boolean; kind?: 'habit' | 'task'; reward?: number; color?: string; due?: string | null }[] };
 export type Plan = { date: string; zone: string; start: number; end: number; entries: { item: string; category: string; axis: Axis }[] };
 export type RunRules = { version: number; initial: number; hourly: number; gain: number; cap: number };
-export const RULES: RunRules = { version: 2, initial: 100, hourly: .01, gain: 5, cap: 0 };
+export const RULES: RunRules = { version: 3, initial: 100, hourly: .01, gain: 5, cap: 0 };
 export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; ended: number | null };
-export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task'; reward?: number };
+export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task'; reward?: number; rewardUnit?: 'percent' };
 export type State = { schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
 export const id = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 export function emptyState(): State {
@@ -85,7 +85,11 @@ export function replay(state: State, now: number): Record<string, RunResult> {
       if (ended !== null) { gains[c.id] = 0; continue; }
       points.push({ at, value });
       const used = budgets.get(c.date) ?? 0;
-      const gain = Math.min((run.rules.version === 1 || (run.upgradedAt !== undefined && c.at < run.upgradedAt)) ? 6 : c.reward ?? run.rules.gain, run.rules.cap === 0 ? Infinity : Math.max(0, run.rules.cap - used));
+      const legacy = run.rules.version === 1 || (run.upgradedAt !== undefined && (c.at < run.upgradedAt || (c.at === run.upgradedAt && c.rewardUnit !== 'percent')));
+      const reward = legacy ? 6 : c.reward ?? run.rules.gain;
+      // Missing unit preserves fixed rewards from existing completions and backups.
+      const cap = legacy ? 24 : run.rules.cap;
+      const gain = Math.min(!legacy && c.rewardUnit === 'percent' ? value * reward / 100 : reward, cap === 0 ? Infinity : Math.max(0, cap - used));
       budgets.set(c.date, used + gain); gains[c.id] = gain; value += gain;
       if (run.rules.version !== 1 && at === hour) hourValue = value;
       points.push({ at, value });
@@ -129,7 +133,7 @@ export function complete(state: State, itemId: string, clock: number, selectedDa
   if (kind === 'task' && state.completions.some(c => c.item === item.id && !c.undone && (c.kind ?? item.kind) === 'task')) return;
   const at = date === today ? now : dayStart(addDays(date, 1), state.zone) - 1;
   const run = state.runs.find(r => r.start <= at && (r.ended === null || at < r.ended));
-  const completion = { id: id(), item: item.id, at, date, run: run?.id ?? null, undone: null, kind, reward: version.reward ?? 5 };
+  const completion: Completion = { id: id(), item: item.id, at, date, run: run?.id ?? null, undone: null, kind, reward: version.reward ?? 5, ...(run && (run.rules.version < 3 || (run.upgradedAt !== undefined && at < run.upgradedAt)) ? {} : { rewardUnit: 'percent' as const }) };
   state.completions.push(completion); touch(state, now); return completion;
 }
 export function undo(state: State, completionId: string, clock: number) {
@@ -251,7 +255,10 @@ export function hourProgress(hour: number, fraction: number) {
 
 export function upgradeRules(state: State, clock: number) {
   const now = touch(state, clock), run = activeRun(state);
-  if (run?.rules.version === 1) { run.upgradedAt = now; run.rules = { ...RULES }; }
+  if (run && run.rules.version < RULES.version) {
+    if (run.rules.version === 1) run.upgradedAt = now;
+    run.rules = { ...RULES };
+  }
 }
 
 export function initializeTracking(state: State, clock: number) {

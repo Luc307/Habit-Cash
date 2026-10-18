@@ -30,7 +30,7 @@ export function ActionCard({ item, categoryId, date, onComplete }: { item: Item;
       <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>{item.title}</Text>
       <Text style={styles.small}>{kind === 'habit' ? 'Habit' : 'Task'}</Text>
     </Pressable>
-    <Text accessibilityLabel={`Price: ${version.reward ?? 5} dollars`} style={{ color: tint, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], marginRight: 12 }}>$ {version.reward ?? 5}</Text>
+    <Text accessibilityLabel={`Reward: ${version.reward ?? 5} percent of current stock`} style={{ color: tint, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], marginRight: 12 }}>+{version.reward ?? 5}%</Text>
     <Pressable accessibilityRole="checkbox" accessibilityLabel={`${checked ? 'Undo completion of' : 'Complete'} ${item.title}`} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onComplete ?? (async () => { if (await act((s, at) => { toggleCompletion(s, item.id, at, date); })) feedback('success'); })} style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .45 : pressed ? .65 : 1 })}>
       <View style={{ width: 26, height: 28, borderWidth: 1.5, borderColor: disabled && !checked ? colors.divider : tint, borderRadius: 4, backgroundColor: checked ? tint : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{checked && <Icon name="Check" color={colors.background} />}</View>
     </Pressable>

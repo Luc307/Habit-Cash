@@ -21,13 +21,13 @@ export function parseBackup(text: string): State {
   const itemIds = new Set(s.items.map((i: any) => i.id));
   let previousEnd = 0;
   for (const r of s.runs) {
-    if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || r.rules.version === 2 && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
+    if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || [2, 3].includes(r.rules.version) && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
     previousEnd = r.ended ?? Infinity;
   }
   const runIds = new Set(s.runs.map((r: any) => r.id));
   const seen = new Set<string>();
   for (const c of s.completions) {
-    if ((c.kind !== undefined && !['habit', 'task'].includes(c.kind)) || (c.reward !== undefined && ![5, 12, 20].includes(c.reward)) || !itemIds.has(c.item) || !validDate(c.date) || !time(c.at) || c.date !== dateAt(c.at, s.zone) || (c.undone !== null && (!time(c.undone) || c.undone < c.at || c.undone > s.lastSeen)) || (c.run !== null && !runIds.has(c.run))) fail();
+    if ((c.rewardUnit !== undefined && c.rewardUnit !== 'percent') || (c.kind !== undefined && !['habit', 'task'].includes(c.kind)) || (c.reward !== undefined && ![5, 12, 20].includes(c.reward)) || !itemIds.has(c.item) || !validDate(c.date) || !time(c.at) || c.date !== dateAt(c.at, s.zone) || (c.undone !== null && (!time(c.undone) || c.undone < c.at || c.undone > s.lastSeen)) || (c.run !== null && !runIds.has(c.run))) fail();
     if (!c.undone) { const item = s.items.find((i: any) => i.id === c.item); const key = `${c.item}/${(c.kind ?? item.kind) === 'habit' ? c.date : 'task'}`; if (seen.has(key)) fail(); seen.add(key); }
     const runIndex = s.runs.findIndex((r: any) => r.id === c.run), run = s.runs[runIndex];
     // Undo can reveal a zero before a later recorded completion. Keep that audit record with zero gain.

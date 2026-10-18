@@ -1,4 +1,4 @@
-# Implementierungsstand — 16. Oktober 2026
+dd# Implementierungsstand — 16. Oktober 2026
 
 Der lokale MVP-Kern ist implementiert. Die App verwendet echte Nutzerdaten; die Referenzboards bleiben Dokumentation mit fiktiven Werten. Ein kommerzieller Store-Release ist noch nicht abgeschlossen.
 

@@ -1,5 +1,7 @@
 # PROOF — MVP handoff
 
+**Aktuell, 18. Oktober 2026:** Abschluss-Rewards sind prozentual: Easy +5%, Medium +12%, Hard +20% auf den aktuellen Kurs. Historische feste Gewinne bleiben erhalten. [Competitive-Konzept](competitive/README.md) enthält den deutschen Plan und zwei neue Mockup-Boards; der Modus selbst ist noch nicht implementiert. Die folgenden MVP-Defaults beschreiben den älteren Entwurfsstand.
+
 Stand: 16. Oktober 2026. **Dieser Auftrag betrifft nur docs; die App ist noch zu implementieren.** PROOF ist ein Arbeitsname. Diese sechs Markdown-Dateien und die aktuellen Boards reichen für einen neuen Agenten ohne Gesprächshistorie.
 
 ## Lesen und arbeiten
