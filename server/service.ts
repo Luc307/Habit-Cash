@@ -1,0 +1,264 @@
+import { DatabaseSync } from 'node:sqlite';
+import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { normalizeUsername, validUsername } from '../src/domain/username';
+import { validProfilePicture } from '../src/domain/profile-picture';
+import { activeRun, dateAt, emptyState, replay, RULES, touch, validDate, validPercent, type State } from '../src/domain/model';
+import { sampleCoursePoints } from '../src/domain/competitive';
+import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
+
+type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
+type Personal = { state: State; linkedRun: string | null; initialized: boolean; blocked: string[]; effects: CourseEffect[] };
+type Member = { user: string; joined: number; left: number | null; course: State | null; run: string | null; rank: number | null; baseline?: number };
+type Round = Omit<Community, 'players'> & { members: Member[] };
+export class ApiError extends Error { constructor(message: string, public status = 400) { super(message); } }
+const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+const passwordHash = promisify(scrypt);
+const text = (value: unknown, max = 100): string => { if (typeof value !== 'string' || !value.trim() || value.length > max) throw new ApiError('Check the entered values.'); return value.trim(); };
+function newCourse(run: string, at: number, value: number, zone: string): State {
+  const state = emptyState(); state.zone = zone; state.lastSeen = at;
+  state.runs.push({ id: run, start: at, zone, ended: null, rules: { ...RULES, initial: value } });
+  return state;
+}
+function courseValue(state: State, at: number) { const run = state.runs.at(-1); return run ? replay(state, at)[run.id].value : 0; }
+function points(state: State, at: number) { const run = state.runs.at(-1)!; return replay(state, at)[run.id].points; }
+
+export class CompetitiveService {
+  readonly db: DatabaseSync;
+  constructor(path = ':memory:', readonly clock = Date.now) {
+    this.db = new DatabaseSync(path);
+    this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, salt TEXT NOT NULL, password TEXT NOT NULL, course TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS account_data(user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, revision INTEGER NOT NULL, json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS communities(id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS memberships(user TEXT NOT NULL, community TEXT NOT NULL, open INTEGER NOT NULL, PRIMARY KEY(user,community));
+      CREATE UNIQUE INDEX IF NOT EXISTS one_open_membership ON memberships(user) WHERE open=1;
+      CREATE TABLE IF NOT EXISTS events(user TEXT NOT NULL, id TEXT NOT NULL, receipt TEXT NOT NULL, PRIMARY KEY(user,id));
+      CREATE TABLE IF NOT EXISTS commands(user TEXT NOT NULL, id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(user,id));`);
+    this.transaction(() => {
+      const columns = this.db.prepare('PRAGMA table_info(accounts)').all() as { name: string }[];
+      if (!columns.some(c => c.name === 'username')) this.db.exec('ALTER TABLE accounts ADD COLUMN username TEXT');
+      this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS unique_username ON accounts(username COLLATE NOCASE)');
+      // Additive migration: preserve account IDs, hashes, sessions and progress.
+      const legacy = this.db.prepare('SELECT id,name FROM accounts WHERE username IS NULL ORDER BY rowid').all() as { id: string; name: string }[];
+      for (const account of legacy) {
+        let base = normalizeUsername(account.name).replace(/[^a-z0-9_]/g, '_').slice(0, 24);
+        if (base.length < 3) base = `player_${base}`;
+        let username = base, suffix = 1;
+        while (this.db.prepare('SELECT id FROM accounts WHERE username=? COLLATE NOCASE').get(username)) {
+          const ending = `_${suffix++}`; username = base.slice(0, 24 - ending.length) + ending;
+        }
+        this.db.prepare('UPDATE accounts SET username=? WHERE id=?').run(username, account.id);
+      }
+    });
+  }
+  transaction<T>(work: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try { const result = work(); this.db.exec('COMMIT'); return result; }
+    catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+  account(user: string) { const account = this.db.prepare('SELECT * FROM accounts WHERE id=?').get(user) as Account | undefined; if (!account) throw new ApiError('Please sign in again.', 401); return account; }
+  personal(user: string): Personal { return JSON.parse(this.account(user).course); }
+  savePersonal(user: string, personal: Personal) { this.db.prepare('UPDATE accounts SET course=? WHERE id=?').run(JSON.stringify(personal), user); }
+  round(id: string): Round { const row = this.db.prepare('SELECT json FROM communities WHERE id=?').get(id) as { json: string } | undefined; if (!row) throw new ApiError('Community not found.', 404); return JSON.parse(row.json); }
+  saveRound(round: Round) { this.db.prepare('INSERT INTO communities VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json').run(round.id, round.code, JSON.stringify(round)); }
+  current(user: string): Round | null { const row = this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=1').get(user) as { community: string } | undefined; return row ? this.round(row.community) : null; }
+  async authenticate(input: Record<string, unknown>, register: boolean) {
+    const username = typeof input.username === 'string' ? normalizeUsername(input.username) : '', password = typeof input.password === 'string' ? input.password : '';
+    if (!validUsername(username)) throw new ApiError('Use 3–24 letters, numbers or underscores for your account name.');
+    if (password.length < 10 || password.length > 128) throw new ApiError('Use a password with 10–128 characters.');
+    let account = this.db.prepare('SELECT * FROM accounts WHERE username=? COLLATE NOCASE').get(username) as Account | undefined;
+    const salt = register ? randomBytes(16).toString('hex') : account?.salt ?? 'missing-account-salt';
+    const digest = (await passwordHash(password, salt, 64)) as Buffer;
+    if (register) {
+      const id = randomUUID();
+      const personal: Personal = { state: emptyState(), linkedRun: null, initialized: false, blocked: [], effects: [] };
+      try { this.db.prepare('INSERT INTO accounts(id,email,name,salt,password,course,username) VALUES(?,?,?,?,?,?,?)').run(id, `${id}@username.invalid`, username, salt, digest.toString('hex'), JSON.stringify(personal), username); }
+      catch (error) { if (this.db.prepare('SELECT id FROM accounts WHERE username=? COLLATE NOCASE').get(username)) throw new ApiError('This account name is already taken. Choose another one.', 409); throw error; }
+      account = this.account(id);
+    } else if (!account || !timingSafeEqual(digest, Buffer.from(account.password, 'hex'))) throw new ApiError('Account name or password is incorrect.', 401);
+    return this.session(account!.id);
+  }
+  session(user: string) {
+    const account = this.account(user), token = randomBytes(32).toString('hex');
+    this.db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token), user, this.clock() + 30 * 86400000);
+    return { token, user: { id: user, name: account.name, username: account.username } };
+  }
+  user(token: string) { const row = this.db.prepare('SELECT user FROM sessions WHERE token=? AND expires>?').get(hash(token), this.clock()) as { user: string } | undefined; if (!row) throw new ApiError('Your session expired. Please sign in again.', 401); return row.user; }
+  logout(token: string) { this.db.prepare('DELETE FROM sessions WHERE token=?').run(hash(token)); }
+  link(user: string, input: Record<string, unknown>) {
+    const personal = this.personal(user);
+    if (personal.initialized) throw new ApiError('This account already has a connected run. Existing server progress is preserved.', 409);
+    const run = text(input.run), zone = text(input.zone);
+    try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { throw new ApiError('Invalid planning time zone.'); }
+    const value = input.value;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < .005 || value > 1e12) throw new ApiError('An active positive run is required.');
+    if (!Array.isArray(input.completed) || input.completed.length > 100000) throw new ApiError('Invalid completion history.');
+    const blocked = input.completed.flatMap(c => { if (!c || typeof c !== 'object') throw new ApiError('Invalid completion history.'); const entry = c as Record<string, unknown>; return [text(entry.id), `${text(entry.item)}/${entry.kind === 'task' ? 'task' : text(entry.date)}${entry.quitOutcome ? '/' + text(entry.quitOutcome) : ''}`]; });
+    personal.initialized = true; personal.linkedRun = run; personal.blocked = blocked;
+    personal.state = newCourse(run, this.clock(), value, zone); this.savePersonal(user, personal);
+  }
+  effect(user: string, round: Round, reason: 'win' | 'leave', at: number) {
+    const personal = this.personal(user); touch(personal.state, at);
+    const run = activeRun(personal.state);
+    const id = `${round.id}:${user}:${reason}`;
+    if (personal.effects.some(e => e.id === id)) return;
+    const factor = reason === 'win' ? 1.3 : .9;
+    const effect: CourseEffect = { id, run: run?.id ?? personal.linkedRun ?? '', at, factor, reason, amount: run ? courseValue(personal.state, at) * (factor - 1) : 0 };
+    personal.effects.push(effect);
+    if (run) { (run.effects ??= []).push(effect); touch(personal.state, at); }
+    this.savePersonal(user, personal);
+  }
+  finalize() {
+    const now = this.clock();
+    for (const row of this.db.prepare('SELECT json FROM communities').all() as { json: string }[]) {
+      const round: Round = JSON.parse(row.json);
+      if (round.status !== 'active' || round.endsAt! > now) continue;
+      const ranked = round.members.filter(m => m.left === null).map(m => ({ member: m, ratio: courseValue(m.course!, round.endsAt!) / m.baseline! })).sort((a, b) => b.ratio - a.ratio);
+      if (ranked.length >= 2) ranked.forEach((entry) => { entry.member.rank = ranked.findIndex(p => p.ratio === entry.ratio) + 1; });
+      round.status = 'finished'; this.saveRound(round);
+      this.db.prepare('UPDATE memberships SET open=0 WHERE community=?').run(round.id);
+      for (const entry of ranked) if (entry.member.rank === 1) this.effect(entry.member.user, round, 'win', round.endsAt!);
+    }
+  }
+  view(round: Round, now: number): Community {
+    const players: Player[] = round.members.map((member, styleIndex) => {
+      const profile = this.db.prepare("SELECT a.name,json_extract(d.json,'$.profilePicture') AS profilePicture FROM accounts a LEFT JOIN account_data d ON d.user=a.id WHERE a.id=?").get(member.user) as { name: string; profilePicture?: string } | undefined;
+      const until = Math.min(now, member.left ?? Infinity, round.endsAt ?? Infinity);
+      const baseline = member.baseline ?? 100;
+      const value = member.course ? courseValue(member.course, until) : 0;
+      const raw = member.course ? [{ at: round.startsAt!, value: baseline }, ...points(member.course, until).filter(p => p.at >= round.startsAt!)] : [];
+      const sampled = sampleCoursePoints(raw);
+      return { id: member.user, styleIndex, name: profile?.name ?? 'Deleted account', ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
+    }).sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
+    if (round.status === 'active') players.forEach(p => { if (!p.left) p.rank = players.filter(v => !v.left && v.progress > p.progress).length + 1; });
+    const { members: _, ...details } = round; return { ...details, players };
+  }
+  snapshot(user: string): CompetitiveSnapshot {
+    const now = this.clock(), account = this.account(user), personal = this.personal(user), current = this.current(user);
+    const history = (this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=0 ORDER BY rowid DESC LIMIT 20').all(user) as { community: string }[]).map(row => { const { members: _, ...round } = this.round(row.community); return { ...round, players: [] }; });
+    return { user: { id: user, name: account.name, username: account.username }, serverTime: now, community: current ? this.view(current, now) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
+  }
+  result(user: string, community: unknown): Community {
+    const round = this.round(text(community));
+    if (!round.members.some(m => m.user === user)) throw new ApiError('You are not a member.', 403);
+    return this.view(round, this.clock());
+  }
+  command(user: string, path: string, input: Record<string, unknown>) {
+    const id = text(input.requestId);
+    const prior = this.db.prepare('SELECT path FROM commands WHERE user=? AND id=?').get(user, id) as { path: string } | undefined;
+    if (prior) { if (prior.path !== path) throw new ApiError('Request identity was already used.', 409); return; }
+    const now = this.clock();
+    if ((path === '/create' || path === '/join') && !this.personal(user).initialized && input.runOffer) {
+      if (typeof input.runOffer !== 'object' || Array.isArray(input.runOffer)) throw new ApiError('Invalid account run.');
+      this.link(user, input.runOffer as Record<string, unknown>);
+    }
+    if (path === '/link') this.link(user, input);
+    else if (path === '/create') {
+      if (this.current(user)) throw new ApiError('Leave your current community first.', 409);
+      const name = text(input.name, 40), duration = Number(input.duration);
+      if (!Number.isInteger(duration) || duration < 1 || duration > 30) throw new ApiError('Choose a duration from 1 to 30 days.');
+      const round: Round = { id: randomUUID(), name, duration, code: randomBytes(5).toString('hex').toUpperCase(), creator: user, status: 'lobby', startsAt: null, endsAt: null, members: [{ user, joined: now, left: null, course: null, run: null, rank: null }] };
+      while (this.db.prepare('SELECT id FROM communities WHERE code=?').get(round.code)) round.code = randomBytes(5).toString('hex').toUpperCase();
+      this.saveRound(round); this.db.prepare('INSERT INTO memberships VALUES(?,?,1)').run(user, round.id);
+    } else if (path === '/join') {
+      if (this.current(user)) throw new ApiError('You already belong to a community.', 409);
+      const round = this.byCode(input.code);
+      if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409);
+      if (round.members.some(m => m.user === user)) throw new ApiError('You cannot rejoin this round.', 409);
+      if (round.members.length >= 20) throw new ApiError('This community is full (20 players).', 409);
+      round.members.push({ user, joined: now, left: null, course: null, run: null, rank: null });
+      this.saveRound(round); this.db.prepare('INSERT INTO memberships VALUES(?,?,1)').run(user, round.id);
+    } else if (path === '/start' || path === '/leave') {
+      const round = this.round(text(input.community));
+      const member = round.members.find(m => m.user === user);
+      if (!member) throw new ApiError('You are not a member.', 403);
+      if (path === '/start') {
+        if (round.creator !== user) throw new ApiError('Only the creator can start this round.', 403);
+        if (round.status !== 'lobby') throw new ApiError('This lobby is no longer open.', 409);
+        const members = round.members.filter(m => m.left === null);
+        if (members.length < 2) throw new ApiError('At least two players are required.');
+        for (const m of members) {
+          const personal = this.personal(m.user); touch(personal.state, now); this.savePersonal(m.user, personal);
+          const value = courseValue(personal.state, now);
+          if (!activeRun(personal.state) || value <= 0) throw new ApiError('Every player needs a connected active run.');
+          m.course = JSON.parse(JSON.stringify(personal.state)); m.baseline = value; m.run = personal.linkedRun;
+        }
+        round.startsAt = now; round.endsAt = now + round.duration * 86400000; round.status = 'active';
+      } else {
+        if (member.left !== null || round.status === 'finished' || round.status === 'cancelled') return;
+        member.left = now;
+        if (round.status === 'lobby' && round.creator === user) { round.status = 'cancelled'; this.db.prepare('UPDATE memberships SET open=0 WHERE community=?').run(round.id); }
+        else { this.db.prepare('UPDATE memberships SET open=0 WHERE user=? AND community=?').run(user, round.id); if (round.status === 'active') this.effect(user, round, 'leave', now); }
+      }
+      this.saveRound(round);
+    } else throw new ApiError('Unknown action.', 404);
+    this.db.prepare('INSERT INTO commands VALUES(?,?,?)').run(user, id, path);
+  }
+  byCode(code: unknown): Round {
+    const normalized = text(code).replace(/\s/g, '').toUpperCase();
+    const row = this.db.prepare('SELECT id FROM communities WHERE code=?').get(normalized) as { id: string } | undefined;
+    if (!row) throw new ApiError('No community matches this code.', 404); return this.round(row.id);
+  }
+  preview(code: unknown) { const round = this.byCode(code); if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409); return { name: round.name, duration: round.duration, count: round.members.filter(m => m.left === null).length, code: round.code }; }
+  event(user: string, event: CourseEvent): string | null {
+    const personal = this.personal(user), now = this.clock();
+    if (!personal.initialized) return 'Connect a run before syncing progress.';
+    if (!event || !['run', 'complete', 'undo'].includes(event.type) || typeof event.run !== 'string' || event.run.length > 100 || !Number.isFinite(event.at) || !Number.isFinite(event.recordedAt) || event.at > now + 300000 || event.recordedAt > now + 300000 || event.at > event.recordedAt) return 'Invalid event timestamp or identity.';
+    if (event.community !== null && (typeof event.community !== 'string' || event.community.length > 100)) return 'Invalid community identity.';
+    const round = event.community ? this.round(event.community) : this.current(user);
+    const member = round?.members.find(m => m.user === user);
+    if (event.community && (!member || member.left !== null || round!.status !== 'active' || now >= round!.endsAt!)) return 'This round is closed. Your local completion is preserved.';
+    const state = personal.state;
+    if (event.type === 'run') {
+      touch(state, now);
+      if (activeRun(state) || event.at < (state.runs.at(-1)?.ended ?? Infinity)) return 'The server run is still active. Existing server progress is preserved.';
+      if (state.runs.some(r => r.id === event.run)) return 'Run identity was already used.';
+      state.runs.push({ id: event.run, start: Math.min(now, event.at), zone: state.zone, ended: null, rules: { ...RULES } }); personal.linkedRun = event.run;
+    } else {
+      if (typeof event.completion !== 'string' || event.completion.length > 100 || typeof event.item !== 'string' || event.item.length > 100 || !['habit', 'task', 'quit'].includes(event.kind) || !validDate(event.date) || !(event.kind === 'quit' ? typeof event.reward === 'number' && validPercent(Math.abs(event.reward)) && (event.quitOutcome === undefined || ['relapse', 'milestone'].includes(event.quitOutcome)) && (event.quitOutcome !== 'relapse' || event.reward <= 0) && (event.quitOutcome !== 'milestone' || event.reward >= 0) : event.quitOutcome === undefined && [5, 12, 20].includes(event.reward))) return 'Invalid action details.';
+      const run = state.runs.find(r => r.id === event.run);
+      if (!run || event.at < run.start || event.run !== personal.linkedRun) return 'This event predates the connected run.';
+      if (event.type === 'complete' && dateAt(event.at, state.zone) !== event.date) return 'Completion date does not match its timestamp.';
+      const existing = state.completions.find(c => c.id === event.completion);
+      const key = `${event.item}/${event.kind === 'task' ? 'task' : event.date}${event.quitOutcome ? '/' + event.quitOutcome : ''}`;
+      if (event.type === 'complete') {
+        if (existing || personal.blocked.includes(event.completion) || personal.blocked.includes(key) || state.completions.some(c => !c.undone && c.item === event.item && (event.kind === 'task' ? c.kind === 'task' : c.date === event.date && c.quitOutcome === event.quitOutcome))) return 'This action was already counted.';
+        state.completions.push({ id: event.completion, item: event.item, kind: event.kind, date: event.date, at: Math.min(now, event.at), run: event.run, undone: null, reward: event.reward, rewardUnit: 'percent', ...(event.quitOutcome ? { quitOutcome: event.quitOutcome } : {}) });
+      } else {
+        if (!existing || existing.item !== event.item || existing.run !== event.run || event.at < existing.at) return 'The original completion could not be found.';
+        existing.undone ??= Math.min(now, event.at);
+      }
+      if (round?.status === 'active' && member && member.left === null && member.course && member.run === event.run && event.at >= round.startsAt! && event.at < round.endsAt!) {
+        if (event.type === 'complete') member.course.completions.push({ ...state.completions.at(-1)! });
+        else { const c = member.course.completions.find(c => c.id === event.completion); if (c && c.at >= round.startsAt!) c.undone = Math.min(now, event.at); }
+        touch(member.course, now); this.saveRound(round);
+      }
+    }
+    touch(state, now); this.savePersonal(user, personal); return null;
+  }
+  sync(user: string, input: unknown) {
+    if (!Array.isArray(input) || input.length > 100) throw new ApiError('Sync up to 100 events at a time.');
+    const receipts: { id: string; error: string | null }[] = [];
+    for (const event of input) {
+      const id = text(event?.id, 120);
+      const prior = this.db.prepare('SELECT receipt FROM events WHERE user=? AND id=?').get(user, id) as { receipt: string } | undefined;
+      if (prior) { receipts.push(JSON.parse(prior.receipt)); continue; }
+      let error: string | null;
+      try { error = this.event(user, event); } catch (e) { if (!(e instanceof ApiError)) throw e; error = e.message; }
+      const receipt = { id, error }; receipts.push(receipt);
+      this.db.prepare('INSERT INTO events VALUES(?,?,?)').run(user, id, JSON.stringify(receipt));
+    }
+    return receipts;
+  }
+  deleteAccount(user: string) {
+    const round = this.current(user);
+    if (round) this.command(user, '/leave', { requestId: randomUUID(), community: round.id });
+    const effects = this.personal(user).effects;
+    this.db.prepare('DELETE FROM accounts WHERE id=?').run(user);
+    this.db.prepare('DELETE FROM events WHERE user=?').run(user);
+    this.db.prepare('DELETE FROM commands WHERE user=?').run(user);
+    return { effects };
+  }
+}

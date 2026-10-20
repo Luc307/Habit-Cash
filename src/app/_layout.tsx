@@ -1,3 +1,4 @@
+import { CompetitiveProvider } from '../data/competitive';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -25,7 +26,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
-      <StoreProvider><AppExperience /></StoreProvider>
+      <StoreProvider><CompetitiveProvider><AppExperience /></CompetitiveProvider></StoreProvider>
     </SafeAreaProvider>
   );
 }

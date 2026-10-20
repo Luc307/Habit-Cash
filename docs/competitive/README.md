@@ -1,6 +1,6 @@
 # Competitive – Konzept und Umsetzung
 
-Stand: 18. Oktober 2026. Dieser Ordner plant den neuen Modus. Die App implementiert hier weiterhin nur den vorhandenen Platzhalter. Alle dargestellten Spieler, Kurse und Codes sind Beispieldaten.
+Stand: 18. Oktober 2026. Die App enthält jetzt den Competitive-Modus mit Konten und separatem Server. Einrichtung, Synchronisierung und Betriebsgrenzen stehen in [04-server.md](04-server.md). Die folgenden Dokumente beschreiben die ursprüngliche Spezifikation; Mockups zeigen weiterhin Beispieldaten.
 
 ## Ziel und Umfang
 

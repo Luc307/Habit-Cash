@@ -1,27 +1,33 @@
 import { Text, View } from 'react-native';
-import { colors, Divider, Heading, Screen } from '../../components/ui';
+import { Copy, Icon, colors, Divider, Heading, Screen } from '../../components/ui';
 import { Chart, Radar } from '../../components/charts';
 import { ShareControls } from '../../components/share-controls';
 import { useStore } from '../../data/store';
-import { attributes, chartPoints, completionRows, dateAt, streak } from '../../domain/model';
+import { activityStreak, attributes, chartPoints, completionRows, dateAt, quitFinishDate } from '../../domain/model';
 
 export default function Tracking() {
   const { state, now } = useStore();
   if (!state) return <Screen title="Tracking" titleSize={90} />;
-  const today = dateAt(now, state.zone), habits = state.items.filter(i => i.kind === 'habit' && !i.deleted && !i.versions.at(-1)!.archived);
-  const selected = habits.find(i => i.id === state.preferences.habit) ?? habits[0];
+  const today = dateAt(now, state.zone), habits = state.items.filter(i => i.kind !== 'task' && !i.deleted && !i.versions.at(-1)!.archived);
+  const dayStreak = activityStreak(state, today);
   const run = state.runs.find(r => r.id === state.preferences.run) ?? state.runs.at(-1);
   return <Screen title="Tracking" titleSize={90}><Divider />
-    <View accessible accessibilityLabel={`${selected ? streak(state, selected.id, today) : 0} streak for ${selected?.title ?? 'no habit'}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 12 }}>
-      <Text style={{ fontSize: 56, lineHeight: 78, color: colors.text, fontWeight: '900' }}>{selected ? streak(state, selected.id, today) : 0}</Text>
+    <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 12 }}>
+      <Text style={{ fontSize: 56, lineHeight: 78, color: colors.text, fontWeight: '900' }}>{dayStreak}</Text>
       <View style={{ minWidth: 82, height: 82, alignItems: 'center', justifyContent: 'center', backgroundColor: '#172C49', borderRadius: 24 }}><Text style={{ fontSize: 56, lineHeight: 74, textShadowColor: '#050B16', textShadowOffset: { width: 4, height: 7 }, textShadowRadius: 16 }}>🔥</Text></View>
     </View>
+    {dayStreak === 0 && <View accessibilityLiveRegion="polite"><Copy small>No habit or task logged today. Streak is 0.</Copy></View>}
     <Divider /><Heading>Attributes</Heading><Radar counts={attributes(state, today)} />
-    <Divider /><Heading>Completion</Heading>
-    {habits.map(habit => { const rows = completionRows(state, habit.id, today); return <View key={habit.id} style={{ gap: 12, marginBottom: 12 }}><Text style={{ color: colors.text, fontSize: 21, fontWeight: '700' }}>{habit.title}</Text><View style={{ gap: 6 }}>{Array.from({ length: 4 }, (_, week) => <View key={week} style={{ flexDirection: 'row', gap: 6 }}>{rows.slice(week * 7, week * 7 + 7).map(row => {
-      const completed = row.completed && row.date <= today, missed = !completed && row.date <= today && row.planned && row.exists;
-      return <View key={row.date} accessible accessibilityLabel={`${row.date}: ${completed ? 'Completed' : missed ? 'Not completed' : row.date > today ? 'Future' : 'Not planned'}`} style={{ flex: 1, aspectRatio: 1, borderRadius: 4, backgroundColor: completed ? '#54D5A0' : missed ? '#D76873' : 'transparent', borderWidth: 1, borderColor: completed ? '#54D5A0' : missed ? '#D76873' : colors.grid }} />;
+    <Divider /><Heading>Daily progress</Heading>
+    {habits.map(habit => { const rows = completionRows(state, habit.id, today), finish = quitFinishDate(habit);
+      return <View key={habit.id} style={{ gap: 12, marginBottom: 12 }}><Text style={{ color: colors.text, fontSize: 21, fontWeight: '700' }}>{habit.kind === 'quit' ? `Quit: ${habit.title}` : habit.title}</Text><View style={{ gap: 6 }}>{Array.from({ length: Math.ceil(rows.length / 7) }, (_, week) => <View key={week} style={{ flexDirection: 'row', gap: 6 }}>{Array.from({ length: 7 }, (_, day) => {
+      const row = rows[week * 7 + day];
+      if (!row) return <View key={`space-${day}`} style={{ flex: 1 }} />;
+      const target = row.date === finish;
+      const completed = row.completed && row.date <= today, missed = row.exists && row.planned && (habit.kind === 'quit' ? row.relapsed : !completed && row.date <= today);
+      return <View key={row.date} accessible accessibilityLabel={`${row.date}${target ? ': Finish date' : ''}: ${completed ? habit.kind === 'quit' ? 'Clean day' : 'Completed' : missed ? habit.kind === 'quit' ? 'Relapse' : 'Not completed' : row.date > today ? 'Future' : row.date === today && row.planned ? 'Open today' : 'Not planned'}`} style={{ flex: 1, aspectRatio: 1, borderRadius: 4, backgroundColor: completed ? '#54D5A0' : missed ? '#D76873' : 'transparent', borderWidth: 1, borderColor: completed ? '#54D5A0' : missed ? '#D76873' : target ? colors.mint : colors.grid, alignItems: 'center', justifyContent: 'center', gap: 1 }} >{target && <><Icon name="Finish" size={16} color={completed || missed ? colors.background : colors.mint} /><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 10, fontWeight: '700', color: completed || missed ? colors.background : colors.text }}>{new Date(`${row.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</Text></>}</View>;
     })}</View>)}</View></View>; })}
     <Divider /><Heading>Share</Heading><ShareControls />{run && <Chart points={chartPoints(state, run, now, state.preferences.days)} zero={state.preferences.zero} zone={run.zone} />}
   </Screen>;
 }
+

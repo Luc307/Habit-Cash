@@ -5,7 +5,7 @@
 Englische Habit-App für Android/iOS: Handlungen bewegen eine fiktive persönliche Aktie, Zeit senkt ihren Wert. **You vs. you.** Kühl und direkt. Kein Geldwert, keine Anlage und kein Urteil über Persönlichkeit. Kernfunktionen offline, kein Pflichtkonto, Daten auf diesem Gerät.
 
 Enthalten: Einführung/Run-Start, Home, Habits und einmalige Tasks, Kategorien, Tracking samt Details/History, Chart-Export/Teilen, lokale Datenverwaltung, Werbung und werbefreier Einmalkauf.
-Nicht enthalten: funktionale Competition, Freunde, Cloud-Sync/Login, KI-Coach, XP/Level/Avatare, Abos, Light Mode, permanente Animationen. Competitive zeigt nur “Under construction”. Lokale Erinnerungen erst später; nichts für den Kernablauf voraussetzen.
+Der ursprüngliche MVP wird durch den optionalen Competitive-Modus mit Konto, Communities und Offline-Warteschlange erweitert; siehe competitive/04-server.md. Nicht enthalten: Freunde, allgemeiner Cloud-Sync privater Habits/Tasks, KI-Coach, XP/Level/Avatare, Abos, Light Mode, permanente Animationen. Lokale Erinnerungen erst später; nichts für den Kernablauf voraussetzen.
 
 Erster Ablauf: eigene machbare Handlung → Tage → Regeln → bewusst “Start run”. Ein bis drei Habits empfehlen, kein Mindestpaket erzwingen. Vor Start sichtbar: “A fictional habit index. No monetary value.” plus Start, Verlust auch offline/im Schlaf, Gewinne, Tageslimit und Nullpunkt. Ohne ausdrücklichen Start kein Verlust. Erste Einrichtung gilt heute; später neue Habits ab morgen. Einführung überspringbar; Home führt dann zu Regeln/Start.
 

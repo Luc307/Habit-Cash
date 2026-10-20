@@ -1,0 +1,37 @@
+import { ApiError, CompetitiveService } from './service';
+import { accountData, type AccountData } from '../src/domain/account';
+import { parseBackup } from '../src/data/validate';
+import { normalizeUsername, validUsername } from '../src/domain/username';
+
+export class AccountService {
+  constructor(readonly service: CompetitiveService) {
+    service.db.exec('CREATE TABLE IF NOT EXISTS account_data(user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, revision INTEGER NOT NULL, json TEXT NOT NULL)');
+  }
+  register(input: Record<string, unknown>) { return this.service.authenticate(input, true); }
+  login(input: Record<string, unknown>) { return this.service.authenticate(input, false); }
+  rename(user: string, value: unknown) {
+    const username = typeof value === 'string' ? normalizeUsername(value) : '';
+    if (!validUsername(username)) throw new ApiError('Use 3–24 letters, numbers or underscores for your account name.');
+    try { this.service.db.prepare('UPDATE accounts SET username=?,name=? WHERE id=?').run(username, username, user); }
+    catch (error) {
+      const taken = this.service.db.prepare('SELECT id FROM accounts WHERE username=? COLLATE NOCASE').get(username) as { id: string } | undefined;
+      if (taken && taken.id !== user) throw new ApiError('This account name is already taken. Choose another one.', 409);
+      throw error;
+    }
+  }
+  data(user: string): AccountData {
+    const row = this.service.db.prepare('SELECT revision,json FROM account_data WHERE user=?').get(user) as { revision: number; json: string } | undefined;
+    return row ? { revision: row.revision, state: JSON.parse(row.json) } : { revision: 0, state: null };
+  }
+  delete(user: string) { return this.service.deleteAccount(user); }
+  save(user: string, input: Record<string, unknown>): AccountData {
+    const current = this.data(user);
+    if (!Number.isSafeInteger(input.revision) || input.revision !== current.revision) throw new ApiError('Another device has changed your account. Choose which version to keep.', 409);
+    let state;
+    try { state = accountData(parseBackup(JSON.stringify(input.state))); }
+    catch { throw new ApiError('Account data is invalid. Your saved account data has not changed.'); }
+    const revision = current.revision + 1;
+    this.service.db.prepare('INSERT INTO account_data VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET revision=excluded.revision,json=excluded.json').run(user, revision, JSON.stringify(state));
+    return { revision, state };
+  }
+}

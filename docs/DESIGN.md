@@ -52,7 +52,7 @@ Passend gerundete Y-Ticks, konstante Serie mit ausreichend Raum. Auf schmalen Sc
 
 ## Navigation und Zustände
 
-Vier permanente Tabs: Home, Habits, Tracking, Competitive. Weiße Labels, Mint-Markierung für aktiv. Safe Area und freien Abstand über fixer unterer Navigation beachten. Competitive: Under construction mit funktionierender Rückkehr. Editor, History, Settings, Run-Bilanz, Share als echte Unteransichten mit Zurück.
+Vier permanente Tabs: Home, Habits, Tracking, Competitive. Weiße Labels, Mint-Markierung für aktiv. Safe Area und freien Abstand über fixer unterer Navigation beachten. Competitive: englischer Kontozugang, Lobby, relativer/absoluter Chart, Spielerliste und Ergebnisse gemäß docs/competitive. Bestehende Farben, Typografie und Navigation bleiben erhalten. Editor, History, Settings, Run-Bilanz, Share als echte Unteransichten mit Zurück.
 
 Leere Daten, Laden, Save-Fehler/Retry, fehlende Daten, erledigter Tag, Offline-Zustand, Run-Ende bewusst gestalten. Keine Zufallsdaten gegen Leere, kein erfundener Ladepreis, kein Gewinn nach Save-Fehler. Store im Browser: “Available in the iOS or Android app”, kein vorgetäuschter Kauf.
 
@@ -82,3 +82,42 @@ Buttons und Tabs geben Haptik ohne Klicksound. Intro, gespeicherte Abschlüsse u
 | [edge-states.png](visuals/edge-states.png) | Save-Fehler, Laden, Run-Ende |
 
 SVGs und generate.cjs liegen daneben. native-fire.svg bildet das Windows-Systememoji nur für Dokumentation ab; **kein auszulieferndes App-Asset**. iOS/Android rendern Unicode in nativer Emoji-Schrift. [Herkunft/Reproduktion](visuals/native-fire.PROVENANCE.md).
+
+
+### Account access (20.10.2026)
+
+The requested top-right account icon supersedes the earlier no-profile-icon rule. Keep the existing blue, white and mint design. The account screen covers registration and sign-in with a unique account name and password, sync status and explicit conflict choices. Other main-screen content remains unchanged.
+
+### Account profile refinement (20.10.2026)
+
+Keep the account name at the left and the profile picture at the right edge of the same row. Directly below, place the ownership sentence at the left and the last-sync status at the right. Remove the devices explanation and manual sync button. Anchor Sign out and Delete account as the final, equally tall, side-by-side bordered buttons at the bottom; the user's requested restrained red treatment is an explicit exception to the existing palette, with deletion visibly stronger than sign-out. Preserve the rest of the blue, white and mint system.
+
+### Account and Competitive refinement (20.10.2026)
+
+Use the chosen profile photo in the top-right account button. Add a small pencil beside the name for inline unique-name editing. Background synchronization must preserve active fields and avoid loading flashes or disabled controls. Keep the Competitive landing page to Create community and Join with code, followed by concise rules explaining duration, percentage growth, the winner bonus and leaving penalty. Put setup, the current community, rounds and results on the separate Community screen reached through those actions.
+
+### Shared subpage headers and community creation (20.10.2026)
+
+All subpages use a 40-point title, allowing wrapping, with Back aligned at the top right and the shared mint-accented divider below. This supersedes the compact editor header and title sizes that depended on text length. The account navigation photo doubles from 32 to 64 points; the account page photo stays at 64 points. Leave enough room above main-page titles for the larger button.
+
+Create a community contains only Name, Duration (days), and Create community, plus actionable errors when needed. Back replaces Cancel. Remove the manual run connection, account name, refresh controls and confirmed-time copy from creation. Creating or joining initializes the account's competitive run automatically when needed, preserving existing competitive progress. The Competitive description ends with “One community at a time.”
+
+### Larger subpage titles and joining (21.10.2026)
+
+Increase the shared subpage title from 40 to 48 points, keeping wrapping, top-right Back and the divider. The join form is titled “Join community” and initially shows only Community code and Preview community. Show validation errors when needed and the community details with Join community only after a successful preview. Remove Cancel and all surrounding status, setup and explanatory content from this form.
+
+### Competitive with a community (21.10.2026)
+
+Creating or joining returns directly to Competitive. Membership replaces the two entry buttons and introductory rules with the actual community. The lobby shows its name, duration, invite code/share action, players, Start round for the creator and Leave community. The active round shows remaining time, a relative comparison chart and leaderboard. Remove persistent sync commentary, personal stock, account links, setup paragraphs, repeated explanations and chart mode switches. Show chart details only while scrubbing or selecting a player. Keep leave penalties in the confirmation, errors only when present, and past rounds collapsed behind one action. Other devices restore the same community through existing account synchronization.
+
+### Lobby arrangement (21.10.2026)
+
+Remove Past rounds entirely. Center the quoted community name at 34 points. Below it, align “7-day round · Lobby phase” to the left, followed by a subtle rule. Players uses 30.6 points, 10% smaller than the community name. Each row places the name with “(you)” on the left, “[creator]” in the center when applicable, and the account photo on the right. Use a default account symbol when no photo is set.
+
+Place the code below the player list. Copy code writes the code and shows “Copied” immediately to its left for 2.5 seconds only on success. Keep the button fixed in place. Below it, creators receive equal-width Start round and Leave community buttons; the invitation hint lives inside the disabled Start button. Other members receive a full-width Leave community button. Leave uses the same restrained red border, fill and text as Sign out. Its confirmation remains intact.
+
+The next refinement moves “[creator]” inline after the name and “(you)” when applicable, freeing the middle column. Increase the quoted name from 34 to 37.4 points and the phase line from 13 to 14.3 points. Per the explicit request, Leave community now submits immediately without a confirmation; server penalties and creator-lobby closure rules still apply.
+
+The self marker now replaces the current user's roster photo at the right edge: show bold “(you)” there, with no duplicate beside the name. Other players keep their photos. “[creator]” remains inline beside the name and explicitly uses regular weight, overriding the surrounding bold name.
+
+Player names increase from 16 to 18 points. Keep ranks, “[creator]”, “(you)”, percentages and all other type at their existing sizes. Use a 12-point horizontal gap between the name and creator tag, allowing the tag to wrap on narrow screens.

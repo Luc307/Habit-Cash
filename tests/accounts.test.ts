@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { scryptSync } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AccountService } from '../server/accounts';
+import { CompetitiveService } from '../server/service';
+import { createApi } from '../server/index';
+import { accountData, accountFingerprint, syncDecision } from '../src/domain/account';
+import { complete, emptyState, initializeTracking, saveItem } from '../src/domain/model';
+
+const input = { username: 'luc', password: 'a-strong-test-password' };
+function fixture() {
+  const service = new CompetitiveService(':memory:', () => Date.UTC(2026, 9, 20, 12));
+  return { service, accounts: new AccountService(service) };
+}
+test('registration signs in immediately with a normalized unique account name and hashed password', async () => {
+  const f = fixture();
+  try {
+    const first = await f.accounts.register({ ...input, username: ' Luc ' });
+    assert.equal(first.user.username, 'luc');
+    assert.equal(f.service.user(first.token), first.user.id);
+    const login = await f.accounts.login({ ...input, username: 'LUC' });
+    assert.equal(login.user.id, first.user.id);
+    assert.equal('email' in login.user, false);
+    assert.equal('email' in f.service.snapshot(first.user.id).user, false);
+    const stored = f.service.account(first.user.id);
+    assert.notEqual(stored.password, input.password);
+    await assert.rejects(f.accounts.register({ ...input, username: 'LUC' }), /already taken/);
+    await assert.rejects(f.accounts.login({ ...input, password: 'incorrect-password' }), /incorrect/);
+    await assert.rejects(f.accounts.login({ ...input, username: 'missing_user' }), /incorrect/);
+  } finally { f.service.db.close(); }
+});
+test('account names and password lengths are validated on the server', async () => {
+  const f = fixture();
+  try {
+    for (const username of ['', 'ab', 'contains space', 'has-hyphen', 'luc@example.com', 'üser', 'a'.repeat(25)]) {
+      await assert.rejects(f.accounts.register({ ...input, username }), /3–24/);
+    }
+    for (const password of ['short', 'a'.repeat(129)]) await assert.rejects(f.accounts.register({ ...input, password }), /10–128/);
+    await assert.rejects(f.accounts.register({ email: 'luc@example.com', password: input.password }), /account name/);
+    assert.ok((await f.accounts.register({ ...input, username: 'luc_2027' })).token);
+  } finally { f.service.db.close(); }
+});
+test('renaming enforces uniqueness, changes sign-in and preserves sessions and account data', async () => {
+  const f = fixture();
+  try {
+    const first = await f.accounts.register(input);
+    await f.accounts.register({ ...input, username: 'taken_name' });
+    const state = emptyState(); initializeTracking(state, Date.now());
+    f.service.transaction(() => f.accounts.save(first.user.id, { revision: 0, state }));
+    assert.throws(() => f.service.transaction(() => f.accounts.rename(first.user.id, 'TAKEN_NAME')), /already taken/);
+    assert.throws(() => f.service.transaction(() => f.accounts.rename(first.user.id, 'a!')), /3–24/);
+    assert.equal(f.service.account(first.user.id).username, 'luc');
+    f.service.transaction(() => f.accounts.rename(first.user.id, '  New_Luc  '));
+    assert.equal(f.service.account(first.user.id).username, 'new_luc');
+    assert.equal(f.service.snapshot(first.user.id).user.name, 'new_luc');
+    assert.equal(f.service.user(first.token), first.user.id);
+    assert.equal(f.accounts.data(first.user.id).revision, 1);
+    await assert.rejects(f.accounts.login(input), /incorrect/);
+    assert.equal((await f.accounts.login({ ...input, username: 'NEW_LUC' })).user.id, first.user.id);
+    f.service.transaction(() => f.accounts.rename(first.user.id, 'new_luc'));
+  } finally { f.service.db.close(); }
+});
+test('simultaneous registrations cannot claim the same account name', async () => {
+  const f = fixture();
+  try {
+    const results = await Promise.allSettled([f.accounts.register(input), f.accounts.register({ ...input, username: 'LUC' })]);
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    assert.equal(results.filter(r => r.status === 'rejected').length, 1);
+    assert.equal(f.service.db.prepare('SELECT id FROM accounts').all().length, 1);
+  } finally { f.service.db.close(); }
+});
+test('legacy accounts gain distinct stable names without losing passwords, sessions or progress', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'username-migration-')), path = join(directory, 'data.sqlite');
+  const db = new DatabaseSync(path), salt = 'test-migration-salt';
+  const password = scryptSync(input.password, salt, 64).toString('hex');
+  const personal = JSON.stringify({ state: emptyState(), linkedRun: null, initialized: false, blocked: [], effects: [] });
+  db.exec('CREATE TABLE accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,course TEXT NOT NULL)');
+  db.prepare('INSERT INTO accounts VALUES(?,?,?,?,?,?)').run('first', 'first@example.com', 'Luc', salt, password, personal);
+  db.prepare('INSERT INTO accounts VALUES(?,?,?,?,?,?)').run('second', 'second@example.com', 'Luc', salt, password, personal);
+  db.close();
+  let service = new CompetitiveService(path);
+  try {
+    const accounts = new AccountService(service), state = emptyState(); initializeTracking(state, Date.now());
+    service.transaction(() => accounts.save('first', { revision: 0, state }));
+    const first = await accounts.login(input), second = await accounts.login({ ...input, username: 'luc_1' });
+    assert.equal(first.user.id, 'first'); assert.equal(second.user.id, 'second');
+    service.db.close(); service = new CompetitiveService(path);
+    assert.equal(service.account('first').username, 'luc');
+    assert.equal(service.account('second').username, 'luc_1');
+    assert.equal(service.user(first.token), 'first');
+    assert.equal(new AccountService(service).data('first').revision, 1);
+    assert.equal(service.account('first').password, password);
+  } finally { service.db.close(); rmSync(directory, { recursive: true, force: true }); }
+});
+test('two devices share habits and completions; stale writes and malformed data leave cloud copy intact', async () => {
+  const f = fixture();
+  try {
+    const { user } = await f.accounts.register(input);
+    const state = emptyState(); initializeTracking(state, Date.UTC(2026, 9, 20, 12));
+    saveItem(state, { title: 'Read a book', kind: 'task', category: 'mind', days: [], due: null }, state.lastSeen);
+    complete(state, state.items[0].id, state.lastSeen + 1000);
+    const first = f.service.transaction(() => f.accounts.save(user.id, { revision: 0, state }));
+    assert.equal(first.revision, 1);
+    const otherDevice = f.accounts.data(user.id);
+    assert.equal(otherDevice.state!.items[0].title, 'Read a book');
+    assert.equal(otherDevice.state!.completions.length, 1);
+    assert.throws(() => f.service.transaction(() => f.accounts.save(user.id, { revision: 0, state })), /Another device/);
+    assert.throws(() => f.service.transaction(() => f.accounts.save(user.id, { revision: 1, state: { schema: 1 } })), /invalid/);
+    assert.deepEqual(f.accounts.data(user.id), first);
+    state.cloud = { account: user.id, revision: 1, dirty: false, syncedAt: 1 };
+    const before = accountFingerprint(state); state.lastSeen++; state.preferences.days = 30;
+    assert.equal(accountFingerprint(state), before);
+    state.items[0].title = 'New title'; assert.notEqual(accountFingerprint(state), before);
+    assert.equal(accountData(state).cloud, undefined);
+    assert.equal(syncDecision(state, first), 'download');
+    state.cloud.dirty = true;
+    assert.equal(syncDecision(state, first), 'upload');
+    assert.equal(syncDecision(state, { ...first, revision: 2 }), 'conflict');
+
+    f.service.transaction(() => f.accounts.delete(user.id));
+    assert.equal(f.accounts.data(user.id).state, null);
+
+  } finally { f.service.db.close(); }
+});
+test('HTTP registration immediately authenticates; sessions and cloud data stay account-scoped', async () => {
+  const service = new CompetitiveService();
+  const server = createApi(service, ['https://app.example.com'], true);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address(); assert.ok(address && typeof address === 'object');
+  const request = (path: string, body?: object, token?: string) => fetch(`http://127.0.0.1:${address.port}${path}`, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  try {
+    const registered = await request('/register', input);
+    assert.equal(registered.status, 200);
+    assert.match(registered.headers.get('set-cookie')!, /HttpOnly; SameSite=Strict.*Secure/);
+    const session = await registered.json();
+    assert.equal(session.user.username, 'luc');
+    assert.equal(session.verificationRequired, undefined);
+    assert.equal((await request('/account-data')).status, 401);
+    assert.equal((await request('/account-name', { username: 'no_session' })).status, 401);
+    assert.equal((await request('/register', { ...input, username: 'LUC' })).status, 409);
+    const state = emptyState(); initializeTracking(state, Date.now());
+    assert.equal((await request('/account-data', { revision: 0, state }, session.token)).status, 200);
+    const login = await (await request('/login', { ...input, username: 'LUC' })).json();
+    assert.equal((await (await request('/account-data', undefined, login.token)).json()).revision, 1);
+    const second = await (await request('/register', { ...input, username: 'other_user' })).json();
+    assert.equal((await request('/account-name', { username: 'OTHER_USER' }, session.token)).status, 409);
+    const renamed = await request('/account-name', { username: 'renamed_luc', user: second.user.id }, session.token);
+    assert.equal(renamed.status, 200);
+    assert.equal((await renamed.json()).user.username, 'renamed_luc');
+    assert.equal(service.account(second.user.id).username, 'other_user');
+    assert.deepEqual(await (await request('/account-data', undefined, second.token)).json(), { revision: 0, state: null });
+    assert.equal((await request('/account-data', { revision: 0, state }, session.token)).status, 409);
+    for (const path of ['/verify-email', '/resend-code', '/forgot-password', '/reset-password']) assert.equal((await request(path, {}, session.token)).status, 404);
+    await request('/logout', {}, session.token);
+    assert.equal((await request('/me', undefined, session.token)).status, 401);
+    assert.equal((await request('/delete-account', {}, login.token)).status, 200);
+    assert.equal((await request('/me', undefined, login.token)).status, 401);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); service.db.close(); }
+});

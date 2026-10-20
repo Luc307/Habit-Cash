@@ -97,3 +97,9 @@ Abhaengigkeit wird ueber die normalen optionalen Pakete installiert;
 der skriptbasierte Download-Fallback bleibt deaktiviert. Bei fehlender
 nativer Abhaengigkeit zuerst die Installation inklusive optionaler Pakete
 pruefen, statt alle Installationsskripte pauschal freizugeben.
+
+## Competitive
+
+Competitive now includes accounts, communities and an offline completion outbox. Start its API with `npm run server` and configure `EXPO_PUBLIC_COMPETITIVE_API_URL` using `.env.example`. See [the server setup and behavior](docs/competitive/04-server.md). A hosted API is required for distributed multiplayer.
+
+Account names, registration and device sync: [Accounts](docs/accounts.md).

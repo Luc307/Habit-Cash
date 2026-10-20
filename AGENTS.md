@@ -41,3 +41,6 @@ Docs: https://docs.expo.dev/eas/index.md
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 
 Always use the Caveman Plugin on Ultra mode.
+Call me Luc. Write little in chat: no junk only necessary information. Keep it simple and beginner-friendly. Stay professionell and precise.
+
+Oracle cloud is being used for the server deployment.

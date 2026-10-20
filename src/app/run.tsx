@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Copy, Divider, Heading, Screen } from '../components/ui';
+import { Button, Copy, Heading, Screen } from '../components/ui';
 import { Chart } from '../components/charts';
 import { useStore } from '../data/store';
 import { chartPoints, money, replay } from '../domain/model';
@@ -8,5 +8,5 @@ export default function RunReview() {
   const run = state?.runs.find(r => r.id === id) ?? state?.runs.at(-1);
   if (!run || !state) return <Screen back title="Run"><Copy>No run yet.</Copy></Screen>;
   const result = replay(state, now)[run.id], gains = Object.values(result.gains).reduce((a, b) => a + b, 0);
-  return <Screen back title={result.ended === null ? 'Your run.' : 'Run ended.'}><Divider /><Heading>{money(result.value)}</Heading><Chart points={chartPoints(state, run, now, 90)} zone={run.zone} /><Copy>Started {new Date(run.start).toLocaleString('en', { timeZone: run.zone })}</Copy>{result.ended !== null && <Copy>Ended {new Date(result.ended).toLocaleString('en', { timeZone: run.zone })}</Copy>}<Copy>Initial {money(run.rules.initial)} · Gains +{money(gains)} · Time loss −{money(run.rules.initial + gains - result.value)}</Copy><Copy>{state.completions.filter(c => c.run === run.id && !c.undone).length} actions recorded. Rules v{run.rules.version} · {run.zone}.</Copy><Button onPress={() => router.push('/history')}>Review history</Button>{result.ended !== null && <Button onPress={() => router.push('/rules')}>Start new run</Button>}</Screen>;
+  return <Screen back title={result.ended === null ? 'Your run.' : 'Run ended.'}><Heading>{money(result.value)}</Heading><Chart points={chartPoints(state, run, now, 90)} zone={run.zone} /><Copy>Started {new Date(run.start).toLocaleString('en', { timeZone: run.zone })}</Copy>{result.ended !== null && <Copy>Ended {new Date(result.ended).toLocaleString('en', { timeZone: run.zone })}</Copy>}<Copy>Initial {money(run.rules.initial)} · Net actions {gains < 0 ? '−' : '+'}{money(Math.abs(gains))} · Time loss −{money(run.rules.initial + gains - result.value)}</Copy><Copy>{state.completions.filter(c => c.run === run.id && !c.undone).length} actions recorded. Rules v{run.rules.version} · {run.zone}.</Copy><Button onPress={() => router.push('/history')}>Review history</Button>{result.ended !== null && <Button onPress={() => router.push('/rules')}>Start new run</Button>}</Screen>;
 }

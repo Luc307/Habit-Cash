@@ -1,13 +1,14 @@
+import type { CompetitiveLocal } from './competitive';
 export const AXES = ['Mind', 'Body', 'Focus', 'Craft', 'Life'] as const;
 export type Axis = typeof AXES[number];
 export type Category = { id: string; name: string; versions: { from: string; axis: Axis }[] };
-export type Item = { id: string; kind: 'habit' | 'task'; title: string; created: number; deleted?: boolean; due: string | null; versions: { from: string; days: number[]; category: string; archived: boolean; kind?: 'habit' | 'task'; reward?: number; color?: string; due?: string | null }[] };
+export type Item = { id: string; kind: 'habit' | 'task' | 'quit'; title: string; created: number; deleted?: boolean; due: string | null; versions: { from: string; days: number[]; category: string; archived: boolean; kind?: 'habit' | 'task' | 'quit'; reward?: number; penalty?: number; quitDays?: number; quitFrom?: string; color?: string; due?: string | null }[] };
 export type Plan = { date: string; zone: string; start: number; end: number; entries: { item: string; category: string; axis: Axis }[] };
 export type RunRules = { version: number; initial: number; hourly: number; gain: number; cap: number };
 export const RULES: RunRules = { version: 3, initial: 100, hourly: .01, gain: 5, cap: 0 };
-export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; ended: number | null };
-export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task'; reward?: number; rewardUnit?: 'percent' };
-export type State = { schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
+export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; ended: number | null; effects?: { id: string; at: number; factor: number }[] };
+export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task' | 'quit'; reward?: number; rewardUnit?: 'percent'; quitOutcome?: 'relapse' | 'milestone'; recordedAt?: number };
+export type State = { profilePicture?: string; cloud?: import('./account').AccountSync; competitive?: CompetitiveLocal; schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; quits?: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
 export const id = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 export function emptyState(): State {
   return { schema: 1, lastSeen: 0, zone: '', onboarded: false, categories: ['Mind', 'Body', 'Craft', 'Life'].map((axis, i) => ({ id: axis.toLowerCase(), name: ['Intelligence', 'Strength', 'Focus', 'Discipline'][i], versions: [{ from: '0001-01-01', axis: axis as Axis }] })), items: [], plans: [], runs: [], completions: [], preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all' } };
@@ -40,10 +41,50 @@ export function planFor(state: State, date: string): Plan {
   const zone = state.zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   return { date, zone, start: dayStart(date, zone), end: dayStart(addDays(date, 1), zone), entries: state.items.flatMap(item => {
     const v = versionAt(item.versions, date);
-    if ((item.deleted && date >= dateAt(state.lastSeen, zone)) || !v || (v.kind ?? item.kind) !== 'habit' || v.archived || !v.days.includes(weekday(date))) return [];
+    if ((item.deleted && date >= dateAt(state.lastSeen, zone)) || !v || (v.kind ?? item.kind) === 'task' || v.archived || ((v.kind ?? item.kind) === 'habit' && !v.days.includes(weekday(date)))) return [];
     const category = state.categories.find(c => c.id === v.category)!;
     return [{ item: item.id, category: category.id, axis: versionAt(category.versions, date)!.axis }];
   }) };
+}
+export const validPercent = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+
+// Quit records from the first release remain historical successes. Only explicit
+// relapse records reset clean days; enabling the new rules never backdates rewards.
+function quitMilestones(state: State, item: Item, today: string) {
+  const milestones: { date: string; reward: number }[] = [];
+  const start = item.versions.find(v => v.quitFrom)?.quitFrom;
+  let clean = 0;
+  if (!start) return { clean, milestones };
+  const relapses = new Set(state.completions.filter(c => c.item === item.id && !c.undone && c.quitOutcome === 'relapse').map(c => c.date));
+  for (let date = start; date < today; date = addDays(date, 1)) {
+    const v = versionAt(item.versions, date);
+    if (!v || (v.kind ?? item.kind) !== 'quit' || !v.quitFrom || date < v.quitFrom || v.archived) { clean = 0; continue; }
+    if (relapses.has(date)) { clean = 0; continue; }
+    clean++;
+    if (clean % (v.quitDays ?? 7) === 0) milestones.push({ date, reward: v.reward ?? 5 });
+  }
+  if (relapses.has(today)) clean = 0;
+  return { clean, milestones };
+}
+export function quitFinishDate(item: Item): string | null {
+  const version = item.versions.at(-1);
+  return item.kind === 'quit' && !item.deleted && !version?.archived && version?.quitFrom ? addDays(version.quitFrom, (version.quitDays ?? 7) - 1) : null;
+}
+export function quitCleanDays(state: State, item: Item, today: string) { return quitMilestones(state, item, today).clean; }
+function reconcileQuitMilestones(state: State, now: number) {
+  const today = dateAt(now, state.zone);
+  for (const item of state.items) {
+    if (!item.versions.some(v => v.quitFrom)) continue;
+    const expected = quitMilestones(state, item, today).milestones;
+    const active = state.completions.filter(c => c.item === item.id && c.quitOutcome === 'milestone' && !c.undone);
+    for (const c of active) if (!expected.some(m => m.date === c.date && m.reward === c.reward)) c.undone = now;
+    for (const m of expected) {
+      if (active.some(c => !c.undone && c.date === m.date && c.reward === m.reward)) continue;
+      const at = dayStart(addDays(m.date, 1), state.zone) - 1;
+      const run = state.runs.find(r => r.start <= at && (r.ended === null || at < r.ended));
+      state.completions.push({ id: id(), item: item.id, kind: 'quit', quitOutcome: 'milestone', date: m.date, at, run: run?.id ?? null, undone: null, reward: m.reward, rewardUnit: 'percent' });
+    }
+  }
 }
 export type RunResult = { value: number; ended: number | null; gains: Record<string, number>; points: { at: number; value: number }[] };
 export function replay(state: State, now: number): Record<string, RunResult> {
@@ -79,18 +120,21 @@ export function replay(state: State, now: number): Record<string, RunResult> {
         if (at >= hour + 3600000) { hour = at; hourValue = value; }
       }
     };
-    for (const c of state.completions.filter(c => c.run === run.id && !c.undone && c.at <= until).sort((a, b) => a.at - b.at)) {
-      if (ended !== null) { gains[c.id] = 0; continue; }
+    const events = [...state.completions.filter(c => c.run === run.id && !c.undone && c.at <= until), ...(run.effects ?? []).filter(e => e.at <= until).map(e => ({ ...e, effect: true as const }))].sort((a, b) => a.at - b.at);
+    for (const c of events) {
+      if (ended !== null) { if (!('effect' in c)) gains[c.id] = 0; continue; }
       decay(c.at);
-      if (ended !== null) { gains[c.id] = 0; continue; }
+      if (ended !== null) { if (!('effect' in c)) gains[c.id] = 0; continue; }
       points.push({ at, value });
+      if ('effect' in c) { value *= c.factor; if (value < .005) { value = 0; ended = at; } if (at === hour) hourValue = value; points.push({ at, value }); continue; }
       const used = budgets.get(c.date) ?? 0;
       const legacy = run.rules.version === 1 || (run.upgradedAt !== undefined && (c.at < run.upgradedAt || (c.at === run.upgradedAt && c.rewardUnit !== 'percent')));
-      const reward = legacy ? 6 : c.reward ?? run.rules.gain;
+      const reward = c.quitOutcome ? c.reward ?? 0 : legacy ? 6 : c.reward ?? run.rules.gain;
       // Missing unit preserves fixed rewards from existing completions and backups.
-      const cap = legacy ? 24 : run.rules.cap;
-      const gain = Math.min(!legacy && c.rewardUnit === 'percent' ? value * reward / 100 : reward, cap === 0 ? Infinity : Math.max(0, cap - used));
-      budgets.set(c.date, used + gain); gains[c.id] = gain; value += gain;
+      const cap = c.quitOutcome ? 0 : legacy ? 24 : run.rules.cap;
+      const gain = Math.min((!!c.quitOutcome || !legacy) && c.rewardUnit === 'percent' ? value * reward / 100 : reward, cap === 0 ? Infinity : Math.max(0, cap - used));
+      budgets.set(c.date, used + gain); gains[c.id] = gain; value = Math.max(0, value + gain);
+      if (value < .005) { value = 0; ended = at; }
       if (run.rules.version !== 1 && at === hour) hourValue = value;
       points.push({ at, value });
     }
@@ -101,12 +145,32 @@ export function replay(state: State, now: number): Record<string, RunResult> {
   }
   return result;
 }
-export function touch(state: State, clock: number): number {
+export function touch(state: State, clock: number, advanceQuit = true): number {
   const now = Math.max(clock, state.lastSeen); state.lastSeen = now;
   if (!state.zone) state.zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const today = dateAt(now, state.zone);
+  let migratedQuit = false;
+  if (advanceQuit) for (const item of state.items) {
+    const last = item.versions.at(-1)!;
+    if (item.kind !== 'quit' || item.deleted || last.quitFrom) continue;
+    migratedQuit = true;
+    const v = { ...last, from: today, quitFrom: today, quitDays: 7, penalty: 5, days: [0, 1, 2, 3, 4, 5, 6] };
+    item.versions = item.versions.filter(v => v.from < today); item.versions.push(v);
+  }
+  for (const item of state.items) {
+    const finish = quitFinishDate(item);
+    if (!finish || today <= finish) continue;
+    const last = item.versions.at(-1)!, expiry = addDays(finish, 1);
+    const from = expiry > last.from ? expiry : last.from;
+    item.deleted = true;
+    item.versions = item.versions.filter(v => v.from < from);
+    item.versions.push({ ...last, from, archived: true });
+    for (const plan of state.plans) if (plan.date >= from) plan.entries = plan.entries.filter(e => e.item !== item.id);
+  }
+  if (migratedQuit) state.plans = state.plans.filter(p => p.date !== today);
   const first = state.plans.at(-1)?.date ?? (state.items.length ? dateAt(Math.min(...state.items.map(i => i.created)), state.zone) : today);
   for (let date = first; date <= today; date = addDays(date, 1)) if (!state.plans.some(p => p.date === date)) state.plans.push(planFor(state, date));
+  if (advanceQuit) reconcileQuitMilestones(state, now);
   const results = replay(state, now);
   for (const run of state.runs) if (results[run.id].ended !== null) run.ended = results[run.id].ended;
   return now;
@@ -119,7 +183,7 @@ export function startRun(state: State, clock: number) {
   state.runs.push({ id: id(), start: now, zone: state.zone, rules: { ...RULES }, ended: null });
   state.onboarded = true;
 }
-export function done(state: State, item: Item, date: string) { return state.completions.find(c => c.item === item.id && !c.undone && ((versionAt(item.versions, date)?.kind ?? item.kind) === 'task' ? (c.kind ?? item.kind) === 'task' && c.date <= date : c.date === date)); }
+export function done(state: State, item: Item, date: string) { return state.completions.find(c => c.item === item.id && !c.undone && c.quitOutcome !== 'milestone' && ((versionAt(item.versions, date)?.kind ?? item.kind) !== 'quit' || c.quitOutcome === 'relapse') && ((versionAt(item.versions, date)?.kind ?? item.kind) === 'task' ? (c.kind ?? item.kind) === 'task' && c.date <= date : c.date === date)); }
 export function complete(state: State, itemId: string, clock: number, selectedDate?: string) {
   const now = touch(state, clock), today = dateAt(now, state.zone), date = selectedDate ?? today;
   if (!validDate(date) || date > today) throw Error('Future completions are read-only.');
@@ -128,16 +192,17 @@ export function complete(state: State, itemId: string, clock: number, selectedDa
   const version = versionAt(item.versions, date), kind = version?.kind ?? item.kind;
   if (!version || date < dateAt(item.created, state.zone)) throw Error('Action did not exist on this date.');
   if (done(state, item, date)) return;
-  if (kind === 'habit' && !planFor(state, date).entries.some(e => e.item === item.id)) throw Error('This habit is not planned on this date.');
+  if (kind === 'habit' && !planFor(state, date).entries.some(e => e.item === item.id)) throw Error('This action is not planned on this date.');
   if (kind === 'task' && version.archived) throw Error('Restore this task before completing it.');
   if (kind === 'task' && state.completions.some(c => c.item === item.id && !c.undone && (c.kind ?? item.kind) === 'task')) return;
   const at = date === today ? now : dayStart(addDays(date, 1), state.zone) - 1;
   const run = state.runs.find(r => r.start <= at && (r.ended === null || at < r.ended));
-  const completion: Completion = { id: id(), item: item.id, at, date, run: run?.id ?? null, undone: null, kind, reward: version.reward ?? 5, ...(run && (run.rules.version < 3 || (run.upgradedAt !== undefined && at < run.upgradedAt)) ? {} : { rewardUnit: 'percent' as const }) };
+  const completion: Completion = { id: id(), item: item.id, at, recordedAt: now, date, run: run?.id ?? null, undone: null, kind, reward: kind === 'quit' ? -(version.penalty ?? 5) : version.reward ?? 5, ...(kind === 'quit' ? { quitOutcome: 'relapse' as const } : {}), ...(kind !== 'quit' && run && (run.rules.version < 3 || (run.upgradedAt !== undefined && at < run.upgradedAt)) ? {} : { rewardUnit: 'percent' as const }) };
   state.completions.push(completion); touch(state, now); return completion;
 }
 export function undo(state: State, completionId: string, clock: number) {
   const now = touch(state, clock), c = state.completions.find(c => c.id === completionId);
+  if (c?.quitOutcome === 'milestone') throw Error('Clean-day rewards update automatically. Edit the relapse record instead.');
   if (!c || c.undone || c.date > dateAt(now, state.zone)) throw Error('Only existing completions through today can be undone.');
   c.undone = now; touch(state, now);
 }
@@ -149,20 +214,22 @@ export function toggleCompletion(state: State, itemId: string, clock: number, se
   if (completion) { undo(state, completion.id, clock); return; }
   return complete(state, itemId, clock, date);
 }
-export type ItemInput = { id?: string; title: string; kind: Item['kind']; category: string; days: number[]; due: string | null; reward?: number; color?: string };
+export type ItemInput = { id?: string; title: string; kind: Item['kind']; category: string; days: number[]; due: string | null; reward?: number; penalty?: number; quitDays?: number; color?: string };
 export function saveItem(state: State, input: ItemInput, clock: number) {
   const now = touch(state, clock), today = dateAt(now, state.zone);
   const title = input.title.trim();
   if (!title || title.length > 80) throw Error('Use a title with 1–80 characters.');
   if (!state.categories.some(c => c.id === input.category)) throw Error('Choose a category.');
-  if (input.kind === 'habit' && (!input.days.length || input.days.some(d => !Number.isInteger(d) || d < 0 || d > 6))) throw Error('Choose at least one day.');
+  if (input.kind !== 'task' && (!input.days.length || input.days.some(d => !Number.isInteger(d) || d < 0 || d > 6))) throw Error('Choose at least one day.');
   if (input.due && !validDate(input.due)) throw Error('Use a real date: YYYY-MM-DD.');
-  if (input.reward !== undefined && ![5, 12, 20].includes(input.reward)) throw Error('Choose Easy, Medium or Hard.');
+  if (input.reward !== undefined && !(input.kind === 'quit' ? validPercent(input.reward) : [5, 12, 20].includes(input.reward))) throw Error('Choose a reward between 0 and 100%.');
+  if (input.penalty !== undefined && !validPercent(input.penalty)) throw Error('Choose a penalty between 0 and 100%.');
+  if (input.quitDays !== undefined && (!Number.isInteger(input.quitDays) || input.quitDays < 1 || input.quitDays > 365)) throw Error('Choose 1–365 clean days.');
   if (input.color !== undefined && !/^#[0-9A-Fa-f]{6}$/.test(input.color)) throw Error('Choose a valid color.');
   const existing = state.items.find(i => i.id === input.id);
   if (!existing && input.kind === 'habit' && state.items.filter(i => i.kind === 'habit' && !i.deleted && !i.versions.at(-1)!.archived).length >= 10) throw Error('Keep up to 10 active habits. Archive one first.');
   const from = today;
-  const v = { from, kind: input.kind, days: [...new Set(input.days)].sort(), category: input.category, due: input.due, reward: input.reward ?? existing?.versions.at(-1)?.reward ?? 5, color: input.color ?? existing?.versions.at(-1)?.color, archived: false };
+  const v = { from, kind: input.kind, days: [...new Set(input.days)].sort(), category: input.category, due: input.due, ...(input.kind === 'quit' ? { penalty: input.penalty ?? existing?.versions.at(-1)?.penalty ?? 5, quitDays: input.quitDays ?? existing?.versions.at(-1)?.quitDays ?? 7, quitFrom: existing?.kind === 'quit' ? existing.versions.at(-1)?.quitFrom ?? today : today } : {}), reward: input.reward ?? existing?.versions.at(-1)?.reward ?? 5, color: input.color ?? existing?.versions.at(-1)?.color, archived: false };
   if (existing) {
     if (existing.kind !== input.kind) {
       for (const version of existing.versions) version.kind ??= existing.kind;
@@ -191,19 +258,50 @@ export function saveCategory(state: State, name: string, axis: Axis, clock: numb
   if (!state.runs.length) state.plans = [];
 }
 export function opportunities(state: State, itemId: string, from: string, to: string) {
-  const rows: { date: string; planned: boolean; completed: boolean; exists: boolean }[] = [];
+  const rows: { date: string; planned: boolean; completed: boolean; relapsed: boolean; exists: boolean }[] = [];
   const item = state.items.find(i => i.id === itemId)!;
-  for (let date = from; date <= to; date = addDays(date, 1)) rows.push({ date, planned: planFor(state, date).entries.some(e => e.item === itemId), completed: !!done(state, item, date), exists: date >= dateAt(item.created, state.zone) });
+  const today = dateAt(state.lastSeen, state.zone);
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const version = versionAt(item.versions, date), quit = (version?.kind ?? item.kind) === 'quit';
+    const exists = date >= dateAt(item.created, state.zone);
+    const planned = exists && planFor(state, date).entries.some(e => e.item === itemId);
+    const records = state.completions.filter(c => c.item === itemId && c.date === date && !c.undone);
+    const relapsed = quit && records.some(c => c.quitOutcome === 'relapse');
+    const clean = !!version?.quitFrom && date >= version.quitFrom;
+    const completed = quit ? planned && (clean ? date < today && !relapsed : records.some(c => c.kind === 'quit' && !c.quitOutcome)) : !!done(state, item, date);
+    rows.push({ date, planned, completed, relapsed, exists });
+  }
   return rows;
 }
 export function completionRows(state: State, itemId: string, today: string) {
   const item = state.items.find(i => i.id === itemId)!;
   const created = dateAt(item.created, state.zone), windowStart = addDays(today, -27);
   const first = created > windowStart ? created : windowStart;
-  return opportunities(state, itemId, first, addDays(first, 27));
+  const finish = quitFinishDate(item), last = finish ?? today;
+  return opportunities(state, itemId, first, last).map(row => {
+    const version = versionAt(item.versions, row.date);
+    const cleanToday = row.date === today && (version?.kind ?? item.kind) === 'quit' && !!version?.quitFrom && row.planned && !row.relapsed;
+    return { ...row, completed: row.completed || cleanToday };
+  });
+}
+// Credit only progress logged on its actual day. Finished days are frozen:
+// a later history correction can neither repair a missed day nor erase earned credit.
+export function activityStreak(state: State, today: string): number {
+  const dates = new Set(state.completions.filter(c => {
+    const kind = c.kind ?? state.items.find(i => i.id === c.item)?.kind;
+    if (kind !== 'habit' && kind !== 'task' || c.quitOutcome || c.date > today) return false;
+    if (dateAt(c.recordedAt ?? c.at, state.zone) !== c.date) return false;
+    // Previous builds timestamped backfilled actions at the final millisecond.
+    if (c.recordedAt === undefined && c.at === dayStart(addDays(c.date, 1), state.zone) - 1) return false;
+    return !c.undone || dateAt(c.undone, state.zone) > c.date;
+  }).map(c => c.date));
+  let date = today, count = 0;
+  while (dates.has(date)) { count++; date = addDays(date, -1); }
+  return count;
 }
 export function streak(state: State, itemId: string, today: string) {
   const item = state.items.find(i => i.id === itemId); if (!item) return 0;
+  if (item.kind === 'quit') return quitCleanDays(state, item, today);
   const first = dateAt(item.created, state.zone); let count = 0;
   for (let date = today; date >= first; date = addDays(date, -1)) {
     if (!planFor(state, date).entries.some(e => e.item === itemId)) continue;
@@ -214,8 +312,11 @@ export function streak(state: State, itemId: string, today: string) {
 export function attributes(state: State, today: string) {
   const counts = Object.fromEntries(AXES.map(axis => [axis, { completed: 0, planned: 0 }])) as Record<Axis, { completed: number; planned: number }>;
   for (let date = addDays(today, -27); date <= today; date = addDays(date, 1)) for (const entry of planFor(state, date).entries) {
+    const item = state.items.find(i => i.id === entry.item)!;
+    const quit = (versionAt(item.versions, date)?.kind ?? item.kind) === 'quit';
+    if (quit && date === today) continue;
     counts[entry.axis].planned++;
-    if (state.completions.some(c => c.item === entry.item && c.date === date && !c.undone)) counts[entry.axis].completed++;
+    if (opportunities(state, item.id, date, date)[0].completed) counts[entry.axis].completed++;
   }
   return counts;
 }
@@ -236,6 +337,7 @@ export function chartPoints(state: State, run: Run, now: number, days: number) {
 export function deleteItem(state: State, itemId: string, clock: number) {
   const now = touch(state, clock), item = state.items.find(i => i.id === itemId);
   if (!item) return;
+  if (item.kind === 'quit') { const today = dateAt(now, state.zone); const v = item.versions.at(-1)!; item.versions = item.versions.filter(v => v.from < today); item.versions.push({ ...v, from: today, archived: true }); }
   item.deleted = true;
   const today = dateAt(now, state.zone);
   state.plans = state.plans.filter(p => p.date !== today);

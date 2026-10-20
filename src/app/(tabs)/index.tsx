@@ -18,14 +18,17 @@ export default function Home() {
   const pending = state.items.filter(item => {
     const version = versionAt(item.versions, date), completion = done(state, item, date);
     if (!version || (item.deleted && date >= today)) return false;
-    if ((version.kind ?? item.kind) === 'habit') return plan.entries.some(e => e.item === item.id) || completion?.date === date;
+    if ((version.kind ?? item.kind) === 'quit') return !version.archived || completion?.date === date;
+    if ((version.kind ?? item.kind) !== 'task') return plan.entries.some(e => e.item === item.id) || completion?.date === date;
     if (completion) return completion.date === date;
     const due = dueAt(item, date);
     return !version.archived && (due ? due <= date : date <= today);
   }).sort((a, b) => Number((versionAt(b.versions, date)?.kind ?? b.kind) === 'task' && !!dueAt(b, date) && dueAt(b, date)! < date) - Number((versionAt(a.versions, date)?.kind ?? a.kind) === 'task' && !!dueAt(a, date) && dueAt(a, date)! < date) || a.created - b.created);
   const moveDay = (step: number) => { const next = addDays(date, step); setSelectedDate(next === today ? null : next); feedback('tap'); };
   const check = async (itemId: string) => {
-    if (await act((s, at) => { toggleCompletion(s, itemId, at, date); })) feedback('success');
+    const item = state.items.find(i => i.id === itemId)!;
+    const relapse = (versionAt(item.versions, date)?.kind ?? item.kind) === 'quit' && !done(state, item, date);
+    if (await act((s, at) => { toggleCompletion(s, itemId, at, date); })) feedback(relapse ? 'tap' : 'success');
   };
   if (!last || !result) return <Screen />;
   return <Screen>

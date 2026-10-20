@@ -40,3 +40,8 @@ yarn-error.*
 /ios
 /android
 .test-build/
+
+.server-build/
+competitive.sqlite*
+.env
+dist-competitive/

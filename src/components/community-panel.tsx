@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { setStringAsync } from 'expo-clipboard';
+import { useCompetitive } from '../data/competitive';
+import { useStore } from '../data/store';
+import type { Community } from '../domain/competitive';
+import { activeRun, money } from '../domain/model';
+import { CompetitiveChart, playerColors } from './competitive-chart';
+import { Button, Confirm, Copy, Icon, colors, styles } from './ui';
+
+export function CommunityPanel({ community }: { community: Community }) {
+  const account = useCompetitive(), { state, now, busy: saving, update } = useStore();
+  const [selected, setSelected] = useState<string | null>(null), [confirm, setConfirm] = useState<'attach' | null>(null), [copied, setCopied] = useState(false), [copyError, setCopyError] = useState('');
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
+  const copyCode = async () => {
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    setCopied(false); setCopyError('');
+    try {
+      if (!await setStringAsync(community.code)) throw Error('Copy failed');
+      setCopied(true);
+      copyTimer.current = setTimeout(() => setCopied(false), 2500);
+    } catch { setCopyError('Could not copy. Select the code and copy it manually.'); }
+  };
+  const snapshot = state?.competitive?.snapshot, run = state && activeRun(state), binding = state?.competitive?.binding;
+  const current = snapshot?.community?.id === community.id;
+  const lobby = community.status === 'lobby', active = community.status === 'active';
+  const creator = snapshot?.user.id === community.creator;
+  const players = community.players.filter(player => !player.left);
+  const disabled = account.busy || saving || account.offline;
+  const perform = async (path: string) => { if (await account.perform(path, { community: community.id })) setConfirm(null); };
+  return <>
+    <Text accessibilityRole="header" style={panelStyles.name}>{`"${community.name}"`}</Text>
+    <Text style={[styles.small, { fontSize: 14.3, lineHeight: 22 }]}>{lobby ? `${community.duration}-day round · Lobby phase` : active ? `${Math.max(0, Math.ceil((community.endsAt! - (snapshot?.serverTime ?? now)) / 3600000))} hours left` : community.status === 'finished' ? 'Final results' : 'Lobby closed'}</Text>
+    <View style={{ height: 1, backgroundColor: colors.divider }} />
+    {(active || community.status === 'finished') && <CompetitiveChart community={community} absolute={false} selected={selected} />}
+    <Text accessibilityRole="header" style={panelStyles.playersTitle}>{lobby || community.status === 'cancelled' ? 'Players' : 'Leaderboard'}</Text>
+    <View>{community.players.map(player => {
+      const isYou = player.id === snapshot?.user.id;
+      const photo = player.profilePicture;
+      return <Pressable key={player.id} accessibilityRole="button" accessibilityLabel={`Select ${player.name}${player.id === community.creator ? ', creator' : ''}`} onPress={() => setSelected(player.id)} style={({ pressed }) => [panelStyles.player, { opacity: pressed ? .65 : 1 }]}>
+        <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4 }}><Text style={styles.buttonText}>{!lobby && player.rank ? `${player.rank}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text>{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: playerColors[player.styleIndex % playerColors.length] }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
+        <View style={{ alignItems: 'flex-end' }}>{isYou ? <Text style={styles.buttonText}>(you)</Text> : photo ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: photo }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }]}><Icon name="Account" /></View>}</View>
+      </Pressable>;
+    })}</View>
+    {lobby && <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text selectable style={[styles.text, { flex: 1, fontSize: 15 }]}>Code: {community.code}</Text><Text accessibilityLiveRegion="polite" style={[styles.small, { color: colors.mint, width: 48 }]}>{copied ? 'Copied' : ''}</Text><Button onPress={() => { void copyCode(); }}>Copy code</Button></View>{copyError ? <Copy small>{copyError}</Copy> : null}</>}
+    {community.status === 'finished' && community.players.find(player => player.id === snapshot?.user.id)?.rank === 1 && <Copy>{snapshot?.effects.some(effect => effect.id === `${community.id}:${snapshot.user.id}:win` && effect.amount > 0) ? 'You won. +30% stock bonus applied.' : 'You won. Your run ended before the bonus.'}</Copy>}
+    {current && (lobby || active) && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch' }}>
+      {lobby && creator && <Button label="Start round" disabled={disabled || players.length < 2} style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round{players.length < 2 && <Text style={{ fontSize: 12, fontWeight: '400' }}>{'\n'}Invite at least one more player to start.</Text>}</Button>}
+      <Button disabled={disabled} textColor="#FFD0D0" style={{ ...panelStyles.action, backgroundColor: '#2D2C47', borderColor: '#965D70' }} onPress={() => { void perform('/leave'); }}>Leave community</Button>
+    </View>}
+    {current && snapshot?.linkedRun && run && run.id !== snapshot.linkedRun && !(binding?.localRun === run.id && binding.serverRun === snapshot.linkedRun) && <Button quiet disabled={disabled} onPress={() => setConfirm('attach')}>Use account progress on this device</Button>}
+    {confirm === 'attach' && <Confirm title="Use account progress?" action="Connect this device" onCancel={() => setConfirm(null)} onConfirm={async () => { if (await update(s => { if (s.competitive?.snapshot?.linkedRun && run) s.competitive.binding = { localRun: run.id, serverRun: s.competitive.snapshot.linkedRun, from: s.competitive.snapshot.serverTime }; })) setConfirm(null); }}>Only future completions will count toward the account’s existing run. Confirmed stock: {money(snapshot?.personalValue ?? 0)}.</Confirm>}
+  </>;
+}
+
+const panelStyles = StyleSheet.create({
+  name: { color: colors.text, fontSize: 37.4, fontWeight: '800', textAlign: 'center', letterSpacing: -1, marginTop: 6 },
+  playersTitle: { color: colors.text, fontSize: 30.6, fontWeight: '800', letterSpacing: -.8 },
+  player: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 68, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  photo: { width: 44, height: 44, borderRadius: 22 },
+  action: { flex: 1, alignItems: 'center', minHeight: 76, paddingHorizontal: 12 },
+});

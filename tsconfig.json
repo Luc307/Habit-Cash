@@ -11,7 +11,12 @@
       ]
     }
   },
-  "exclude": ["tests", ".test-build"],
+  "exclude": [
+    "tests",
+    ".test-build",
+    "server",
+    ".server-build"
+  ],
   "include": [
     "**/*.ts",
     "**/*.tsx"
