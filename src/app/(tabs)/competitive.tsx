@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { Button, Copy, Divider, Screen, styles } from '../../components/ui';
+import { Pressable, Text, View } from 'react-native';
+import { Button, Copy, Divider, Icon, Screen, styles } from '../../components/ui';
 import { CommunityPanel } from '../../components/community-panel';
 import { useCompetitive } from '../../data/competitive';
 import { useStore } from '../../data/store';
@@ -18,7 +18,15 @@ export default function Competitive() {
     if (!account.signedIn) { router.push('/account'); return; }
     router.push({ pathname: '/community', params: { action } });
   };
-  return <Screen title="Competitive" titleSize={56}><Divider />
+  if (!account.signedIn) return <Screen title="Competitive" showAccount={false} fill><Divider />
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, paddingVertical: 32 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open your account" onPress={() => router.push('/account')} style={({ pressed }) => ({ width: 144, height: 144, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })}>
+        <Icon name="Account" size={66} />
+      </Pressable>
+      <Text style={[styles.text, { textAlign: 'center', maxWidth: 320 }]}>Log into your account or create one to use competitive.</Text>
+    </View>
+  </Screen>;
+  return <Screen title="Competitive"><Divider />
     {community ? <><CommunityPanel key={community.id} community={community} />{!current && <Button onPress={() => setDismissed(community.id)}>New community</Button>}</> : <><View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch' }}>
       <Button style={{ flex: 1, alignItems: 'center' }} disabled={!account.ready || account.busy} onPress={() => open('create')}>Create community</Button>
       <Button style={{ flex: 1, alignItems: 'center' }} disabled={!account.ready || account.busy} onPress={() => open('join')}>Join with code</Button>

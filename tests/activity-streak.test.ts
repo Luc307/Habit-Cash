@@ -63,6 +63,7 @@ test('positive progress counts even when decay exceeds the reward or a Quit rela
   const state = emptyState(); state.zone = 'UTC';
   saveItem(state, { title: 'Read', kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null }, START);
   startRun(state, START);
+  state.runs[0].rules.version = 3;
   complete(state, state.items[0].id, START);
   complete(state, state.items[0].id, START + DAY);
   assert.ok(replay(state, state.lastSeen)[state.runs[0].id].value < 100);

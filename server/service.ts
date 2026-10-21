@@ -5,6 +5,7 @@ import { normalizeUsername, validUsername } from '../src/domain/username';
 import { validProfilePicture } from '../src/domain/profile-picture';
 import { activeRun, dateAt, emptyState, replay, RULES, touch, validDate, validPercent, type State } from '../src/domain/model';
 import { sampleCoursePoints } from '../src/domain/competitive';
+import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
 
 type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
@@ -64,20 +65,29 @@ export class CompetitiveService {
   round(id: string): Round { const row = this.db.prepare('SELECT json FROM communities WHERE id=?').get(id) as { json: string } | undefined; if (!row) throw new ApiError('Community not found.', 404); return JSON.parse(row.json); }
   saveRound(round: Round) { this.db.prepare('INSERT INTO communities VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json').run(round.id, round.code, JSON.stringify(round)); }
   current(user: string): Round | null { const row = this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=1').get(user) as { community: string } | undefined; return row ? this.round(row.community) : null; }
-  async authenticate(input: Record<string, unknown>, register: boolean) {
+  async authenticate(input: Record<string, unknown>, register: boolean | 'auto'): Promise<ReturnType<CompetitiveService['session']>> {
     const username = typeof input.username === 'string' ? normalizeUsername(input.username) : '', password = typeof input.password === 'string' ? input.password : '';
     if (!validUsername(username)) throw new ApiError('Use 3–24 letters, numbers or underscores for your account name.');
-    if (password.length < 10 || password.length > 128) throw new ApiError('Use a password with 10–128 characters.');
+    if (password.length < 5 || password.length > 50) throw new ApiError('Use a password with 5–50 characters.');
     let account = this.db.prepare('SELECT * FROM accounts WHERE username=? COLLATE NOCASE').get(username) as Account | undefined;
+    const automatic = register === 'auto';
+    register = automatic ? !account : register;
     const salt = register ? randomBytes(16).toString('hex') : account?.salt ?? 'missing-account-salt';
     const digest = (await passwordHash(password, salt, 64)) as Buffer;
     if (register) {
       const id = randomUUID();
       const personal: Personal = { state: emptyState(), linkedRun: null, initialized: false, blocked: [], effects: [] };
       try { this.db.prepare('INSERT INTO accounts(id,email,name,salt,password,course,username) VALUES(?,?,?,?,?,?,?)').run(id, `${id}@username.invalid`, username, salt, digest.toString('hex'), JSON.stringify(personal), username); }
-      catch (error) { if (this.db.prepare('SELECT id FROM accounts WHERE username=? COLLATE NOCASE').get(username)) throw new ApiError('This account name is already taken. Choose another one.', 409); throw error; }
+      catch (error) {
+        if (this.db.prepare('SELECT id FROM accounts WHERE username=? COLLATE NOCASE').get(username)) {
+          // Another request may create the name while scrypt is running. Verify its password before issuing a session.
+          if (automatic) return this.authenticate(input, false);
+          throw new ApiError('This account name is already taken. Choose another one.', 409);
+        }
+        throw error;
+      }
       account = this.account(id);
-    } else if (!account || !timingSafeEqual(digest, Buffer.from(account.password, 'hex'))) throw new ApiError('Account name or password is incorrect.', 401);
+    } else if (!account || !timingSafeEqual(digest, Buffer.from(account.password, 'hex'))) throw new ApiError(account ? 'Name already taken. Password incorrect.' : 'Account name or password is incorrect.', 401);
     return this.session(account!.id);
   }
   session(user: string) {
@@ -95,19 +105,47 @@ export class CompetitiveService {
     const value = input.value;
     if (typeof value !== 'number' || !Number.isFinite(value) || value < .005 || value > 1e12) throw new ApiError('An active positive run is required.');
     if (!Array.isArray(input.completed) || input.completed.length > 100000) throw new ApiError('Invalid completion history.');
+    let planning: State | undefined;
+    if (input.planning !== undefined) {
+      try { planning = parseBackup(JSON.stringify(input.planning)); }
+      catch { throw new ApiError('Invalid daily plan.'); }
+      if (planning.zone !== zone || !planning.runs.some(r => r.id === run)) throw new ApiError('Daily plan does not match the connected run.');
+    }
     const blocked = input.completed.flatMap(c => { if (!c || typeof c !== 'object') throw new ApiError('Invalid completion history.'); const entry = c as Record<string, unknown>; return [text(entry.id), `${text(entry.item)}/${entry.kind === 'task' ? 'task' : text(entry.date)}${entry.quitOutcome ? '/' + text(entry.quitOutcome) : ''}`]; });
     personal.initialized = true; personal.linkedRun = run; personal.blocked = blocked;
     personal.state = newCourse(run, this.clock(), value, zone); this.savePersonal(user, personal);
+    const saved = this.db.prepare('SELECT json FROM account_data WHERE user=?').get(user) as { json: string } | undefined;
+    if (planning) this.syncDailyPlanning(user, planning);
+    else if (saved) this.syncDailyPlanning(user, JSON.parse(saved.json));
+  }
+  // Private account sync supplies the daily plan; completion receipts and effects
+  // remain server-owned. Community responses never expose these item details.
+  syncDailyPlanning(user: string, source: State) {
+    const personal = this.personal(user);
+    const origin = source.runs.find(r => r.id === personal.linkedRun);
+    if (!origin?.daily || origin.rules.version < 4 || source.zone !== personal.state.zone) return;
+    const apply = (state: State) => {
+      const run = state.runs.find(r => r.id === origin.id);
+      if (!run || run.ended !== null) return;
+      state.items = structuredClone(source.items); state.categories = structuredClone(source.categories); state.plans = [];
+      run.rules.version = 4; run.daily = structuredClone(origin.daily);
+      // Already completed tasks must not become fresh opportunities after linking.
+      for (const c of source.completions) if (c.at < run.start && !state.completions.some(existing => existing.id === c.id)) state.completions.push({ ...c, run: c.run === origin.id ? run.id : null });
+      state.lastSeen = Math.max(state.lastSeen, this.clock());
+    };
+    apply(personal.state); this.savePersonal(user, personal);
+    const round = this.current(user), member = round?.members.find(m => m.user === user);
+    if (round?.status === 'active' && member?.left === null && member.course && member.run === origin.id) { apply(member.course); this.saveRound(round); }
   }
   effect(user: string, round: Round, reason: 'win' | 'leave', at: number) {
-    const personal = this.personal(user); touch(personal.state, at);
+    const personal = this.personal(user); touch(personal.state, at, false);
     const run = activeRun(personal.state);
     const id = `${round.id}:${user}:${reason}`;
     if (personal.effects.some(e => e.id === id)) return;
     const factor = reason === 'win' ? 1.3 : .9;
     const effect: CourseEffect = { id, run: run?.id ?? personal.linkedRun ?? '', at, factor, reason, amount: run ? courseValue(personal.state, at) * (factor - 1) : 0 };
     personal.effects.push(effect);
-    if (run) { (run.effects ??= []).push(effect); touch(personal.state, at); }
+    if (run) { (run.effects ??= []).push(effect); touch(personal.state, at, false); }
     this.savePersonal(user, personal);
   }
   finalize() {
@@ -180,7 +218,7 @@ export class CompetitiveService {
         const members = round.members.filter(m => m.left === null);
         if (members.length < 2) throw new ApiError('At least two players are required.');
         for (const m of members) {
-          const personal = this.personal(m.user); touch(personal.state, now); this.savePersonal(m.user, personal);
+          const personal = this.personal(m.user); touch(personal.state, now, false); this.savePersonal(m.user, personal);
           const value = courseValue(personal.state, now);
           if (!activeRun(personal.state) || value <= 0) throw new ApiError('Every player needs a connected active run.');
           m.course = JSON.parse(JSON.stringify(personal.state)); m.baseline = value; m.run = personal.linkedRun;
@@ -212,7 +250,7 @@ export class CompetitiveService {
     if (event.community && (!member || member.left !== null || round!.status !== 'active' || now >= round!.endsAt!)) return 'This round is closed. Your local completion is preserved.';
     const state = personal.state;
     if (event.type === 'run') {
-      touch(state, now);
+      touch(state, now, false);
       if (activeRun(state) || event.at < (state.runs.at(-1)?.ended ?? Infinity)) return 'The server run is still active. Existing server progress is preserved.';
       if (state.runs.some(r => r.id === event.run)) return 'Run identity was already used.';
       state.runs.push({ id: event.run, start: Math.min(now, event.at), zone: state.zone, ended: null, rules: { ...RULES } }); personal.linkedRun = event.run;
@@ -233,10 +271,10 @@ export class CompetitiveService {
       if (round?.status === 'active' && member && member.left === null && member.course && member.run === event.run && event.at >= round.startsAt! && event.at < round.endsAt!) {
         if (event.type === 'complete') member.course.completions.push({ ...state.completions.at(-1)! });
         else { const c = member.course.completions.find(c => c.id === event.completion); if (c && c.at >= round.startsAt!) c.undone = Math.min(now, event.at); }
-        touch(member.course, now); this.saveRound(round);
+        touch(member.course, now, false); this.saveRound(round);
       }
     }
-    touch(state, now); this.savePersonal(user, personal); return null;
+    touch(state, now, false); this.savePersonal(user, personal); return null;
   }
   sync(user: string, input: unknown) {
     if (!Array.isArray(input) || input.length > 100) throw new ApiError('Sync up to 100 events at a time.');

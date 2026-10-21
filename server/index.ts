@@ -20,7 +20,7 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
       const path = new URL(request.url!, 'http://localhost').pathname;
       // Do not trust forwarded IPs supplied by clients. Configure the reverse proxy
       // to preserve a per-client connection source or add its own perimeter limit.
-      const publicPaths = ['/login', '/register'];
+      const publicPaths = ['/login', '/register', '/authenticate'];
       const key = `${request.socket.remoteAddress}:${publicPaths.includes(path) ? 'account' : 'api'}`;
       const now = Date.now();
       for (const [key, value] of limits) if (value.until <= now) limits.delete(key);
@@ -31,7 +31,7 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
       if (request.method === 'POST') body = await readBody(request);
       let result: unknown;
       if (request.method === 'POST' && publicPaths.includes(path)) {
-        const session = path === '/register' ? await accounts.register(body) : await accounts.login(body);
+        const session = path === '/authenticate' ? await service.authenticate(body, 'auto') : path === '/register' ? await accounts.register(body) : await accounts.login(body);
         response.setHeader('Set-Cookie', `competitive=${session.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${secureCookies ? '; Secure' : ''}`);
         result = { ...session, snapshot: service.transaction(() => { service.finalize(); return service.snapshot(session.user.id); }) };
       } else {

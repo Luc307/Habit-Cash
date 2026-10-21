@@ -1,12 +1,12 @@
 # Accounts and device sync
 
-The top-right account icon opens registration, sign-in, sync status and account deletion. An account consists of one unique account name and one password. Registration signs in immediately. No email, verification code or email provider is required.
+The top-right account icon opens account access, sync status and account deletion. Signed-out users see Account name and Password directly below the title divider. The left-aligned Continue action calls `/authenticate`: a new name creates an account; an existing name requires its correct password. Both paths sign in immediately and use the existing device synchronization. Below a subtle divider, three paragraphs explain account creation/sign-in and credential requirements, synchronization across devices, and optional account use. No email, verification code or email provider is required.
 
 ## Account names and passwords
 
 Account names use 3–24 letters (a–z), numbers or underscores. Surrounding spaces are removed and names are stored in lowercase. `Luc` and `luc` identify the same account. The database enforces uniqueness, including simultaneous registrations. Taken names produce an actionable error.
 
-Passwords use 10–128 characters and are salted and hashed with scrypt. Passwords are never saved by the app. Sessions use HttpOnly/SameSite cookies on web and SecureStore on native, with a 30-day expiry. HTTPS is required in release builds. There is no password recovery: users must keep their account name and password safe.
+Passwords use 5–50 characters and are salted and hashed with scrypt. Passwords are never saved by the app. Sessions use HttpOnly/SameSite cookies on web and SecureStore on native, with a 30-day expiry. HTTPS is required in release builds. There is no password recovery: users must keep their account name and password safe. An existing name with a wrong password returns “Name already taken. Password incorrect.” Signed-out account errors appear in red beside Continue, wrapping within the available space.
 
 ## Existing accounts
 

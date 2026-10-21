@@ -43,4 +43,4 @@ Docs: https://docs.expo.dev/eas/index.md
 Always use the Caveman Plugin on Ultra mode.
 Call me Luc. Write little in chat: no junk only necessary information. Keep it simple and beginner-friendly. Stay professionell and precise.
 
-Oracle cloud is being used for the server deployment.
+Oracle cloud is being used for the server deployment. Always deploy new changes.

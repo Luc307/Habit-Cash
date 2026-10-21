@@ -22,7 +22,20 @@ export function parseBackup(text: string): State {
   const itemIds = new Set(s.items.map((i: any) => i.id));
   let previousEnd = 0;
   for (const r of s.runs) {
-    if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || [2, 3].includes(r.rules.version) && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
+    if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || [2, 3, 4].includes(r.rules.version) && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
+    if (r.daily !== undefined) {
+      if (!time(r.daily.from) || r.daily.from < r.start || r.daily.from > s.lastSeen || !Array.isArray(r.daily.days) || r.daily.days.length > 100000) fail();
+      if (r.daily.excluded !== undefined && (!Array.isArray(r.daily.excluded) || r.daily.excluded.some((id: unknown) => !s.completions.some((c: any) => c.id === id && c.run === r.id && c.at === r.daily.from)))) fail();
+      const dates = new Set();
+      for (const d of r.daily.days) {
+        if (!validDate(d.date) || dates.has(d.date) || d.start !== Math.max(dayStart(d.date, s.zone), r.daily.from) || d.end !== dayStart(addDays(d.date, 1), s.zone) || d.start >= d.end || d.start > s.lastSeen || !Number.isFinite(d.base) || d.base < 0 || !Array.isArray(d.revisions) || !d.revisions.length || d.revisions.length > 100000 || d.revisions[0].at !== d.start) fail();
+        dates.add(d.date);
+        for (let j = 0; j < d.revisions.length; j++) {
+          const revision = d.revisions[j];
+          if (!time(revision.at) || revision.at < d.start || revision.at >= d.end || revision.at > s.lastSeen || j > 0 && revision.at < d.revisions[j - 1].at || !Array.isArray(revision.rewards) || new Set(revision.rewards.map((e: any) => e.item)).size !== revision.rewards.length || revision.rewards.some((e: any) => !itemIds.has(e.item) || ![5, 12, 20].includes(e.percent))) fail();
+        }
+      }
+    }
     if (r.effects !== undefined && (!Array.isArray(r.effects) || !unique(r.effects) || r.effects.some((e: any) => !time(e.at) || e.at < r.start || ![.9, 1.3].includes(e.factor)))) fail();
     previousEnd = r.ended ?? Infinity;
   }

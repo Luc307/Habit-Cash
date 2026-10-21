@@ -33,7 +33,7 @@ test('clean-day reward waits for midnight, expires the objective, and stays idem
   assert.equal(done(state, item, '2026-10-20'), undefined, 'Milestone must not check relapse box');
   touch(state, START + 6 * DAY); assert.equal(milestones(state).length, 1);
   assert.equal(item.deleted, true);
-  assert.equal(quitFinishDate(item), null);
+  assert.equal(quitFinishDate(item, state), null);
   assert.equal(streak(state, item.id, '2026-10-25'), 0);
   const restored = parseBackup(JSON.stringify(state)); touch(restored, START + 6 * DAY);
   assert.equal(milestones(restored).length, 1);
@@ -104,6 +104,7 @@ test('competitive sync accepts signed Quit rewards and handles retrospective mil
       captureCourseEvents(before, state, now);
       const receipts = service.transaction(() => service.sync(account.user.id, state.competitive!.outbox));
       assert.ok(receipts.every(r => !r.error), JSON.stringify(receipts));
+      service.syncDailyPlanning(account.user.id, state);
       state.competitive!.outbox = [];
       const personal = service.personal(account.user.id).state;
       assert.ok(Math.abs(replay(personal, now)[personal.runs[0].id].value - replay(state, now)[state.runs[0].id].value) < .00001);
@@ -165,19 +166,20 @@ test('Tracking shows today green for Quit, red on relapse, and green again after
 });
 
 
-test('finish date is fixed, moves with interval edits, expires once, and disappears on manual deletion', () => {
+test('finish date moves after relapse, expires after the full clean interval, and disappears on manual deletion', () => {
   const state = setup(7), item = state.items[0];
-  assert.equal(quitFinishDate(item), '2026-10-25');
+  assert.equal(quitFinishDate(item, state), '2026-10-25');
   complete(state, item.id, START);
-  assert.equal(quitFinishDate(item), '2026-10-25', 'Relapse does not extend the deadline');
+  assert.equal(quitFinishDate(item, state), '2026-10-26', 'Relapse restarts the full clean-day interval');
   touch(state, START + 7 * DAY - 1); assert.equal(item.deleted, undefined);
-  touch(state, START + 7 * DAY); assert.equal(item.deleted, true);
-  assert.equal(quitFinishDate(item), null);
-  assert.equal(milestones(state).length, 0, 'A relapse during the fixed interval does not earn the clean reward');
+  touch(state, START + 7 * DAY); assert.equal(item.deleted, undefined);
+  touch(state, START + 8 * DAY); assert.equal(item.deleted, true);
+  assert.equal(quitFinishDate(item, state), null);
+  assert.equal(milestones(state).length, 1, 'A full clean interval after the relapse earns the reward');
   assert.doesNotThrow(() => parseBackup(JSON.stringify(state)));
   const other = setup(365), goal = other.items[0];
-  assert.equal(quitFinishDate(goal), '2027-10-18');
-  deleteItem(other, goal.id, START); assert.equal(quitFinishDate(goal), null);
+  assert.equal(quitFinishDate(goal, other), '2027-10-18');
+  deleteItem(other, goal.id, START); assert.equal(quitFinishDate(goal, other), null);
 });
 
 
@@ -185,8 +187,26 @@ test('Quit calendar has only the required dates through its finish, including a 
   for (const duration of [1, 7, 10, 29, 365]) {
     const state = setup(duration), item = state.items[0];
     const rows = completionRows(state, item.id, '2026-10-19');
-    assert.equal(rows.length, duration);
-    assert.equal(rows.at(-1)!.date, quitFinishDate(item));
-    assert.equal(Math.ceil(rows.length / 7), Math.ceil(duration / 7));
+    assert.equal(rows.length, Math.min(28, duration));
+    if (duration <= 28) assert.equal(rows.at(-1)!.date, quitFinishDate(item, state));
+    else assert.ok(rows.at(-1)!.date < quitFinishDate(item, state)!);
+    assert.equal(Math.ceil(rows.length / 7), Math.min(4, Math.ceil(duration / 7)));
   }
+});
+
+
+test('relapse resets clean progress and shifts the target without expanding the calendar beyond 28 boxes', () => {
+  const state = setup(30), item = state.items[0];
+  const original = quitFinishDate(item, state);
+  touch(state, START + 10 * DAY);
+  assert.equal(streak(state, item.id, '2026-10-29'), 10);
+  const relapse = complete(state, item.id, state.lastSeen)!;
+  assert.equal(streak(state, item.id, '2026-10-29'), 0);
+  assert.equal(quitFinishDate(item, state), '2026-11-28');
+  const rows = completionRows(state, item.id, '2026-10-29');
+  assert.equal(rows.length, 28);
+  assert.ok(rows.at(-1)!.date < quitFinishDate(item, state)!);
+  assert.equal(rows.find(r => r.date === '2026-10-29')!.relapsed, true);
+  undo(state, relapse.id, state.lastSeen);
+  assert.equal(quitFinishDate(item, state), original);
 });

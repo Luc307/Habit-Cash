@@ -5,8 +5,10 @@ export type Category = { id: string; name: string; versions: { from: string; axi
 export type Item = { id: string; kind: 'habit' | 'task' | 'quit'; title: string; created: number; deleted?: boolean; due: string | null; versions: { from: string; days: number[]; category: string; archived: boolean; kind?: 'habit' | 'task' | 'quit'; reward?: number; penalty?: number; quitDays?: number; quitFrom?: string; color?: string; due?: string | null }[] };
 export type Plan = { date: string; zone: string; start: number; end: number; entries: { item: string; category: string; axis: Axis }[] };
 export type RunRules = { version: number; initial: number; hourly: number; gain: number; cap: number };
-export const RULES: RunRules = { version: 3, initial: 100, hourly: .01, gain: 5, cap: 0 };
-export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; ended: number | null; effects?: { id: string; at: number; factor: number }[] };
+export const RULES: RunRules = { version: 4, initial: 100, hourly: .01, gain: 5, cap: 0 };
+export type DailyRevision = { at: number; rewards: { item: string; percent: number }[] };
+export type DailyBudget = { date: string; start: number; end: number; base: number; revisions: DailyRevision[] };
+export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; daily?: { from: number; days: DailyBudget[]; excluded?: string[] }; ended: number | null; effects?: { id: string; at: number; factor: number }[] };
 export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task' | 'quit'; reward?: number; rewardUnit?: 'percent'; quitOutcome?: 'relapse' | 'milestone'; recordedAt?: number };
 export type State = { profilePicture?: string; cloud?: import('./account').AccountSync; competitive?: CompetitiveLocal; schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; quits?: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
 export const id = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -66,9 +68,12 @@ function quitMilestones(state: State, item: Item, today: string) {
   if (relapses.has(today)) clean = 0;
   return { clean, milestones };
 }
-export function quitFinishDate(item: Item): string | null {
+export function quitFinishDate(item: Item, state: State): string | null {
   const version = item.versions.at(-1);
-  return item.kind === 'quit' && !item.deleted && !version?.archived && version?.quitFrom ? addDays(version.quitFrom, (version.quitDays ?? 7) - 1) : null;
+  if (item.kind !== 'quit' || item.deleted || version?.archived || !version?.quitFrom) return null;
+  const lastRelapse = state.completions.filter(c => c.item === item.id && !c.undone && c.quitOutcome === 'relapse' && c.date >= version.quitFrom!).reduce<string | null>((last, c) => !last || c.date > last ? c.date : last, null);
+  const start = lastRelapse ? addDays(lastRelapse, 1) : version.quitFrom;
+  return addDays(start, (version.quitDays ?? 7) - 1);
 }
 export function quitCleanDays(state: State, item: Item, today: string) { return quitMilestones(state, item, today).clean; }
 function reconcileQuitMilestones(state: State, now: number) {
@@ -86,17 +91,85 @@ function reconcileQuitMilestones(state: State, now: number) {
     }
   }
 }
-export type RunResult = { value: number; ended: number | null; gains: Record<string, number>; points: { at: number; value: number }[] };
+export type RunResult = { value: number; ended: number | null; loss: number; gains: Record<string, number>; points: { at: number; value: number }[] };
+function dailyRewards(state: State, run: Run, date: string, at: number): DailyRevision['rewards'] {
+  return state.items.flatMap(item => {
+    const completed = state.completions.find(c => c.item === item.id && c.date === date && !c.undone && !c.quitOutcome && (c.kind ?? item.kind) !== 'quit');
+    if (completed) return completed.run === run.id && completed.at >= run.daily!.from && !run.daily!.excluded?.includes(completed.id) ? [{ item: item.id, percent: completed.reward ?? 5 }] : [];
+    const v = versionAt(item.versions, date), kind = v?.kind ?? item.kind;
+    if (!v || item.created > at || item.deleted || v.archived || kind === 'quit') return [];
+    if (kind === 'habit' && !v.days.includes(weekday(date))) return [];
+    if (kind === 'task' && state.completions.some(c => c.item === item.id && !c.undone && (c.kind ?? item.kind) === 'task' && c.date < date)) return [];
+    return [{ item: item.id, percent: v.reward ?? 5 }];
+  });
+}
+function budgetFor(state: State, run: Run, date: string, base: number): DailyBudget {
+  const start = Math.max(dayStart(date, run.zone), run.daily!.from), end = dayStart(addDays(date, 1), run.zone);
+  return run.daily!.days.find(d => d.date === date) ?? { date, start, end, base, revisions: [{ at: start, rewards: dailyRewards(state, run, date, start) }] };
+}
+// Seeded ten-minute movements cancel exactly at each segment's endpoint.
+export function dailyMovement(seed: string, fraction: number, duration: number) {
+  const count = Math.max(2, Math.ceil(duration / 600000));
+  const position = Math.max(0, Math.min(1, fraction)) * count;
+  const node = (index: number) => {
+    if (index <= 0 || index >= count) return index <= 0 ? 0 : 1;
+    let hash = 2166136261;
+    for (const char of `${seed}/${index}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    hash = Math.imul(hash ^ hash >>> 16, 0x85ebca6b);
+    hash = Math.imul(hash ^ hash >>> 13, 0xc2b2ae35);
+    hash ^= hash >>> 16;
+    return index / count + (((hash >>> 0) / 4294967295) - .5) * Math.min(.04, 4 / count);
+  };
+  const index = Math.floor(position);
+  return node(index) + (node(index + 1) - node(index)) * (position - index);
+}
+function dailyLoss(day: DailyBudget, runId: string, to: number) {
+  let applied = 0;
+  for (let i = 0; i < day.revisions.length; i++) {
+    const revision = day.revisions[i];
+    if (to <= revision.at) break;
+    const end = day.revisions[i + 1]?.at ?? day.end;
+    const target = Math.max(0, day.base * (revision.rewards.reduce((sum, r) => sum + r.percent, 0) - 15) / 100);
+    // Each edit reschedules only what remains. Earlier points stay unchanged.
+    if (target !== applied) applied += (target - applied) * dailyMovement(`${runId}/${day.date}/${revision.at}`, (Math.min(to, end) - revision.at) / (day.end - revision.at), day.end - revision.at);
+    if (to <= end) break;
+  }
+  return applied;
+}
+function syncDailyBudgets(state: State, now: number) {
+  for (const run of state.runs) {
+    if (!run.daily || run.rules.version < 4 || run.ended !== null) continue;
+    const today = dateAt(now, run.zone);
+    const first = run.daily.days.at(-1)?.date ?? dateAt(run.daily.from, run.zone);
+    // One replay supplies all missed midnights, avoiding quadratic offline catch-up.
+    let values: Map<number, number> | undefined;
+    for (let date = first; date <= today; date = addDays(date, 1)) {
+      if (run.daily.days.some(d => d.date === date)) continue;
+      const start = Math.max(dayStart(date, run.zone), run.daily.from);
+      if (!values) {
+        values = new Map();
+        for (const point of replay(state, now)[run.id].points) if (!values.has(point.at)) values.set(point.at, point.value);
+      }
+      const base = start === run.daily.from ? replay(state, start)[run.id].value : values.get(start) ?? 0;
+      run.daily.days.push(budgetFor(state, run, date, base));
+    }
+    const day = run.daily.days.at(-1)!;
+    const rewards = dailyRewards(state, run, today, now);
+    if (JSON.stringify(rewards) !== JSON.stringify(day.revisions.at(-1)!.rewards)) day.revisions.push({ at: now, rewards });
+  }
+}
 export function replay(state: State, now: number): Record<string, RunResult> {
   const budgets = new Map<string, number>();
   const result: Record<string, RunResult> = {};
   for (const run of state.runs) {
     let value = run.rules.initial, at = run.start;
+    let effectGains = 0;
     let ended: number | null = null;
-    const gains: Record<string, number> = Object.fromEntries(state.completions.filter(c => c.run === run.id && !c.undone && c.at <= now).map(c => [c.id, 0]));
+    const gains: Record<string, number> = Object.fromEntries(state.completions.filter(c => c.run === run.id && c.at >= run.start && !c.undone && c.at <= now).map(c => [c.id, 0]));
     const points = [{ at, value }];
     const until = Math.min(Math.max(now, run.start), run.ended ?? Infinity);
     let hour = hourStart(at, run.zone), hourValue = value;
+    let daily: DailyBudget | undefined;
     const decay = (to: number) => {
       if (run.rules.version === 1) {
         const zero = at + value / run.rules.hourly * 3600000;
@@ -112,7 +185,17 @@ export function replay(state: State, now: number): Record<string, RunResult> {
         hour = hourStart(at, run.zone); hourValue = value;
       }
       while (at < to && ended === null) {
-        const next = Math.min(to, hour + 3600000, (Math.floor(at / 600000) + 1) * 600000);
+        if (run.rules.version >= 4 && run.daily && at >= run.daily.from) {
+          const date = dateAt(at, run.zone);
+          if (daily?.date !== date) daily = budgetFor(state, run, date, value);
+          const next = Math.min(to, daily.end, (Math.floor(at / 600000) + 1) * 600000);
+          value = Math.max(0, value - (dailyLoss(daily, run.id, next) - dailyLoss(daily, run.id, at)));
+          at = next;
+          if (value < .005) { value = 0; ended = at; }
+          points.push({ at, value });
+          continue;
+        }
+        const next = Math.min(to, run.rules.version >= 4 ? run.daily?.from ?? Infinity : Infinity, hour + 3600000, (Math.floor(at / 600000) + 1) * 600000);
         value = Math.max(0, value - hourValue * run.rules.hourly * (hourProgress(hour, (next - hour) / 3600000) - hourProgress(hour, (at - hour) / 3600000)));
         at = next;
         if (value < .005) { value = 0; ended = at; }
@@ -120,19 +203,21 @@ export function replay(state: State, now: number): Record<string, RunResult> {
         if (at >= hour + 3600000) { hour = at; hourValue = value; }
       }
     };
-    const events = [...state.completions.filter(c => c.run === run.id && !c.undone && c.at <= until), ...(run.effects ?? []).filter(e => e.at <= until).map(e => ({ ...e, effect: true as const }))].sort((a, b) => a.at - b.at);
+    const events = [...state.completions.filter(c => c.run === run.id && c.at >= run.start && !c.undone && c.at <= until), ...(run.effects ?? []).filter(e => e.at <= until).map(e => ({ ...e, effect: true as const }))].sort((a, b) => a.at - b.at);
     for (const c of events) {
       if (ended !== null) { if (!('effect' in c)) gains[c.id] = 0; continue; }
       decay(c.at);
       if (ended !== null) { if (!('effect' in c)) gains[c.id] = 0; continue; }
       points.push({ at, value });
-      if ('effect' in c) { value *= c.factor; if (value < .005) { value = 0; ended = at; } if (at === hour) hourValue = value; points.push({ at, value }); continue; }
+      if ('effect' in c) { const before = value; value *= c.factor; effectGains += value - before; if (value < .005) { value = 0; ended = at; } if (at === hour) hourValue = value; points.push({ at, value }); continue; }
       const used = budgets.get(c.date) ?? 0;
       const legacy = run.rules.version === 1 || (run.upgradedAt !== undefined && (c.at < run.upgradedAt || (c.at === run.upgradedAt && c.rewardUnit !== 'percent')));
       const reward = c.quitOutcome ? c.reward ?? 0 : legacy ? 6 : c.reward ?? run.rules.gain;
       // Missing unit preserves fixed rewards from existing completions and backups.
       const cap = c.quitOutcome ? 0 : legacy ? 24 : run.rules.cap;
-      const gain = Math.min((!!c.quitOutcome || !legacy) && c.rewardUnit === 'percent' ? value * reward / 100 : reward, cap === 0 ? Infinity : Math.max(0, cap - used));
+      const dailyReward = !legacy && c.rewardUnit === 'percent' && run.rules.version >= 4 && run.daily && c.at >= run.daily.from && !run.daily.excluded?.includes(c.id) && !c.quitOutcome && (c.kind ?? state.items.find(i => i.id === c.item)?.kind) !== 'quit';
+      if (dailyReward && daily?.date !== c.date) daily = budgetFor(state, run, c.date, value);
+      const gain = Math.min(dailyReward ? daily!.base * reward / 100 : (!!c.quitOutcome || !legacy) && c.rewardUnit === 'percent' ? value * reward / 100 : reward, cap === 0 ? Infinity : Math.max(0, cap - used));
       budgets.set(c.date, used + gain); gains[c.id] = gain; value = Math.max(0, value + gain);
       if (value < .005) { value = 0; ended = at; }
       if (run.rules.version !== 1 && at === hour) hourValue = value;
@@ -141,7 +226,7 @@ export function replay(state: State, now: number): Record<string, RunResult> {
     if (ended === null) decay(until);
     ended ??= run.ended;
     points.push({ at, value });
-    result[run.id] = { value, ended, gains, points };
+    result[run.id] = { value, ended, loss: run.rules.initial + Object.values(gains).reduce((sum, gain) => sum + gain, 0) + effectGains - value, gains, points };
   }
   return result;
 }
@@ -158,7 +243,7 @@ export function touch(state: State, clock: number, advanceQuit = true): number {
     item.versions = item.versions.filter(v => v.from < today); item.versions.push(v);
   }
   for (const item of state.items) {
-    const finish = quitFinishDate(item);
+    const finish = quitFinishDate(item, state);
     if (!finish || today <= finish) continue;
     const last = item.versions.at(-1)!, expiry = addDays(finish, 1);
     const from = expiry > last.from ? expiry : last.from;
@@ -171,6 +256,7 @@ export function touch(state: State, clock: number, advanceQuit = true): number {
   const first = state.plans.at(-1)?.date ?? (state.items.length ? dateAt(Math.min(...state.items.map(i => i.created)), state.zone) : today);
   for (let date = first; date <= today; date = addDays(date, 1)) if (!state.plans.some(p => p.date === date)) state.plans.push(planFor(state, date));
   if (advanceQuit) reconcileQuitMilestones(state, now);
+  syncDailyBudgets(state, now);
   const results = replay(state, now);
   for (const run of state.runs) if (results[run.id].ended !== null) run.ended = results[run.id].ended;
   return now;
@@ -180,7 +266,8 @@ export function startRun(state: State, clock: number) {
   const now = touch(state, clock);
   if (activeRun(state)) throw Error('A run is already active.');
   // Keep the original planning zone: travel never creates overlapping daily budgets.
-  state.runs.push({ id: id(), start: now, zone: state.zone, rules: { ...RULES }, ended: null });
+  state.runs.push({ id: id(), start: now, zone: state.zone, rules: { ...RULES }, daily: { from: now, days: [] }, ended: null });
+  syncDailyBudgets(state, now);
   state.onboarded = true;
 }
 export function done(state: State, item: Item, date: string) { return state.completions.find(c => c.item === item.id && !c.undone && c.quitOutcome !== 'milestone' && ((versionAt(item.versions, date)?.kind ?? item.kind) !== 'quit' || c.quitOutcome === 'relapse') && ((versionAt(item.versions, date)?.kind ?? item.kind) === 'task' ? (c.kind ?? item.kind) === 'task' && c.date <= date : c.date === date)); }
@@ -277,7 +364,7 @@ export function completionRows(state: State, itemId: string, today: string) {
   const item = state.items.find(i => i.id === itemId)!;
   const created = dateAt(item.created, state.zone), windowStart = addDays(today, -27);
   const first = created > windowStart ? created : windowStart;
-  const finish = quitFinishDate(item), last = finish ?? today;
+  const finish = quitFinishDate(item, state), windowEnd = addDays(first, 27), last = finish && finish < windowEnd ? finish : windowEnd;
   return opportunities(state, itemId, first, last).map(row => {
     const version = versionAt(item.versions, row.date);
     const cleanToday = row.date === today && (version?.kind ?? item.kind) === 'quit' && !!version?.quitFrom && row.planned && !row.relapsed;
@@ -360,6 +447,8 @@ export function upgradeRules(state: State, clock: number) {
   if (run && run.rules.version < RULES.version) {
     if (run.rules.version === 1) run.upgradedAt = now;
     run.rules = { ...RULES };
+    run.daily = { from: now, days: [], excluded: state.completions.filter(c => c.run === run.id && c.at >= now).map(c => c.id) };
+    syncDailyBudgets(state, now);
   }
 }
 

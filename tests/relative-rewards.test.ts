@@ -6,6 +6,7 @@ import { parseBackup } from '../src/data/validate';
 const START = Date.parse('2026-10-18T09:00:00Z'), HOUR = 3600000;
 function setup() {
   const state = emptyState(); state.zone = 'UTC'; startRun(state, START);
+  state.runs[0].rules.version = 3;
   for (const [kind, reward] of [['habit', 5], ['task', 12], ['task', 20]] as const) {
     saveItem(state, { title: `${kind} ${reward}`, kind, reward, category: 'mind', days: [0], due: null }, START);
   }
@@ -45,7 +46,7 @@ test('v2 upgrade preserves old fixed rewards, uses percent for new completions, 
   complete(state, state.items[1].id, START);
   const before = replay(state, START + HOUR)[run.id].value;
   initializeTracking(state, START + HOUR);
-  assert.equal(run.rules.version, 3);
+  assert.equal(run.rules.version, 4);
   assert.equal(replay(state, START + HOUR)[run.id].value, before);
   assert.equal(replay(state, START)[run.id].gains[state.completions[0].id], 12);
   complete(state, state.items[2].id, START + HOUR);

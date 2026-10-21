@@ -1,37 +1,55 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import type { Community } from '../domain/competitive';
-import { colors, Copy } from './ui';
+import { communityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../domain/community-chart';
+import { timeTicks } from '../domain/chart-scale';
+import { money } from '../domain/model';
+import { Button, colors, Copy } from './ui';
 
-export const playerColors = ['#80FFE8', '#FFCD80', '#AFBFFF', '#FFA4C4', '#FFFFFF'];
-export function CompetitiveChart({ community, absolute, selected }: { community: Community; absolute: boolean; selected: string | null }) {
-  const [width, setWidth] = useState(280), [scrub, setScrub] = useState<number | null>(null);
-  const series = community.players.filter(p => p.points.length);
-  if (!series.length) return <Copy>No confirmed chart history yet.</Copy>;
-  const values = series.flatMap(p => p.points.map(point => absolute ? point.value : point.index));
-  const min = Math.max(0, Math.min(...values) - 5), max = Math.max(...values) + 5;
-  const start = community.startsAt!, end = Math.max(start + 1, ...series.map(p => p.points.at(-1)!.at));
-  const x = (at: number) => 48 + (at - start) / (end - start) * (width - 64), y = (value: number) => 210 - (value - min) / (max - min) * 186;
-  const player = series.find(p => p.id === selected) ?? series[0];
-  const at = scrub === null ? end : start + Math.max(0, Math.min(1, (scrub - 48) / (width - 64))) * (end - start);
-  const point = player.points.reduce((best, p) => Math.abs(p.at - at) < Math.abs(best.at - at) ? p : best, player.points[0]);
-  return <View onLayout={e => setWidth(Math.max(240, e.nativeEvent.layout.width))} style={{ gap: 10 }}>
-    <Copy small>{absolute ? 'Personal stock ($)' : 'Community index · 100 = start'}</Copy>
-    <View accessibilityLabel="Comparison chart. Select a player below for their values." onStartShouldSetResponder={() => true} onResponderGrant={e => setScrub(e.nativeEvent.locationX)} onResponderMove={e => setScrub(e.nativeEvent.locationX)} onResponderRelease={() => setScrub(null)} onResponderTerminate={() => setScrub(null)}>
-      <Svg width="100%" height={250} viewBox={`0 0 ${width} 250`}>
-        {[min, (min + max) / 2, max].map(value => <Line key={`line${value}`} x1={48} x2={width - 16} y1={y(value)} y2={y(value)} stroke={colors.divider} />)}
-        {[min, (min + max) / 2, max].map(value => <SvgText key={value} x={40} y={y(value) + 4} textAnchor="end" fill={colors.text} fontSize={11}>{value.toFixed(0)}</SvgText>)}
-        {series.map((p) => {
-          const color = playerColors[p.styleIndex % playerColors.length];
-          const path = p.points.map((v, index) => `${index ? 'L' : 'M'}${x(v.at)},${y(absolute ? v.value : v.index)}`).join(' ');
-          return p.points.length === 1 ? <Circle key={p.id} cx={x(p.points[0].at)} cy={y(absolute ? p.points[0].value : p.points[0].index)} r={4} fill={color} /> : <Path key={p.id} d={path} stroke={color} strokeWidth={p.id === selected ? 3 : 1.8} strokeDasharray={[undefined, '7 3', '2 3', '9 3 2 3'][Math.floor(p.styleIndex / playerColors.length)]} opacity={!selected || p.id === selected ? 1 : .4} fill="none" />;
+export { playerColors } from '../domain/community-chart';
+
+export function CompetitiveChart({ community, zone }: { community: Community; zone: string }) {
+  const [width, setWidth] = useState(280);
+  const [absolute, setAbsolute] = useState(false);
+  const chart = communityChart(community, width, absolute);
+  if (!chart) return <Copy>No confirmed chart history yet.</Copy>;
+  const { left, right, top, bottom, ticks, start, end, series } = chart;
+  const xTicks = timeTicks(start, end, zone, right - left);
+  const label = absolute ? communityPrice : communityPercent;
+  return <View style={{ gap: 10 }}>
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Button selected={!absolute} style={{ flex: 1, alignItems: 'center' }} onPress={() => setAbsolute(false)}>Growth (%)</Button>
+      <Button selected={absolute} style={{ flex: 1, alignItems: 'center' }} onPress={() => setAbsolute(true)}>Prices ($)</Button>
+    </View>
+    {absolute && <Copy small>For curiosity only. Starting prices differ; rankings use percentage growth.</Copy>}
+    <View style={{ backgroundColor: '#19385E', borderWidth: 1, borderColor: '#355476', borderRadius: 12, padding: 10 }}>
+    <View onLayout={e => setWidth(e.nativeEvent.layout.width)} accessible accessibilityLabel={`Community stock chart. All ${series.length} players. ${absolute ? 'Absolute prices in dollars. For curiosity only; rankings use percentage growth.' : 'Percentage growth.'} Automatic scale.`}>
+      <Svg width="100%" height={246} viewBox={`0 0 ${width} 246`} fontFamily="Arial">
+        {ticks.map((tick, index) => {
+          const y = bottom - index / 2 * (bottom - top);
+          return <G key={tick}><Line x1={left} x2={right} y1={y} y2={y} stroke={colors.grid} /><SvgText x={left - 8} y={y + 4} textAnchor="end" fill="white" fontSize={11}>{label(tick)}</SvgText></G>;
         })}
-        <Circle cx={x(point.at)} cy={y(absolute ? point.value : point.index)} r={4} fill={colors.text} />
-        <SvgText x={48} y={238} fill={colors.text} fontSize={11}>{new Date(start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</SvgText>
-        <SvgText x={width - 16} y={238} textAnchor="end" fill={colors.text} fontSize={11}>{new Date(end).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</SvgText>
+        <Line x1={left} x2={left} y1={top} y2={bottom} stroke={colors.divider} />
+        {series.map(player => {
+          const color = playerColors[player.styleIndex], dash = playerLineStyle(player.styleIndex), tip = player.mapped.at(-1)!;
+          return <G key={player.id} accessibilityLabel={`${player.name}: ${absolute ? money(player.value) : communityPercent(player.index - 100)}`}>
+            <G fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash}>
+              <Path d={player.path} stroke={color} strokeWidth={8} strokeOpacity={.12} />
+              <Path d={player.path} stroke={color} strokeWidth={3} />
+            </G>
+            <Circle cx={tip.x} cy={tip.y} r={8} fill={color} fillOpacity={.18} />
+            <Circle cx={tip.x} cy={tip.y} r={4} fill={colors.background} stroke={color} strokeWidth={2} />
+          </G>;
+        })}
+        {xTicks.map(tick => {
+          const x = left + (tick.at - start) / (end - start) * (right - left);
+          if (x > right - 64) return null;
+          return <SvgText key={tick.at} x={x} y={234} textAnchor={x < left + 20 ? 'start' : 'middle'} fill="white" fontSize={11}>{tick.label}</SvgText>;
+        })}
+        <G accessibilityLabel="Now"><Line x1={right} x2={right} y1={bottom + 4} y2={bottom + 9} stroke={colors.mint} /><SvgText x={right} y={234} textAnchor="end" fill={colors.mint} fontSize={11} fontWeight="800" letterSpacing={1.8}>N:OW</SvgText></G>
       </Svg>
     </View>
-    {(scrub !== null || selected !== null) && <Copy small>{player.name} · {new Date(point.at).toLocaleString('en-US')} · {absolute ? `$${point.value.toFixed(2)}` : point.index.toFixed(2)} · {(point.index - 100).toFixed(2)}%</Copy>}
+    </View>
   </View>;
 }

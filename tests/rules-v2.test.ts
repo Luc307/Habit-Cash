@@ -61,7 +61,7 @@ test('upgrading an active legacy run preserves its value and recorded gains', ()
   const before = replay(state, START + HOUR)[run.id].value;
   upgradeRules(state, START + HOUR);
   assert.equal(replay(state, START + HOUR)[run.id].value, before);
-  assert.ok(Math.abs(replay(state, START + 2 * HOUR)[run.id].value - before * .99) < 1e-9);
+  assert.ok(Math.abs(replay(state, START + 2 * HOUR)[run.id].value - before) < 1e-9);
   assert.equal(replay(state, START + 2 * HOUR)[run.id].gains[state.completions[0].id], 6);
   assert.equal(parseBackup(JSON.stringify(state)).runs[0].upgradedAt, START + HOUR);
 });
@@ -84,5 +84,6 @@ test('hour boundaries do not cause a price jump, and DST counts real clock hours
   assert.ok(before >= 99 && after <= 99 && before - after < .00001);
   const dst = emptyState(); dst.zone = 'Europe/Berlin';
   const start = Date.parse('2026-10-24T22:00:00Z'); startRun(dst, start);
+  dst.runs[0].rules.version = 2;
   assert.ok(Math.abs(replay(dst, start + 25 * HOUR)[dst.runs[0].id].value - 100 * .99 ** 25) < 1e-9);
 });

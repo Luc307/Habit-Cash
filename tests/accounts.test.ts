@@ -33,13 +33,39 @@ test('registration signs in immediately with a normalized unique account name an
     await assert.rejects(f.accounts.login({ ...input, username: 'missing_user' }), /incorrect/);
   } finally { f.service.db.close(); }
 });
+test('automatic access creates once, checks existing passwords and handles concurrent requests', async () => {
+  const { service } = fixture();
+  try {
+    const sessions = await Promise.all([
+      service.authenticate(input, 'auto'),
+      service.authenticate({ ...input, username: ' LUC ' }, 'auto'),
+    ]);
+    assert.equal(sessions[0].user.id, sessions[1].user.id);
+    assert.equal(service.user(sessions[1].token), sessions[0].user.id);
+    await assert.rejects(service.authenticate({ ...input, password: 'incorrect-password' }, 'auto'), /incorrect/);
+    assert.equal((service.db.prepare('SELECT COUNT(*) AS count FROM accounts').get() as { count: number }).count, 1);
+    const raced = await Promise.allSettled([
+      service.authenticate({ ...input, username: 'racing_user' }, 'auto'),
+      service.authenticate({ username: 'RACING_USER', password: 'different-password' }, 'auto'),
+    ]);
+    assert.equal(raced.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(raced.filter(result => result.status === 'rejected').length, 1);
+  } finally { service.db.close(); }
+});
+
 test('account names and password lengths are validated on the server', async () => {
   const f = fixture();
   try {
     for (const username of ['', 'ab', 'contains space', 'has-hyphen', 'luc@example.com', 'üser', 'a'.repeat(25)]) {
       await assert.rejects(f.accounts.register({ ...input, username }), /3–24/);
     }
-    for (const password of ['short', 'a'.repeat(129)]) await assert.rejects(f.accounts.register({ ...input, password }), /10–128/);
+    for (const password of ['', 'a'.repeat(4), 'a'.repeat(51)]) await assert.rejects(f.accounts.register({ ...input, password }), /5–50/);
+    for (const length of [5, 50]) {
+      const credentials = { username: `length_${length}`, password: 'a'.repeat(length) };
+      const registered = await f.accounts.register(credentials);
+      assert.equal((await f.service.authenticate(credentials, 'auto')).user.id, registered.user.id);
+      await assert.rejects(f.service.authenticate({ ...credentials, password: 'wrong' }, 'auto'), { message: 'Name already taken. Password incorrect.' });
+    }
     await assert.rejects(f.accounts.register({ email: 'luc@example.com', password: input.password }), /account name/);
     assert.ok((await f.accounts.register({ ...input, username: 'luc_2027' })).token);
   } finally { f.service.db.close(); }
@@ -126,6 +152,37 @@ test('two devices share habits and completions; stale writes and malformed data 
 
   } finally { f.service.db.close(); }
 });
+test('HTTP automatic access creates or signs in and preserves account data', async () => {
+  const service = new CompetitiveService();
+  const server = createApi(service, ['https://app.example.com'], true);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address(); assert.ok(address && typeof address === 'object');
+  const request = (body: object) => fetch(`http://127.0.0.1:${address.port}/authenticate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await request({ ...input, username: 'ab' })).status, 400);
+    assert.equal((await request({ ...input, password: 'four' })).status, 400);
+    const created = await request(input);
+    assert.equal(created.status, 200);
+    assert.match(created.headers.get('set-cookie')!, /HttpOnly; SameSite=Strict.*Secure/);
+    const first = await created.json();
+    const state = emptyState(); initializeTracking(state, Date.now());
+    new AccountService(service).save(first.user.id, { revision: 0, state });
+    const signedIn = await request({ ...input, username: 'LUC' });
+    assert.equal(signedIn.status, 200);
+    const second = await signedIn.json();
+    assert.equal(second.user.id, first.user.id);
+    assert.equal(second.snapshot.user.id, first.user.id);
+    assert.equal(service.user(second.token), first.user.id);
+    assert.equal(new AccountService(service).data(second.user.id).revision, 1);
+    const rejected = await request({ ...input, password: 'incorrect-password' });
+    assert.equal(rejected.status, 401);
+    assert.equal(rejected.headers.get('set-cookie'), null);
+    assert.equal((await rejected.json()).error, 'Name already taken. Password incorrect.');
+    for (let attempt = 5; attempt < 15; attempt++) assert.equal((await request(input)).status, 200);
+    assert.equal((await request(input)).status, 429);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); service.db.close(); }
+});
+
 test('HTTP registration immediately authenticates; sessions and cloud data stay account-scoped', async () => {
   const service = new CompetitiveService();
   const server = createApi(service, ['https://app.example.com'], true);

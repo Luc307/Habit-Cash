@@ -14,5 +14,5 @@ test('first launch starts at 100 with real chart data and preserves the run on r
   const reopened = restoreState(JSON.parse(JSON.stringify(storedState(state))));
   initializeTracking(reopened, at + 3600000);
   assert.deepEqual(reopened.runs, state.runs);
-  assert.ok(Math.abs(replay(reopened, at + 3600000)[state.runs[0].id].value - 99) < 1e-9);
+  assert.equal(replay(reopened, at + 3600000)[state.runs[0].id].value, 100);
 });

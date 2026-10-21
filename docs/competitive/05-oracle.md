@@ -1,5 +1,15 @@
 # Unser Oracle-Server
 
+## Daily automatic loss — 21 October 2026
+
+Web and API deployed together under `/opt/tracker/releases/auto-loss-20261021/`. [Daily automatic loss](../auto-loss.md) documents the midnight budget, +15% target, late edits, deterministic fluctuations and upgrade behavior. The editor, rules, history and run summary now describe the same calculation.
+
+All 109 tests, lint, typecheck, server compilation and production web export passed. The verified backup is retained with previous app/web files in the release directory; the downloaded copy is `.server-build/oracle-backups/before-auto-loss-2026-10-21.sqlite`. Preflight preserved stock and historical gains for all three stored accounts. Public HTTPS checks passed for v4 account persistence, task/habit rewards, late budget changes, matching personal/community stock, private-plan isolation, routes and the exact exported bundle. Temporary verification accounts were deleted. API and Caddy are active. Native packages were not rebuilt or published.
+
+## Daily progress habit calendar — 21 October 2026
+
+Habits always show four rows of seven cells, starting at creation for new habits and rolling through the latest 28 days once mature. Future cells remain empty. Only Quit objectives stop at their fixed finish date. Web deployed under `/opt/tracker/releases/daily-progress-20261021/`, retaining `previous-web`; the database backup service completed before replacement. All 96 tests, lint, typecheck and production web export pass. Public HTTPS verification confirms Tracking serves the exact exported bundle. Native packages were not rebuilt.
+
 ## Was auf welchem Computer läuft
 
 Dein iPhone oder Browser zeigt die App. Der Oracle-Server verwaltet Konten, Communities und synchronisierte Competitive-Ereignisse. Deine persönlichen Habits und Tasks bleiben zusätzlich lokal gespeichert.
@@ -180,3 +190,67 @@ Web-only deployment published at `/opt/tracker/releases/quit-20261021-shared/`, 
 The editor heading is Penalty / Reward. Save and Delete share a row with equal height; Delete uses the account deletion palette. Tracking's streak has no caption or objective selector. It counts consecutive calendar days with at least one logged successful task or habit, once per day across objectives. An unfinished today preserves yesterday's streak. A fully missed day resets it. Automatic Quit rewards and relapse records do not increase this activity streak; per-objective clean-day calculations are unchanged.
 
 Lint, typecheck, 88 tests, web export and mobile browser checks passed. Published web-only at `/opt/tracker/releases/quit-20261021-streak/`, retaining previous web files and a verified server database backup. Public HTTPS verified the new editor and caption-free activity streak bundle. Native packages and the API were not deployed.
+
+## Same-day streak credit — 21 October 2026
+
+The activity streak requires at least one positive task/habit completion logged on the actual calendar day, regardless of net stock loss from decay. Without a qualifying action today, Tracking shows zero and a short notice. A Quit relapse alone and automatic Quit rewards do not qualify. A recorded relapse does not cancel positive task/habit progress on that same day.
+
+Completions now preserve their real recording timestamp separately from the effective history timestamp. Backfilled completions cannot recover a missed streak day. Finished-day credit is frozen: later historical undo cannot erase earned credit, while same-day undo removes that day's credit if no other qualifying completion remains. Legacy backfilled end-of-day timestamps are excluded. History and stock recalculation remain available.
+
+Lint, typecheck, 92 tests, server build, web export and browser checks passed. The browser verified zero/notice before progress and one/no notice after a same-day task. Web and API deployed at `/opt/tracker/releases/quit-20261021-streak-credit/`, retaining previous files and a verified database backup. Downloaded backup `.server-build/oracle-backups/before-streak-credit-2026-10-21.sqlite` passed integrity checks. Public HTTPS verified the new bundle, recording timestamp persistence and rejection of invalid future recording timestamps. Temporary test account removed; API and Caddy are active. Native packages were not published.
+
+## Remove zero-streak notice — 21 October 2026
+
+Removed “No habit or task logged today. Streak is 0.” from Tracking. Streak calculations are unchanged. Lint, typecheck, web export and public bundle checks passed. Web-only update deployed to `/opt/tracker/releases/quit-20261021-no-notice/`, retaining previous web files and a verified server backup.
+
+## Unified account access — 21 October 2026
+
+The signed-out Account page now places Account name and Password directly below the title divider. Continue creates a new account name or checks the password for an existing name through `/authenticate`. The password field contains an eye toggle at its right edge, with a vertical strike when hidden. The two optional-account information lines sit below the form with subtle separation.
+
+Web and API deployed to `/opt/tracker/releases/account-20261021-access/`, retaining previous app/web files and a verified database backup. Downloaded backup `.server-build/oracle-backups/before-account-access-2026-10-21.sqlite` passed integrity checks. Lint, typecheck, all 94 tests, server build and web export passed. Public HTTPS checks verified the current bundle, automatic creation/sign-in, incorrect-password rejection, secure cookies, shared progress, stale-write protection, account isolation and logout. Temporary test accounts were removed. The live browser verified both eye-toggle states. API and Caddy are active. Native packages were not published.
+
+The subsequent web refinement left-aligns Continue and places all three information paragraphs below the divider, in the requested order: account access rules, synchronization across devices, optional account use. Published at `/opt/tracker/releases/account-20261021-copy/`, retaining previous web files and a verified server backup. Lint, typecheck and production export pass. The live mobile browser confirmed alignment and paragraph order.
+
+Password limits and inline errors were deployed in web/API release `/opt/tracker/releases/account-20261021-errors/`, retaining previous program files and a verified database backup. Passwords now use 5–50 characters. Existing names with incorrect passwords return “Name already taken. Password incorrect.” Signed-out errors appear in red beside Continue. Lint, typecheck, 94 tests, server build and web export passed. Public checks verified length rejection, five-character sign-in and the exact error. The live 390-pixel browser confirmed its placement, wrapping and color. The temporary test account was removed. A concurrent web release also included these changes; its published content was verified.
+
+## Page title sizes — 21 October 2026
+
+Habits, Tracking and Competitive now share Tracking's responsive title size. Long main titles can wrap instead of shrinking independently. All shared subpage titles increased by 10%, from 48 to 52.8. Web-only deployment: /opt/tracker/releases/titles-20261021/. Previous web files and a verified database backup are retained. Lint, typecheck, production web export, design scan and public bundle verification passed. Live browser checks confirmed Tracking, Habits, Competitive and Account. Native packages were not published.
+
+
+## Further subpage title increase — 21 October 2026
+
+All shared subpage titles increased by another 10%, from 52.8 to 58.08. Main page title sizes are unchanged. Web deployed to /opt/tracker/releases/subtitles-20261021/ with previous web files and a verified database backup retained. Lint, typecheck, production export, design scan and public bundle checks passed. Native packages were not published.
+
+
+## Competitive guest page — 21 October 2026
+
+Logged-out Competitive now shows the title and divider above a centered account button, followed by “Log into your account or create one to use competitive.” The button and icon are 200% larger (three times their original dimensions). The top-right account button is hidden on this state; signed-in Competitive keeps its existing layout.
+
+Web-only deployment: `/opt/tracker/releases/competitive-guest-20261021/`. Previous web files and a verified database backup are retained. Lint, typecheck, production web export and design scan passed. Live HTTPS browser checks verified the layout and navigation to Account; API and Caddy are active. Native packages were not published.
+
+## Community chart — 21 October 2026
+
+Published the community chart refinement as a web-only release under `/opt/tracker/releases/community-chart-20261021/`; `previous-web` retains the prior deployment. Leaderboard rows no longer select players. The chart shows every player at full opacity, with 20 unique membership colors and repeating solid, dotted and dashed strokes. It uses the Home/Tracking surface, Arial chart labels, curved paths, automatic bounds across all histories, shared timezone-aware time/date ticks and a right-edge N:OW label. Data changes render immediately without chart motion. Removed the index caption and selected-player detail text; community actions have 32 points of additional top spacing.
+
+Lint, typecheck, 96 tests and production web export pass. A static fixture preview checked narrow/wide appearance with six players; automated tests cover 20 colors, line-style rotation, full-history bounds, immediate rescaling, single-point data, midnight labels and ten-day date labels. Public HTTPS verification confirms the exact exported bundle and API authentication protection. Native devices were not tested or rebuilt.
+
+The community percentage-axis follow-up is published under `/opt/tracker/releases/community-percent-20261021/`, retaining `previous-web`. The y-axis now shows signed percentage change from each player's starting value. Initial bounds are -2% to +2%, centering 0%; bounds then automatically fit all gains and losses. Label margins include signs and percent units. Lint, typecheck, 96 tests, web export and narrow/wide static preview pass. Public HTTPS confirms the exact exported bundle, API authentication protection and active services. Native packages were not rebuilt.
+
+The active-round end date is published under `/opt/tracker/releases/community-end-20261021/`, retaining `previous-web`. Hours remaining now include the absolute end month, day and 24-hour time in the configured planning timezone (for example, `24 hours left · Ends Oct 22, 16:00`). Lint, typecheck and production export pass. Narrow/wide static previews and public HTTPS bundle verification pass. Native packages were not rebuilt.
+
+The subtle leave confirmation is published under `/opt/tracker/releases/community-leave-20261021/`, retaining `previous-web`. Leave community now reveals a compact inline prompt with Cancel and Leave. Active rounds mention the 10% stock loss; a lobby creator sees that leaving closes the lobby. Only the second Leave submits. Failed requests retain the prompt for retry. Offline state disables submission while still allowing Cancel. Lint, typecheck, web export, direct component interaction checks and narrow/wide static previews pass. Public HTTPS verification confirms the exact exported bundle and API authentication protection. Native packages were not rebuilt.
+
+The additional Leave spacing is published under `/opt/tracker/releases/community-leave-spacing-20261021/`, retaining `previous-web`. Top margin above community actions increases from 32 to 64 points; inline confirmation stays with Leave. Lint, typecheck and web export pass. Public HTTPS verification confirms the exact exported bundle, 64-point margin, preserved confirmation and API authentication protection.
+
+The optional absolute-price community chart is published under `/opt/tracker/releases/community-prices-20261021/`, retaining `previous-web`. Growth (%) remains the default. Prices ($) shows actual player values with compact dollar labels and automatic bounds. Price mode explains: “For curiosity only. Starting prices differ; rankings use percentage growth.” Switching back restores the signed percentage chart. Colors, all player lines, curves, instant updates, time labels and N:OW remain unchanged.
+
+The deployment preserves the daily-progress update that went live during this task. An isolated earlier pricing build was checked but was not published. Final lint, typecheck, 107 tests and production export pass. Component interaction checks cover the default, both switches, dollar labels, explanatory copy and no server mutation. Static narrow/wide previews pass. Public HTTPS verification confirms the exact final bundle, both chart controls, explanatory text, current version-4 pricing logic and API authentication protection. Native packages were not rebuilt.
+
+## Rolling Quit target and 28-cell cap — 21 October 2026
+
+The Quit finish date now follows the most recent active relapse: counting restarts on the following day and requires the full selected clean-day duration. Undoing a relapse restores the corresponding earlier target. Expiry/removal occurs only after the shifted target ends. Previously removed objectives stay removed.
+
+Daily progress never exceeds 28 dated cells in seven-column rows, and shorter goals still use only their required cells. If the target falls outside those displayed dates, a separate flag and “Finish beyond view: DD Mon” appear below the grid. The last displayed day is not flagged as the finish. Mobile/browser checks verified a 30-day target moving from 19 Nov to 20 Nov on relapse, today turning red, and the grid remaining four rows.
+
+Lint, typecheck, 110 tests, server build, web export, browser checks and public HTTPS checks passed. Web/API deployed at `/opt/tracker/releases/quit-20261021-rolling-goal/`, retaining previous files and a verified database backup. Downloaded backup `.server-build/oracle-backups/before-rolling-goal-2026-10-21.sqlite` passed integrity checks. Native packages were not published.

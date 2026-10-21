@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Button, Confirm, Copy, Field, Heading, Icon, Screen, colors, styles } from '../components/ui';
@@ -11,11 +12,9 @@ import { validUsername } from '../domain/username';
 import { validProfilePicture } from '../domain/profile-picture';
 import { useFeedback } from '../components/feedback';
 
-type Step = 'welcome' | 'register' | 'login';
 export default function Account() {
   const account = useCompetitive(), { state, busy: saving, act } = useStore();
   const feedback = useFeedback();
-  const [step, setStep] = useState<Step>('welcome');
   const [username, setUsername] = useState(''), [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false), [notice, setNotice] = useState('');
   const [photoOptions, setPhotoOptions] = useState(false), [processingPhoto, setProcessingPhoto] = useState(false);
@@ -23,12 +22,13 @@ export default function Account() {
   const [confirmation, setConfirmation] = useState<'logout' | 'delete' | 'device' | 'account' | null>(null);
   const disabled = account.busy || saving || processingPhoto || !account.ready || !account.configured;
   const user = state?.competitive?.snapshot?.user;
-  const changeStep = (next: Step) => { setStep(next); setPassword(''); setNotice(''); setVisible(false); };
   const submit = async () => {
-    const result = await account.submit(step === 'register' ? '/register' : '/login', { username: username.trim(), password });
-    if (result === 'signed-in') changeStep('welcome');
+    if (disabled || !canSubmit) return;
+    const result = await account.submit('/authenticate', { username: username.trim(), password });
+    if (result === 'signed-in') { setPassword(''); setNotice(''); setVisible(false); }
   };
-  const canSubmit = validUsername(username) && password.length >= 10 && password.length <= 128;
+  const canSubmit = validUsername(username) && password.length >= 5 && password.length <= 50;
+  const accessError = account.error || (!account.configured ? 'Account connection is unavailable in this build. Local tracking remains available.' : '');
   const backup = async () => { try { if (state) await exportBackup(JSON.stringify(accountData(state), null, 2)); } catch { setNotice('Could not export your backup. Please retry.'); } };
   const changePhoto = async () => {
     const owner = user?.id;
@@ -56,7 +56,7 @@ export default function Account() {
   const syncLabel = account.conflict ? 'Sync needs attention' : account.offline ? 'Offline' : state?.cloud?.syncedAt ? `Last synced\n${new Date(state.cloud.syncedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}` : 'Sync pending';
   return <Screen title="Account" back fill>
     {!account.ready && <ActivityIndicator color={colors.mint} />}
-    {account.error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{account.error}</Copy><Copy small>Synchronization retries automatically when connected.</Copy></View> : null}
+    {account.signedIn && account.error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{account.error}</Copy><Copy small>Synchronization retries automatically when connected.</Copy></View> : null}
     {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View> : null}
     {account.signedIn ? <>
       <View style={accountStyles.profileRow}>
@@ -98,27 +98,41 @@ export default function Account() {
         <Button disabled={disabled} textColor="#FFD0D0" style={accountStyles.signOut} onPress={() => setConfirmation('logout')}>Sign out</Button>
         <Button disabled={disabled} textColor="#FFD0D0" style={accountStyles.deleteAccount} onPress={() => setConfirmation('delete')}>Delete account</Button>
       </View>
-    </> : step === 'welcome' ? <>
-      <Heading>Your progress. Everywhere.</Heading>
-      <Copy>One account name. One password. Your habits and progress on all your devices.</Copy>
-      <Button disabled={disabled} onPress={() => changeStep('register')}>Create account</Button>
-      <Button quiet disabled={disabled} onPress={() => changeStep('login')}>Already have an account? Sign in</Button>
-      <Copy small>You can keep tracking without an account.</Copy>
     </> : <>
-      <Heading>{step === 'register' ? 'Create your account.' : 'Welcome back.'}</Heading>
       <Field label="Account name" value={username} onChangeText={setUsername} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} />
-      {step === 'register' && <Copy small>3–24 letters, numbers or underscores. Your name is unique; uppercase and lowercase count as the same.</Copy>}
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoComplete={step === 'login' ? 'current-password' : 'new-password'} autoCapitalize="none" autoCorrect={false} maxLength={128} editable={!account.busy} />
-      <Button quiet label={visible ? 'Hide password' : 'Show password'} onPress={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</Button>
-      {step === 'register' && <Copy small>10–128 characters. Keep your account name and password safe; there is no password recovery.</Copy>}
-      <Button disabled={disabled || !canSubmit} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : step === 'register' ? 'Create account' : 'Sign in'}</Button>
-      <Button quiet disabled={account.busy} onPress={() => changeStep(step === 'login' ? 'register' : 'login')}>{step === 'login' ? 'Create an account instead' : 'Already have an account? Sign in'}</Button>
+      <View style={{ gap: 8 }}>
+        <Copy>Password</Copy>
+        <View>
+          <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoComplete="current-password" autoCapitalize="none" autoCorrect={false} maxLength={50} editable={!account.busy} returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor={colors.mint} style={[styles.input, accountStyles.passwordInput]} />
+          <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} accessibilityState={{ disabled: account.busy }} disabled={account.busy} onPress={() => { feedback('tap'); setVisible(value => !value); }} style={({ pressed }) => [accountStyles.passwordToggle, { opacity: account.busy ? .45 : pressed ? .65 : 1 }]}>
+            <Svg width={22} height={22} viewBox="0 0 24 24" aria-hidden={true}>
+              <Path d="M2 12C6 4 18 4 22 12C18 20 6 20 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12" fill="none" stroke={colors.text} strokeWidth={1.7} strokeLinejoin="round" />
+              {!visible && <Path d="M12 2V22" stroke={colors.text} strokeWidth={1.7} strokeLinecap="round" />}
+            </Svg>
+          </Pressable>
+        </View>
+      </View>
+      <View style={accountStyles.accessActions}>
+        <Button disabled={disabled || !canSubmit} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : 'Continue'}</Button>
+        {accessError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.small, accountStyles.accessError]}>{accessError}</Text> : null}
+      </View>
+      <View style={accountStyles.accessInfo}>
+        <Text style={[styles.small, accountStyles.subtle]}>New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores and a password with 5–50 characters. There is no password recovery.</Text>
+        <Text style={[styles.small, accountStyles.subtle]}>Your habits and progress are all being synced with your account so you can use the same account on multiple devices.</Text>
+        <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
+      </View>
     </>}
-    {!account.configured && <Copy small>Account connection is unavailable in this build. Local tracking remains available.</Copy>}
+    {account.signedIn && !account.configured && <Copy small>Account connection is unavailable in this build. Local tracking remains available.</Copy>}
   </Screen>;
 }
 
 const accountStyles = StyleSheet.create({
+  passwordInput: { paddingRight: 60 },
+  passwordToggle: { position: 'absolute', top: 2, bottom: 2, right: 2, width: 48, alignItems: 'center', justifyContent: 'center' },
+  accessActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  accessError: { flex: 1, minWidth: 0, color: '#FF9DAA' },
+  accessInfo: { marginTop: 8, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.divider, gap: 10 },
+  subtle: { color: '#B8C9DF' },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photoImage: { width: 64, height: 64 },
