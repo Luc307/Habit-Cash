@@ -2,9 +2,9 @@ import { activeRun, replay, type State } from './model';
 
 export type CourseEffect = { id: string; run: string; at: number; factor: number; reason: 'win' | 'leave'; amount: number };
 export type CourseEvent = { id: string; type: 'complete' | 'undo' | 'run'; completion: string; item: string; kind: 'habit' | 'task' | 'quit'; date: string; at: number; recordedAt: number; run: string; reward: number; quitOutcome?: 'relapse' | 'milestone'; community: string | null };
-export type Player = { id: string; name: string; profilePicture?: string; left: boolean; value: number; index: number; progress: number; rank: number | null; styleIndex: number; points: { at: number; value: number; index: number }[] };
+export type Player = { id: string; name: string; title?: string; profilePicture?: string; left: boolean; value: number; index: number; progress: number; rank: number | null; styleIndex: number; points: { at: number; value: number; index: number }[] };
 export type Community = { id: string; name: string; code: string; creator: string; duration: number; status: 'lobby' | 'active' | 'finished' | 'cancelled'; startsAt: number | null; endsAt: number | null; players: Player[] };
-export type CompetitiveSnapshot = { user: { id: string; name: string; username?: string }; serverTime: number; community: Community | null; history: Community[]; latestResult: Community | null; effects: CourseEffect[]; linkedRun: string | null; personalValue: number | null };
+export type CompetitiveSnapshot = { user: { id: string; name: string; username?: string; title?: string }; serverTime: number; community: Community | null; history: Community[]; latestResult: Community | null; effects: CourseEffect[]; linkedRun: string | null; personalValue: number | null };
 export type CompetitiveLocal = { account: string; linkedRun: string | null; snapshot?: CompetitiveSnapshot; outbox: CourseEvent[]; rejected: { id: string; message: string }[]; seen: string[]; mutation?: { path: string; body: Record<string, unknown> }; binding?: { localRun: string; serverRun: string; from: number } };
 
 // Capture only new local mutations, in the tracking transaction. Backup imports
@@ -31,9 +31,19 @@ export function captureCourseEvents(before: State, after: State, now: number) {
   }
 }
 
+// Competition replays the same actions without milestone gains or their carried daily capital.
+export function rawCompetitiveState(state: State): State {
+  if (!state.milestoneRewards?.length) return state;
+  const raw = { ...state, milestoneRewards: undefined, runs: structuredClone(state.runs) };
+  for (const run of raw.runs) for (const day of run.daily?.days ?? []) {
+    day.base = day.start <= run.start ? run.rules.initial : replay(raw, day.start)[run.id].value;
+  }
+  return raw;
+}
+
 export function localRunOffer(state: State, now: number) {
   const run = activeRun(state);
-  return run ? { run: run.id, zone: state.zone, value: replay(state, now)[run.id].value, ...(run.daily ? { planning: { ...state, cloud: undefined, competitive: undefined, profilePicture: undefined } } : {}), completed: state.completions.filter(c => !c.undone).map(c => ({ id: c.id, item: c.item, kind: c.kind ?? state.items.find(i => i.id === c.item)?.kind ?? 'habit', date: c.date, ...(c.quitOutcome ? { quitOutcome: c.quitOutcome } : {}) })) } : null;
+  return run ? { run: run.id, zone: state.zone, value: replay(rawCompetitiveState(state), now)[run.id].value, ...(run.daily ? { planning: { ...state, cloud: undefined, competitive: undefined, profilePicture: undefined } } : {}), completed: state.completions.filter(c => !c.undone).map(c => ({ id: c.id, item: c.item, kind: c.kind ?? state.items.find(i => i.id === c.item)?.kind ?? 'habit', date: c.date, ...(c.quitOutcome ? { quitOutcome: c.quitOutcome } : {}) })) } : null;
 }
 
 export function sampleCoursePoints<T extends { at: number; value: number }>(points: T[], budget = 258): T[] {

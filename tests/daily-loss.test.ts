@@ -26,6 +26,22 @@ test('daily budget delivers +15% for full completion and -15% for no completion,
   close(price(setup(), START + DAY), 85);
 });
 
+test('empty days lose 5%; completing low-reward plans offsets the floor without inventing rewards', () => {
+  const empty = emptyState(); empty.zone = 'UTC'; startRun(empty, START);
+  close(price(empty, START + DAY), 95);
+
+  const state = emptyState(); state.zone = 'UTC';
+  saveItem(state, { title: 'One habit', kind: 'habit', category: 'mind', days: [3], due: null, reward: 5 }, START);
+  startRun(state, START); close(price(state, START + DAY), 95);
+  complete(state, state.items[0].id, START); close(price(state, START + DAY), 100);
+
+  const fifteen = emptyState(); fifteen.zone = 'UTC';
+  for (let i = 0; i < 3; i++) saveItem(fifteen, { title: `Habit ${i}`, kind: 'habit', category: 'mind', days: [3], due: null, reward: 5 }, START);
+  startRun(fifteen, START);
+  for (const item of fifteen.items) complete(fifteen, item.id, START);
+  close(price(fifteen, START + DAY), 110);
+});
+
 test('random movements include rises and falls, repeat exactly, and settle to the budget', () => {
   const state = setup(), run = state.runs[0];
   const result = replay(state, START + DAY)[run.id];
@@ -72,16 +88,16 @@ test('midnight resets the baseline and offline catch-up matches daily visits', (
   close(price(state, START + DAY * 2), 100 * 1.15 ** 2);
 });
 
-test('tasks completed yesterday disappear from the next budget; low-potential and rest days have zero loss', () => {
+test('tasks completed yesterday disappear from the next budget; low-potential and rest days lose 5%', () => {
   const state = emptyState(); state.zone = 'UTC';
   saveItem(state, { title: 'Once', kind: 'task', category: 'mind', days: [], due: null, reward: 20 }, START);
   startRun(state, START); complete(state, state.items[0].id, START);
   close(price(state, START + DAY), 115);
-  close(price(state, START + DAY * 2), 115);
+  close(price(state, START + DAY * 2), 115 * .95);
   const low = emptyState(); low.zone = 'UTC';
   saveItem(low, { title: 'Small', kind: 'habit', category: 'mind', days: [3], due: null, reward: 5 }, START);
   startRun(low, START); complete(low, low.items[0].id, START);
-  close(price(low, START + DAY * 2), 105);
+  close(price(low, START + DAY * 2), 95);
 });
 
 test('daily settlement follows local midnight through 23-hour and 25-hour DST days', () => {
@@ -167,5 +183,5 @@ test('actions completed before a run starts cannot create an unearnable loss bud
     complete(state, state.items.at(-1)!.id, START);
   }
   startRun(state, START + 1000);
-  close(price(state, START + DAY), 100);
+  close(price(state, START + DAY), 95);
 });

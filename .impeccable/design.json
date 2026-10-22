@@ -1,0 +1,83 @@
+{
+  "mode": "operate",
+  "platform": "cross-platform",
+  "reference": ".impeccable/approved-glass.png",
+  "referenceRegion": "right half, dark appearance",
+  "appearance": "fixed dark, independent of device appearance",
+  "tokens": {
+    "dark": {
+      "background": "#030F1B",
+      "surface": "#0C1927",
+      "text": "#F5F8FF",
+      "secondary": "#AAC4E6",
+      "divider": "#233B53",
+      "grid": "#19344F",
+      "glass": "rgba(15,31,52,0.52)",
+      "accent": "#2C89FF"
+    },
+    "spacing": 26,
+    "contentWidth": 624,
+    "contentPadding": 24,
+    "surfaceRadius": 16,
+    "controlRadius": 16,
+    "navigationRadius": 38,
+    "glassRadius": 28,
+    "activeTabRadius": 31,
+    "selectedLensRadius": 30,
+    "actionRowMinHeight": 76,
+    "actionRowPadding": 12,
+    "actionRowGap": 12,
+    "homeStockMaxFontSize": 66,
+    "goalHintFontSize": 20,
+    "goalHintSupportingFontSize": 14,
+    "navigationLabelFontSize": 12,
+    "navigationNarrowLabelFontSize": 10,
+    "navigationNarrowThreshold": 360,
+    "navigationTabMinHeight": 60,
+    "navigationWidth": 592,
+    "contentTopPadding": 84,
+    "contentBottomPadding": 132,
+    "buttonMinHeight": 52,
+    "fieldMinHeight": 56,
+    "categoryPalette": [
+      "#4591F5",
+      "#668CF5",
+      "#409BC4",
+      "#7B8FB6",
+      "#2671CB",
+      "#757BC4"
+    ]
+  },
+  "constraints": [
+    "Preserve existing features and content",
+    "No added slogans or statistics",
+    "Readable content; glass on controls",
+    "Fixed dark appearance matching the reference's right half"
+  ],
+  "materials": {
+    "ios": "Native Liquid Glass when available; blur otherwise; opaque with reduced transparency",
+    "web": "Blur with intensity 55",
+    "android": "Opaque theme-surface tint fallback",
+    "readingSurfaces": "Opaque theme surfaces",
+    "opticalLayers": "SVG shaded body, bright rim, inner outline and cobalt refraction; stronger blue selected lens; omitted for reduced transparency",
+    "chart": "Gradient area, dashed grid, rounded accent line and glowing endpoint; responsive height 196 to 246"
+  },
+  "categoryColors": {
+    "legacySavedColors": "Accepted without rewriting saved values",
+    "actionCardResolution": [
+      "item color",
+      "saved category preference",
+      "theme accent"
+    ],
+    "readability": "Six-digit hex colors adjusted toward 4.5:1 contrast against the theme reading surface on action cards"
+  },
+  "validation": {
+    "browser": "Dark mobile appearance reviewed at CSS 390 x 960; selected-lens review fix resolved",
+    "native": "Not device verified",
+    "reviewerDisposition": "ship",
+    "requiredFixes": [],
+    "screenshots": [
+      ".impeccable/review/dark-match-mobile-final.png"
+    ]
+  }
+}

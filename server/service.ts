@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { normalizeUsername, validUsername } from '../src/domain/username';
 import { validProfilePicture } from '../src/domain/profile-picture';
 import { activeRun, dateAt, emptyState, replay, RULES, touch, validDate, validPercent, type State } from '../src/domain/model';
-import { sampleCoursePoints } from '../src/domain/competitive';
+import { rawCompetitiveState, sampleCoursePoints } from '../src/domain/competitive';
 import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
 
@@ -21,8 +21,8 @@ function newCourse(run: string, at: number, value: number, zone: string): State 
   state.runs.push({ id: run, start: at, zone, ended: null, rules: { ...RULES, initial: value } });
   return state;
 }
-function courseValue(state: State, at: number) { const run = state.runs.at(-1); return run ? replay(state, at)[run.id].value : 0; }
-function points(state: State, at: number) { const run = state.runs.at(-1)!; return replay(state, at)[run.id].points; }
+function courseValue(state: State, at: number) { const run = state.runs.at(-1); return run ? replay(rawCompetitiveState(state), at)[run.id].value : 0; }
+function points(state: State, at: number) { const run = state.runs.at(-1)!; return replay(rawCompetitiveState(state), at)[run.id].points; }
 
 export class CompetitiveService {
   readonly db: DatabaseSync;
@@ -113,7 +113,7 @@ export class CompetitiveService {
     }
     const blocked = input.completed.flatMap(c => { if (!c || typeof c !== 'object') throw new ApiError('Invalid completion history.'); const entry = c as Record<string, unknown>; return [text(entry.id), `${text(entry.item)}/${entry.kind === 'task' ? 'task' : text(entry.date)}${entry.quitOutcome ? '/' + text(entry.quitOutcome) : ''}`]; });
     personal.initialized = true; personal.linkedRun = run; personal.blocked = blocked;
-    personal.state = newCourse(run, this.clock(), value, zone); this.savePersonal(user, personal);
+    personal.state = newCourse(run, this.clock(), planning ? replay(rawCompetitiveState(planning), this.clock())[run].value : value, zone); this.savePersonal(user, personal);
     const saved = this.db.prepare('SELECT json FROM account_data WHERE user=?').get(user) as { json: string } | undefined;
     if (planning) this.syncDailyPlanning(user, planning);
     else if (saved) this.syncDailyPlanning(user, JSON.parse(saved.json));
@@ -127,8 +127,14 @@ export class CompetitiveService {
     const apply = (state: State) => {
       const run = state.runs.find(r => r.id === origin.id);
       if (!run || run.ended !== null) return;
+      delete state.milestoneRewards;
       state.items = structuredClone(source.items); state.categories = structuredClone(source.categories); state.plans = [];
-      run.rules.version = 4; run.daily = structuredClone(origin.daily);
+      run.rules.version = 4; run.daily = structuredClone(origin.daily!);
+      // Remove milestone gains from the capital used for future daily budgets too.
+      if (source.milestoneRewards?.length) {
+        const rawRun = rawCompetitiveState(source).runs.find(candidate => candidate.id === origin.id)!;
+        run.daily = structuredClone(rawRun.daily!);
+      }
       // Already completed tasks must not become fresh opportunities after linking.
       for (const c of source.completions) if (c.at < run.start && !state.completions.some(existing => existing.id === c.id)) state.completions.push({ ...c, run: c.run === origin.id ? run.id : null });
       state.lastSeen = Math.max(state.lastSeen, this.clock());
@@ -162,13 +168,13 @@ export class CompetitiveService {
   }
   view(round: Round, now: number): Community {
     const players: Player[] = round.members.map((member, styleIndex) => {
-      const profile = this.db.prepare("SELECT a.name,json_extract(d.json,'$.profilePicture') AS profilePicture FROM accounts a LEFT JOIN account_data d ON d.user=a.id WHERE a.id=?").get(member.user) as { name: string; profilePicture?: string } | undefined;
+      const profile = this.db.prepare("SELECT a.name,json_extract(d.json,'$.profilePicture') AS profilePicture,json_extract(d.json,'$.title') AS title FROM accounts a LEFT JOIN account_data d ON d.user=a.id WHERE a.id=?").get(member.user) as { name: string; title?: string; profilePicture?: string } | undefined;
       const until = Math.min(now, member.left ?? Infinity, round.endsAt ?? Infinity);
       const baseline = member.baseline ?? 100;
       const value = member.course ? courseValue(member.course, until) : 0;
       const raw = member.course ? [{ at: round.startsAt!, value: baseline }, ...points(member.course, until).filter(p => p.at >= round.startsAt!)] : [];
       const sampled = sampleCoursePoints(raw);
-      return { id: member.user, styleIndex, name: profile?.name ?? 'Deleted account', ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
+      return { id: member.user, styleIndex, name: profile?.name ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
     }).sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
     if (round.status === 'active') players.forEach(p => { if (!p.left) p.rank = players.filter(v => !v.left && v.progress > p.progress).length + 1; });
     const { members: _, ...details } = round; return { ...details, players };
@@ -176,7 +182,8 @@ export class CompetitiveService {
   snapshot(user: string): CompetitiveSnapshot {
     const now = this.clock(), account = this.account(user), personal = this.personal(user), current = this.current(user);
     const history = (this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=0 ORDER BY rowid DESC LIMIT 20').all(user) as { community: string }[]).map(row => { const { members: _, ...round } = this.round(row.community); return { ...round, players: [] }; });
-    return { user: { id: user, name: account.name, username: account.username }, serverTime: now, community: current ? this.view(current, now) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
+    const profile = this.db.prepare("SELECT json_extract(json,'$.title') AS title FROM account_data WHERE user=?").get(user) as { title?: string } | undefined;
+    return { user: { id: user, name: account.name, username: account.username, ...(profile?.title ? { title: profile.title } : {}) }, serverTime: now, community: current ? this.view(current, now) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
   }
   result(user: string, community: unknown): Community {
     const round = this.round(text(community));

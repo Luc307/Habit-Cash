@@ -5,11 +5,13 @@
   "dependencies": {
     "expo": "~57.0.29",
     "expo-audio": "~57.0.5",
+    "expo-blur": "~57.0.3",
     "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.22",
     "expo-dev-client": "~57.0.20",
     "expo-document-picker": "~57.0.3",
     "expo-file-system": "~57.0.7",
+    "expo-glass-effect": "~57.0.4",
     "expo-haptics": "~57.0.3",
     "expo-image-manipulator": "~57.0.21",
     "expo-image-picker": "~57.0.20",
@@ -19,6 +21,7 @@
     "expo-secure-store": "~57.0.4",
     "expo-sharing": "~57.0.23",
     "expo-sqlite": "~57.0.4",
+    "expo-system-ui": "~57.0.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -44,7 +47,8 @@
     "test": "tsc -p tsconfig.tests.json && node --test .test-build/tests/*.test.js",
     "server:build": "tsc -p tsconfig.server.json",
     "server:start": "node .server-build/server/index.js",
-    "server": "npm run server:build && npm run server:start"
+    "server": "npm run server:build && npm run server:start",
+    "deploy:oracle": "powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1"
   },
   "private": true,
   "overrides": {

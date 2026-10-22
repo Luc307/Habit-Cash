@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Button, Copy, Divider, Icon, Screen, styles } from '../../components/ui';
+import { Button, Copy, Divider, Icon, Screen, useTheme } from '../../components/ui';
 import { CommunityPanel } from '../../components/community-panel';
 import { useCompetitive } from '../../data/competitive';
 import { useStore } from '../../data/store';
 
 export default function Competitive() {
+  const { styles } = useTheme();
   const account = useCompetitive();
   const { state, update } = useStore();
   const [dismissed, setDismissed] = useState<string | null>(null);

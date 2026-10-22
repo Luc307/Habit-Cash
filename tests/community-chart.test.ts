@@ -1,8 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { communityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../src/domain/community-chart';
-import { timeTicks } from '../src/domain/chart-scale';
+import { smoothChartPath, timeTicks } from '../src/domain/chart-scale';
 import type { Community } from '../src/domain/competitive';
+
+test('inspectable curves retain recorded positions on both sides of a jump', () => {
+  const points = [{ x: 0, y: 100 }, { x: 10, y: 100 }, { x: 10, y: 20 }, { x: 100, y: 30 }];
+  const path = smoothChartPath(points, true);
+  assert.match(path, /10,100\s*L10,20/);
+  assert.ok(path.endsWith('100,30'));
+  assert.ok(path.startsWith('M0,100'));
+});
 
 test('community chart fits every player, including departed players, with unique colors and three repeating line styles', () => {
   const community: Community = { id: 'round', name: 'Round', code: 'TEST', creator: '0', duration: 10, status: 'active', startsAt: 1000, endsAt: null,

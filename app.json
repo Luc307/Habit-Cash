@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "scheme": "tracker2027",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#000000",
+    "backgroundColor": "#030F1B",
     "web": {
       "output": "static"
     },

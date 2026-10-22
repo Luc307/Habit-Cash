@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { CompetitiveService, ApiError } from './service';
 import { AccountService } from './accounts';
 
@@ -18,10 +19,22 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
     if (request.method === 'OPTIONS') { response.writeHead(204).end(); return; }
     try {
       const path = new URL(request.url!, 'http://localhost').pathname;
-      // Do not trust forwarded IPs supplied by clients. Configure the reverse proxy
-      // to preserve a per-client connection source or add its own perimeter limit.
+      if (request.method === 'GET' && path === '/healthz') {
+        service.db.prepare('SELECT 1').get();
+        const backupStatus = process.env.COMPETITIVE_BACKUP_STATUS;
+        if (backupStatus) {
+          const lastSuccess = Date.parse(await readFile(backupStatus, 'utf8'));
+          if (!Number.isFinite(lastSuccess) || Date.now() - lastSuccess > 26 * 60 * 60 * 1000) {
+            response.writeHead(503).end(JSON.stringify({ status: 'degraded', reason: 'backup_stale' }));
+            return;
+          }
+        }
+        response.end(JSON.stringify({ status: 'ok' }));
+        return;
+      }
       const publicPaths = ['/login', '/register', '/authenticate'];
-      const key = `${request.socket.remoteAddress}:${publicPaths.includes(path) ? 'account' : 'api'}`;
+      const address = clientAddress(request);
+      const key = `${address}:${publicPaths.includes(path) ? 'account' : 'api'}`;
       const now = Date.now();
       for (const [key, value] of limits) if (value.until <= now) limits.delete(key);
       const limit = limits.get(key) ?? { count: 0, until: now + 60000 };
@@ -65,6 +78,16 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
   const timer = setInterval(() => { try { service.transaction(() => service.finalize()); } catch (error) { console.error('Round finalization failed', error); } }, 15000);
   timer.unref(); server.on('close', () => clearInterval(timer));
   return server;
+}
+function clientAddress(request: IncomingMessage): string {
+  const remote = request.socket.remoteAddress ?? 'unknown';
+  // Caddy is the only trusted proxy and listens on loopback. It overwrites this
+  // header with the actual client address before forwarding to the API.
+  if (remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1') {
+    const forwarded = request.headers['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.trim().split(',').at(-1)!.trim();
+  }
+  return remote;
 }
 async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   let bytes = 0; const chunks: Buffer[] = [];

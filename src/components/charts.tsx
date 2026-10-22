@@ -1,17 +1,19 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Text, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, Text, View, type ViewStyle, type GestureResponderEvent } from 'react-native';
+import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
+import { sampleCoursePoints } from '../domain/competitive';
+import { nearestChartPoint, panViewport, zoomViewport } from '../domain/chart-explore';
 import { chartScale, smoothChartPath, timeTicks } from '../domain/chart-scale';
 import { CHART_REST_POSITION, expandChartViewport, initialChartViewport, nextChartPosition, positionChartViewport, sampleChartLine, type ChartVertex, type ChartViewport } from '../domain/chart-motion';
 import { type Axis, money } from '../domain/model';
-import { colors, Copy, styles } from './ui';
+import { Button, Copy, useTheme } from './ui';
 
 export type Point = { at: number; value: number };
 export function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport) {
-  const height = 246, right = width - 6, top = 14, bottom = 208;
+  const height = Math.min(246, Math.max(196, width * .58)), right = width - 10, top = 14, bottom = height - 38;
   const { min, max } = viewport ?? chartScale(points.map(p => p.value), zero);
   const ticks = [min, (min + max) / 2, max];
-  const left = viewport ? 48 : Math.max(...ticks.map(tick => String(tick).length)) * 7 + 10;
+  const left = Math.max(36, ...ticks.map(tick => Math.round(tick).toLocaleString('en-US').length * 7 + 10));
   const start = viewport?.start ?? points[0]?.at ?? 0, end = viewport?.end ?? points.at(-1)?.at ?? start;
   const mapped = points.map(p => ({ ...p, x: start === end ? (left + right) / 2 : left + (p.at - start) / (end - start) * (right - left), y: bottom - (p.value - min) / (max - min) * (bottom - top) }));
   const path = smoothChartPath(mapped);
@@ -106,42 +108,96 @@ function useChartMotion(points: Point[], width: number, zero: boolean, live: boo
   return frame;
 }
 
-export function Chart({ points, zero = false, zone = 'UTC', accessible = false, live = false }: { points: Point[]; zero?: boolean; zone?: string; accessible?: boolean; live?: boolean }) {
-  const [width, setWidth] = useState(320), [selected, setSelected] = useState<number | null>(null);
+export function Chart(props: ComponentProps<typeof ChartPlot>) { return props.points.length ? <ChartPlot {...props} /> : <Copy>No run data yet.</Copy>; }
+function ChartPlot({ points, zero = false, zone = 'UTC', accessible = false, live = false, nowLabel = false, selectable = false, zoomable = false, goals = [], accent: suppliedAccent }: { points: Point[]; zero?: boolean; zone?: string; accessible?: boolean; live?: boolean; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; accent?: string }) {
+  const { colors, styles } = useTheme();
+  const accent = suppliedAccent ?? colors.accent;
+  const [width, setWidth] = useState(320), [selection, setSelection] = useState<Point | null>(null);
+  const [camera, setCamera] = useState<ChartViewport | null>(null);
+  const surface = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
+  const gesture = useRef<{ x: number; y: number; distance: number; count: number; viewport: ChartViewport } | null>(null);
   const plotId = `plot-${useId().replace(/:/g, '')}`;
-  const frame = useChartMotion(points, width, zero, live);
-  if (!points.length) return <Copy>No run data yet.</Copy>;
-  const g = chartGeometry(points, width, zero, live ? frame.viewport : undefined), point = selected === null ? null : g.mapped[selected];
-  const vertices = live ? frame.vertices : g.mapped, path = live ? smoothChartPath(vertices) : g.path;
-  const tip = point ?? vertices.at(-1) ?? g.mapped.at(-1)!;
-  const xTicks = timeTicks(g.start, Math.min(g.end, points.at(-1)!.at), zone, g.right - g.left);
-  const label = (at: number) => new Intl.DateTimeFormat('en', { timeZone: zone, month: 'short', day: 'numeric' }).format(at);
-  return <View style={{ backgroundColor: '#19385E', borderWidth: 1, borderColor: '#355476', borderRadius: 12, padding: 10 }}><View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ gap: 8 }}>
-    <View accessible accessibilityLabel={`Stock chart. ${label(g.start)} to ${label(g.end)}. ${zero ? 'From zero' : 'Automatic'} scale. Latest ${money(points.at(-1)!.value)}.`} onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderGrant={e => { const x = e.nativeEvent.locationX; setSelected(g.mapped.reduce((best, p, i) => Math.abs(p.x - x) < Math.abs(g.mapped[best].x - x) ? i : best, 0)); }} onResponderMove={e => { const x = e.nativeEvent.locationX; setSelected(g.mapped.reduce((best, p, i) => Math.abs(p.x - x) < Math.abs(g.mapped[best].x - x) ? i : best, 0)); }} onResponderRelease={() => setSelected(null)} onResponderTerminate={() => setSelected(null)}>
+  const frame = useChartMotion(live ? points : [], width, zero, live);
+  const base = chartGeometry(zoomable ? sampleCoursePoints(points, 1000) : points, width, zero);
+  const high = points.reduce((max, point) => Math.max(max, point.value), 0);
+  const nextGoal = goals.find(goal => goal.value > high);
+  const overview = { start: base.start, end: Math.max(base.end, base.start + 60000), min: base.min, max: Math.max(base.max, (nextGoal?.value ?? 0) * 1.08) };
+  const bounds = { ...overview, minValueSpan: Math.max(2, (overview.max - overview.min) / 20), min: 0, max: Math.max(overview.max, ...goals.map(goal => goal.value * 1.1)) };
+  const view = camera ?? overview;
+  const visiblePoints = zoomable ? points.filter((point, i) => (point.at >= view.start && point.at <= view.end) || (point.at < view.start && (points[i + 1]?.at ?? Infinity) >= view.start) || (point.at > view.end && (points[i - 1]?.at ?? -Infinity) <= view.end)) : points;
+  const g = chartGeometry(zoomable ? sampleCoursePoints(visiblePoints, 1000) : points, width, zero, live ? frame.viewport : zoomable ? view : undefined);
+  useEffect(() => {
+    if (!zoomable || Platform.OS !== 'web' || !points.length) return;
+    const node = surface.current as unknown as HTMLElement;
+    if (!node?.addEventListener) return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const box = node.getBoundingClientRect();
+      const at = view.start + (event.clientX - box.left - g.left) / (g.right - g.left) * (view.end - view.start);
+      const value = view.max - (event.clientY - box.top - g.top) / (g.bottom - g.top) * (view.max - view.min);
+      setCamera(zoomViewport(view, Math.exp(Math.max(-.3, Math.min(.3, -event.deltaY * .002))), bounds, { at, value }));
+    };
+    node.addEventListener('wheel', wheel, { passive: false });
+    return () => node.removeEventListener('wheel', wheel);
+  });
+  const vertices = live ? frame.vertices : g.mapped;
+  // Smooth bounded curves; readouts still use the recorded samples.
+  const path = smoothChartPath(vertices);
+  const point = selection && g.mapped.find(p => p.at === selection.at && p.value === selection.value);
+  const tip = point || vertices.at(-1)!;
+  const selectAt = (x: number, y: number) => {
+    const nearest = nearestChartPoint(g.mapped, x, y);
+    setSelection({ at: nearest.at, value: nearest.value });
+  };
+  const pinch = (event: GestureResponderEvent) => {
+    const touches = event.nativeEvent.touches;
+    if (!touches.length) return;
+    const x = touches.reduce((sum, touch) => sum + touch.pageX, 0) / touches.length;
+    const y = touches.reduce((sum, touch) => sum + touch.pageY, 0) / touches.length;
+    const distance = touches.length > 1 ? Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY) : 0;
+    const count = Math.min(touches.length, 2);
+    if (!gesture.current || gesture.current.count !== count) { gesture.current = { x, y, distance, count, viewport: view }; return; }
+    const start = gesture.current;
+    const shifted = panViewport(start.viewport, x - start.x, y - start.y, g.right - g.left, g.bottom - g.top, bounds);
+    setCamera(distance && start.distance ? zoomViewport(shifted, distance / start.distance, bounds, { at: shifted.start + (x - origin.current.x - g.left) / (g.right - g.left) * (shifted.end - shifted.start), value: shifted.max - (y - origin.current.y - g.top) / (g.bottom - g.top) * (shifted.max - shifted.min) }) : shifted);
+  };
+  const ticks = timeTicks(g.start, g.end, zone, g.right - g.left).filter(tick => tick.at <= points.at(-1)!.at);
+  const nowX = g.left + (points.at(-1)!.at - g.start) / (g.end - g.start || 1) * (g.right - g.left);
+  return <View style={{ backgroundColor: 'transparent', paddingVertical: 6 }}><View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ gap: 8 }}>
+    <View ref={surface} accessible accessibilityLabel={`Stock chart. Latest ${money(points.at(-1)!.value)}.${selectable ? ' Touch and drag to inspect recorded values.' : ''}`}
+      onStartShouldSetResponder={() => selectable || zoomable} onMoveShouldSetResponder={() => selectable || zoomable}
+      style={Platform.OS === 'web' && zoomable ? { touchAction: 'none' } as ViewStyle : undefined} onResponderTerminationRequest={() => !zoomable}
+      onResponderGrant={e => {
+        const { pageX, pageY } = e.nativeEvent;
+        surface.current?.measureInWindow((x, y) => { origin.current = { x, y }; if (selectable) selectAt(pageX - x, pageY - y); });
+        if (zoomable) pinch(e);
+      }}
+      onResponderMove={e => { if (zoomable) pinch(e); else if (selectable) selectAt(e.nativeEvent.pageX - origin.current.x, e.nativeEvent.pageY - origin.current.y); }}
+      onResponderRelease={() => { gesture.current = null; }} onResponderTerminate={() => { gesture.current = null; setSelection(null); }}>
       <Svg width="100%" height={g.height} viewBox={`0 0 ${width} ${g.height}`} fontFamily="Arial">
-        <Defs><ClipPath id={plotId}><Rect x={g.left - 12} y={g.top - 12} width={g.right - g.left + 24} height={g.bottom - g.top + 24} /></ClipPath></Defs>
-        {g.ticks.map((tick, i) => { const y = g.bottom - i / 2 * (g.bottom - g.top); return <ViewSvg key={i}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={colors.grid} /><SvgText x={g.left - 8} y={y + 4} fill="white" fontSize={11} textAnchor="end">{Number(tick.toFixed(1))}</SvgText></ViewSvg>; })}
-        <Line x1={g.left} x2={g.left} y1={g.top} y2={g.bottom} stroke={colors.divider} />
+        <Defs><LinearGradient id={`${plotId}area`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={accent} stopOpacity=".25" /><Stop offset="1" stopColor={accent} stopOpacity=".01" /></LinearGradient><RadialGradient id={`${plotId}glow`}><Stop offset="0" stopColor="#1685FF" stopOpacity=".7" /><Stop offset="1" stopColor="#1685FF" stopOpacity="0" /></RadialGradient><ClipPath id={plotId}><Rect x={g.left} y={g.top} width={g.right - g.left} height={g.bottom - g.top} /></ClipPath></Defs>
+        {g.ticks.map((tick, i) => { const y = g.bottom - i / 2 * (g.bottom - g.top); return <ViewSvg key={i}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={colors.grid} strokeDasharray="3 4" /><SvgText x={g.left - 8} y={y + 4} fill={colors.secondary} fontSize={12} textAnchor="end">{Math.round(tick).toLocaleString('en-US')}</SvgText></ViewSvg>; })}
+        {[0, 1, 2, 3, 4].map(i => <Line key={`grid-${i}`} x1={g.left + (g.right - g.left) * i / 4} x2={g.left + (g.right - g.left) * i / 4} y1={g.top} y2={g.bottom} stroke={colors.grid} strokeDasharray="3 4" />)}
+        <Line x1={g.left} x2={g.left} y1={g.top} y2={g.bottom} stroke={colors.divider} /><Line x1={g.left} x2={g.right} y1={g.bottom} y2={g.bottom} stroke={colors.divider} />
         <ViewSvg clipPath={`url(#${plotId})`}>
-        {vertices.length > 1 && <ViewSvg fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <Path d={path} stroke={colors.mint} strokeWidth={14} strokeOpacity={.06} />
-          <Path d={path} stroke={colors.mint} strokeWidth={8} strokeOpacity={.18} />
-          <Path d={path} stroke={colors.mint} strokeWidth={3} />
-          <Path d={path} stroke="#E8FFFA" strokeWidth={1} strokeOpacity={.8} />
-        </ViewSvg>}
-        <Circle cx={tip.x} cy={tip.y} r={11} fill={colors.mint} fillOpacity={.1} />
-        <Circle cx={tip.x} cy={tip.y} r={8} fill={colors.mint} fillOpacity={.18} />
-        <Circle cx={tip.x} cy={tip.y} r={5} fill={colors.background} stroke={colors.mint} strokeWidth={2} />
+          {goals.filter(goal => goal.value >= g.min && goal.value <= g.max).map(goal => { const y = g.bottom - (goal.value - g.min) / (g.max - g.min) * (g.bottom - g.top); return <ViewSvg key={goal.value}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={colors.accent} strokeDasharray="5 5" /><SvgText x={g.right - 4} y={y - 6} textAnchor="end" fill={colors.accent} fontSize={12}>${goal.value.toLocaleString()} · {goal.title}</SvgText></ViewSvg>; })}
+          <Path d={`${path} L${vertices.at(-1)!.x} ${g.bottom} L${vertices[0].x} ${g.bottom} Z`} fill={`url(#${plotId}area)`} />
+          <Circle cx={tip.x} cy={tip.y} r={30} fill={`url(#${plotId}glow)`} />
+          <Path d={path} fill="none" stroke={accent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          {point && <Line x1={point.x} x2={point.x} y1={g.top} y2={g.bottom} stroke={accent} strokeDasharray="3 4" />}
+          <Circle cx={tip.x} cy={tip.y} r={12} fill={accent} fillOpacity={.12} /><Circle cx={tip.x} cy={tip.y} r={5} fill={accent} stroke="#D6EDFF" strokeWidth={2} />
         </ViewSvg>
-        {xTicks.map(tick => { const x = g.start === g.end ? (g.left + g.right) / 2 : g.left + (tick.at - g.start) / (g.end - g.start) * (g.right - g.left); if (live && x > g.right - 64) return null; return <SvgText key={tick.at} x={x} y={234} textAnchor={x < g.left + 20 ? 'start' : x > g.right - 20 ? 'end' : 'middle'} fill="white" fontSize={11}>{tick.label}</SvgText>; })}
-        {live && <ViewSvg accessibilityLabel="Now"><Line x1={g.right} x2={g.right} y1={g.bottom + 4} y2={g.bottom + 9} stroke={colors.mint} /><SvgText x={g.right} y={234} fill={colors.mint} fontSize={11} fontWeight="800" letterSpacing={1.8} textAnchor="end">N:OW</SvgText></ViewSvg>}
+        {ticks.map(tick => { const x = g.start === g.end ? (g.left + g.right) / 2 : g.left + (tick.at - g.start) / (g.end - g.start) * (g.right - g.left); if ((live || nowLabel) && Math.abs(x - nowX) < 64) return null; return <SvgText key={tick.at} x={x} y={g.height - 12} textAnchor={x < g.left + 20 ? 'start' : x > g.right - 20 ? 'end' : 'middle'} fill={colors.secondary} fontSize={12}>{tick.label}</SvgText>; })}
+        {(live || nowLabel) && nowX >= g.left && nowX <= g.right && <SvgText x={Math.min(g.right, nowX)} y={g.height - 12} fill={accent} fontSize={12} fontWeight="500" letterSpacing={0} textAnchor="end">N:OW</SvgText>}
       </Svg>
     </View>
-    {point && <Text accessibilityLiveRegion="polite" style={styles.small}>{money(point.value)} · {new Date(point.at).toLocaleString('en', { timeZone: zone })}</Text>}
+    {selectable && <View style={{ minHeight: 40 }}><Text accessibilityLiveRegion="polite" style={styles.small}>{point ? `${money(point.value)} · ${new Date(point.at).toLocaleString('en', { timeZone: zone })}` : 'Touch and drag to inspect a recorded value.'}</Text></View>}
+    {zoomable && <View style={styles.row}><Button label="Zoom in" onPress={() => setCamera(zoomViewport(view, 1.6, bounds, points.at(-1)))}>+</Button><Button label="Zoom out" onPress={() => setCamera(zoomViewport(view, 1 / 1.6, bounds, points.at(-1)))}>−</Button><Button onPress={() => setCamera(null)}>Reset</Button><Button onPress={() => setCamera(bounds)}>All goals</Button></View>}
     {accessible && <View accessible accessibilityLabel={points.map(p => `${new Date(p.at).toLocaleString('en', { timeZone: zone })}: ${money(p.value)}`).join('. ')} />}
   </View></View>;
 }
 export function Radar({ counts }: { counts: Record<Axis, { completed: number; planned: number }> }) {
+  const { colors } = useTheme();
   const axes = [
     { name: 'Strength', completed: counts.Body.completed, planned: counts.Body.planned },
     { name: 'Intelligence', completed: counts.Mind.completed, planned: counts.Mind.planned },
@@ -162,8 +218,8 @@ export function Radar({ counts }: { counts: Record<Axis, { completed: number; pl
       const numberCenterY = number.y + (i === 0 ? -5.8 : i === 2 ? 11.8 : 0);
       const label = { x: i % 2 === 0 ? number.x : p.x + (i === 1 ? 4 : -4), y: numberCenterY + (i === 0 ? -24 : 24) };
       return <ViewSvg key={axis.name}>
-        <SvgText x={number.x} y={numberCenterY} alignmentBaseline="central" fill="white" textAnchor={i === 1 ? 'start' : i === 3 ? 'end' : 'middle'} fontWeight="bold" fontSize={16}>{percentage}</SvgText>
-        <SvgText x={label.x} y={label.y} alignmentBaseline="central" fill="white" textAnchor={i === 1 ? 'start' : i === 3 ? 'end' : 'middle'} fontSize={13}>{axis.name}</SvgText>
+        <SvgText x={number.x} y={numberCenterY} alignmentBaseline="central" fill={colors.secondary} textAnchor={i === 1 ? 'start' : i === 3 ? 'end' : 'middle'} fontWeight="bold" fontSize={16}>{percentage}</SvgText>
+        <SvgText x={label.x} y={label.y} alignmentBaseline="central" fill={colors.secondary} textAnchor={i === 1 ? 'start' : i === 3 ? 'end' : 'middle'} fontSize={13}>{axis.name}</SvgText>
       </ViewSvg>;
     })}
   </Svg></View>;

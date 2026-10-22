@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
-# Install the compiled release on Ubuntu 24.04. Run as root.
+# Install one immutable release on Ubuntu 24.04. Run as root.
 set -euo pipefail
-if [[ $EUID -ne 0 ]]; then
-  echo 'Run this script with sudo.' >&2
-  exit 1
+if [[ $EUID -ne 0 ]]; then echo 'Run this script with sudo.' >&2; exit 1; fi
+
+hostname=${1:?Pass the public app hostname.}
+release_id=${2:-$(basename "$(cd -- "$(dirname -- "$0")/.." && pwd)")}
+if [[ ! $hostname =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ || ! $release_id =~ ^[a-zA-Z0-9._-]+$ ]]; then
+  echo 'Invalid hostname or release ID.' >&2; exit 1
 fi
-hostname=${1:?Pass the public API hostname.}
-if [[ ! $hostname =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]]; then
-  echo 'Invalid hostname.' >&2
-  exit 1
+source_release=$(cd -- "$(dirname -- "$0")/.." && pwd)
+release_root=/opt/tracker/releases/$release_id
+install -d -m 755 /opt/tracker/releases
+if [[ $source_release != "$release_root" ]]; then
+  install -d -m 755 "$release_root"
+  cp -R "$source_release/app" "$source_release/web" "$source_release/deploy" "$release_root/"
 fi
-release=$(cd -- "$(dirname -- "$0")/.." && pwd)
-test -f "$release/server/index.js"
-test -f "$release/web/index.html"
+test -f "$release_root/app/server/index.js"
+test -f "$release_root/web/index.html"
+test -f "$release_root/deploy/backup.mjs"
+test -f "$release_root/deploy/restore-check.mjs"
+bash -n "$release_root/deploy/install-ubuntu.sh"
+node --check "$release_root/deploy/backup.mjs"
+node --check "$release_root/deploy/restore-check.mjs"
 node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1)'
 
-# Caddy maintains HTTPS certificates and runs as a separate system service.
 apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
 curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key -o /tmp/tracker-caddy-key.asc
 gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg /tmp/tracker-caddy-key.asc
@@ -24,30 +32,69 @@ chmod 644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.
 apt-get update
 apt-get install -y caddy
 
-if ! id tracker >/dev/null 2>&1; then
-  useradd --system --home-dir /var/lib/tracker --shell /usr/sbin/nologin tracker
-fi
-install -d -m 755 /opt/tracker/app /opt/tracker/web /etc/tracker
+if ! id tracker >/dev/null 2>&1; then useradd --system --home-dir /var/lib/tracker --shell /usr/sbin/nologin tracker; fi
+install -d -m 755 /opt/tracker /etc/tracker
 install -d -m 700 -o tracker -g tracker /var/lib/tracker /var/lib/tracker/backups
-cp -R "$release/server" "$release/src" /opt/tracker/app/
-cp -R "$release/web/." /opt/tracker/web/
-install -m 644 "$release/deploy/backup.mjs" /opt/tracker/backup.mjs
-chown -R root:root /opt/tracker
-chmod -R go-w /opt/tracker
+chown -R root:root "$release_root"
+chmod -R go-w "$release_root"
+
 if [[ ! -f /etc/tracker/api.env ]]; then
   cat > /etc/tracker/api.env <<EOF
 NODE_ENV=production
 HOST=127.0.0.1
 PORT=3001
 COMPETITIVE_DB=/var/lib/tracker/competitive.sqlite
+COMPETITIVE_BACKUP_DIR=/var/lib/tracker/backups
+COMPETITIVE_BACKUP_STATUS=/var/lib/tracker/backups/last-success
 COMPETITIVE_ORIGINS=https://$hostname,http://localhost:8081,http://127.0.0.1:8081
+OCI_BACKUP_NAMESPACE=
+OCI_BACKUP_BUCKET=
+OCI_BACKUP_REGION=
 EOF
   chmod 600 /etc/tracker/api.env
 fi
+for setting in COMPETITIVE_BACKUP_DIR COMPETITIVE_BACKUP_STATUS; do
+  if ! grep -Eq "^$setting=.+$" /etc/tracker/api.env; then
+    sed -i "/^$setting=/d" /etc/tracker/api.env
+    value=/var/lib/tracker/backups
+    [[ $setting != COMPETITIVE_BACKUP_STATUS ]] || value=/var/lib/tracker/backups/last-success
+    printf '%s=%s\n' "$setting" "$value" >> /etc/tracker/api.env
+  fi
+done
+for setting in OCI_BACKUP_NAMESPACE OCI_BACKUP_BUCKET OCI_BACKUP_REGION; do
+  grep -q "^$setting=" /etc/tracker/api.env || printf '\n%s=\n' "$setting" >> /etc/tracker/api.env
+done
+origins=$(sed -n 's/^COMPETITIVE_ORIGINS=//p' /etc/tracker/api.env | tail -n 1)
+if [[ -z $origins ]]; then
+  origins="https://$hostname,http://localhost:8081,http://127.0.0.1:8081"
+elif [[ ",$origins," != *",https://$hostname,"* ]]; then
+  origins="${origins%,},https://$hostname"
+fi
+sed -i '/^COMPETITIVE_ORIGINS=/d' /etc/tracker/api.env
+printf 'COMPETITIVE_ORIGINS=%s\n' "$origins" >> /etc/tracker/api.env
+chmod 600 /etc/tracker/api.env
+if grep -Eq '^OCI_BACKUP_NAMESPACE=.+$' /etc/tracker/api.env && ! command -v oci >/dev/null; then
+  echo 'OCI backup is configured but the OCI CLI is missing.' >&2; exit 1
+fi
+
+if [[ ! -e /opt/tracker/current ]]; then
+  legacy=/opt/tracker/releases/legacy-$(date -u +%Y%m%d%H%M%S)
+  if [[ -d /opt/tracker/app && ! -L /opt/tracker/app ]]; then install -d "$legacy"; mv /opt/tracker/app "$legacy/app"; fi
+  if [[ -d /opt/tracker/web && ! -L /opt/tracker/web ]]; then install -d "$legacy"; mv /opt/tracker/web "$legacy/web"; fi
+  if [[ -d $legacy ]]; then ln -s "$legacy" /opt/tracker/current; fi
+fi
+
+if systemctl is-active --quiet tracker-api.service && [[ -f /opt/tracker/backup.mjs ]]; then
+  systemctl start tracker-backup.service
+fi
+
+ln -sfn /opt/tracker/current/app /opt/tracker/app
+ln -sfn /opt/tracker/current/web /opt/tracker/web
+ln -sfn /opt/tracker/current/deploy/backup.mjs /opt/tracker/backup.mjs
 
 cat > /etc/systemd/system/tracker-api.service <<'EOF'
 [Unit]
-Description=Tracker competitive API
+Description=Tracker API
 After=network.target
 StartLimitIntervalSec=60
 StartLimitBurst=10
@@ -69,7 +116,7 @@ ProtectHome=true
 ReadWritePaths=/var/lib/tracker
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=timers.target
 EOF
 cat > /etc/systemd/system/tracker-backup.service <<'EOF'
 [Unit]
@@ -80,6 +127,7 @@ After=tracker-api.service
 Type=oneshot
 User=tracker
 Group=tracker
+EnvironmentFile=/etc/tracker/api.env
 ExecStart=/usr/bin/node /opt/tracker/backup.mjs
 UMask=0077
 NoNewPrivileges=true
@@ -98,7 +146,7 @@ Persistent=true
 RandomizedDelaySec=300
 
 [Install]
-WantedBy=timers.target
+WantedBy=multi-user.target
 EOF
 cat > /etc/caddy/Caddyfile <<EOF
 $hostname {
@@ -106,7 +154,9 @@ $hostname {
     max_size 2MB
   }
   handle_path /api/* {
-    reverse_proxy 127.0.0.1:3001
+    reverse_proxy 127.0.0.1:3001 {
+      header_up X-Forwarded-For {remote_host}
+    }
   }
   handle {
     root * /opt/tracker/web
@@ -119,14 +169,64 @@ caddy fmt --overwrite /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile
 systemd-analyze verify /etc/systemd/system/tracker-api.service /etc/systemd/system/tracker-backup.service /etc/systemd/system/tracker-backup.timer
 systemctl daemon-reload
+
+previous=$(readlink -f /opt/tracker/current 2>/dev/null || true)
+ln -sfn "$release_root" /opt/tracker/current.next
+mv -Tf /opt/tracker/current.next /opt/tracker/current
 systemctl enable --now tracker-api.service tracker-backup.timer caddy.service
 systemctl restart tracker-api.service
 systemctl reload caddy.service
+if ! systemctl start tracker-backup.service; then
+  if [[ -n $previous && -d $previous ]]; then
+    ln -sfn "$previous" /opt/tracker/current.next
+    mv -Tf /opt/tracker/current.next /opt/tracker/current
+    systemctl restart tracker-api.service
+    systemctl reload caddy.service
+  fi
+  echo 'Release backup failed; previous release restored when available.' >&2
+  exit 1
+fi
+latest_backup=$(find /var/lib/tracker/backups -maxdepth 1 -type f -name 'competitive-*.sqlite' -printf '%T@ %p\n' | sort -nr | head -n 1 | cut -d' ' -f2-)
+if [[ -z $latest_backup ]] || ! runuser -u tracker -- /usr/bin/node "$release_root/deploy/restore-check.mjs" "$latest_backup"; then
+  if [[ -n $previous && -d $previous ]]; then
+    ln -sfn "$previous" /opt/tracker/current.next
+    mv -Tf /opt/tracker/current.next /opt/tracker/current
+    systemctl restart tracker-api.service
+    systemctl reload caddy.service
+  fi
+  echo 'Database restore check failed; previous release restored when available.' >&2
+  exit 1
+fi
 
-# Preserve SSH and Oracle's existing rules; insert web rules before its REJECT.
+healthy=false
+for attempt in {1..12}; do
+  if curl -fsS --max-time 5 http://127.0.0.1:3001/healthz >/dev/null; then healthy=true; break; fi
+  sleep 2
+done
+if [[ $healthy != true ]]; then
+  if [[ -n $previous && -d $previous ]]; then
+    ln -sfn "$previous" /opt/tracker/current.next
+    mv -Tf /opt/tracker/current.next /opt/tracker/current
+    systemctl restart tracker-api.service
+    systemctl reload caddy.service
+  fi
+  echo 'Release health check failed; previous release restored when available.' >&2
+  exit 1
+fi
+if ! runuser -u tracker -- env TRACKER_TEST_URL=http://127.0.0.1:3001 /usr/bin/node "$release_root/deploy/smoke.mjs"; then
+  if [[ -n $previous && -d $previous ]]; then
+    ln -sfn "$previous" /opt/tracker/current.next
+    mv -Tf /opt/tracker/current.next /opt/tracker/current
+    systemctl restart tracker-api.service
+    systemctl reload caddy.service
+  fi
+  echo 'Release smoke check failed; previous release restored when available.' >&2
+  exit 1
+fi
+
 iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT
 iptables -C INPUT -p tcp --dport 443 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport 443 -j ACCEPT
 test -d /etc/iptables
 iptables-save > /etc/iptables/rules.v4
-systemctl start tracker-backup.service
 systemctl is-active tracker-api.service caddy.service
+echo "Installed release $release_id"

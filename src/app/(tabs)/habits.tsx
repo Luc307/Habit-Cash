@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
-import { Button, Divider, Screen, styles } from '../../components/ui';
+import { Button, Divider, Screen, useTheme } from '../../components/ui';
 import { ActionCard } from '../../components/action-card';
 import { useStore } from '../../data/store';
 import { categoryStyle, categoryChoices } from '../../domain/categories';
 
 export default function Habits() {
+  const { styles } = useTheme();
   const { state, act } = useStore();
   if (!state) return <Screen title="Habits" />;
   const p = state.preferences, choices = categoryChoices(state.categories);

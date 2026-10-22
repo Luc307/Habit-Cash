@@ -1,3 +1,4 @@
+import { habitBoost, type MilestoneClaim } from './milestone-rewards';
 import type { CompetitiveLocal } from './competitive';
 export const AXES = ['Mind', 'Body', 'Focus', 'Craft', 'Life'] as const;
 export type Axis = typeof AXES[number];
@@ -10,7 +11,7 @@ export type DailyRevision = { at: number; rewards: { item: string; percent: numb
 export type DailyBudget = { date: string; start: number; end: number; base: number; revisions: DailyRevision[] };
 export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; daily?: { from: number; days: DailyBudget[]; excluded?: string[] }; ended: number | null; effects?: { id: string; at: number; factor: number }[] };
 export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task' | 'quit'; reward?: number; rewardUnit?: 'percent'; quitOutcome?: 'relapse' | 'milestone'; recordedAt?: number };
-export type State = { profilePicture?: string; cloud?: import('./account').AccountSync; competitive?: CompetitiveLocal; schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; quits?: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
+export type State = { profilePicture?: string; title?: string; chartTheme?: number; milestoneRewards?: MilestoneClaim[]; cloud?: import('./account').AccountSync; competitive?: CompetitiveLocal; schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { habit: string | null; run: string | null; days: 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; quits?: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
 export const id = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 export function emptyState(): State {
   return { schema: 1, lastSeen: 0, zone: '', onboarded: false, categories: ['Mind', 'Body', 'Craft', 'Life'].map((axis, i) => ({ id: axis.toLowerCase(), name: ['Intelligence', 'Strength', 'Focus', 'Discipline'][i], versions: [{ from: '0001-01-01', axis: axis as Axis }] })), items: [], plans: [], runs: [], completions: [], preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all' } };
@@ -129,7 +130,7 @@ function dailyLoss(day: DailyBudget, runId: string, to: number) {
     const revision = day.revisions[i];
     if (to <= revision.at) break;
     const end = day.revisions[i + 1]?.at ?? day.end;
-    const target = Math.max(0, day.base * (revision.rewards.reduce((sum, r) => sum + r.percent, 0) - 15) / 100);
+    const target = day.base * Math.max(5, revision.rewards.reduce((sum, r) => sum + r.percent, 0) - 15) / 100;
     // Each edit reschedules only what remains. Earlier points stay unchanged.
     if (target !== applied) applied += (target - applied) * dailyMovement(`${runId}/${day.date}/${revision.at}`, (Math.min(to, end) - revision.at) / (day.end - revision.at), day.end - revision.at);
     if (to <= end) break;
@@ -217,7 +218,8 @@ export function replay(state: State, now: number): Record<string, RunResult> {
       const cap = c.quitOutcome ? 0 : legacy ? 24 : run.rules.cap;
       const dailyReward = !legacy && c.rewardUnit === 'percent' && run.rules.version >= 4 && run.daily && c.at >= run.daily.from && !run.daily.excluded?.includes(c.id) && !c.quitOutcome && (c.kind ?? state.items.find(i => i.id === c.item)?.kind) !== 'quit';
       if (dailyReward && daily?.date !== c.date) daily = budgetFor(state, run, c.date, value);
-      const gain = Math.min(dailyReward ? daily!.base * reward / 100 : (!!c.quitOutcome || !legacy) && c.rewardUnit === 'percent' ? value * reward / 100 : reward, cap === 0 ? Infinity : Math.max(0, cap - used));
+      const boost = !legacy && c.rewardUnit === 'percent' && (c.kind ?? state.items.find(item => item.id === c.item)?.kind) === 'habit' ? habitBoost(state.milestoneRewards, run.id, c.at) : 0;
+      const gain = Math.min(dailyReward ? daily!.base * (reward + boost) / 100 : (!!c.quitOutcome || !legacy) && c.rewardUnit === 'percent' ? value * (reward + boost) / 100 : reward, cap === 0 ? Infinity : Math.max(0, cap - used));
       budgets.set(c.date, used + gain); gains[c.id] = gain; value = Math.max(0, value + gain);
       if (value < .005) { value = 0; ended = at; }
       if (run.rules.version !== 1 && at === hour) hourValue = value;

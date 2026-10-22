@@ -1,0 +1,15 @@
+name: Production availability
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check website
+        run: curl --fail --silent --show-error --max-time 20 --retry 2 https://tracker.130-61-72-172.sslip.io/ -o /dev/null
+      - name: Check API and database
+        run: curl --fail --silent --show-error --max-time 20 --retry 2 https://tracker.130-61-72-172.sslip.io/api/healthz

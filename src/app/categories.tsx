@@ -1,10 +1,11 @@
 import { Pressable, View } from 'react-native';
 import { CategoryIcon } from '../components/action-card';
-import { Copy, Heading, Icon, Screen, colors, styles } from '../components/ui';
+import { Copy, Heading, Icon, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
 import { CATEGORY_COLORS, categoryChoices } from '../domain/categories';
 
 export default function Categories() {
+  const { colors, styles } = useTheme();
   const { state, busy, act } = useStore();
   return <Screen back title="Categories">{state && categoryChoices(state.categories).map(category => {
     const selected = state.preferences.categoryColors?.[category.id] ?? category.color;

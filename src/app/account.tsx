@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View 
 import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Button, Confirm, Copy, Field, Heading, Icon, Screen, colors, styles } from '../components/ui';
+import { Button, Confirm, Copy, Field, Heading, Icon, Screen, useTheme } from '../components/ui';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { exportBackup } from '../data/files';
@@ -11,8 +11,11 @@ import { accountData } from '../domain/account';
 import { validUsername } from '../domain/username';
 import { validProfilePicture } from '../domain/profile-picture';
 import { useFeedback } from '../components/feedback';
+import { earnedGoals, GOALS } from '../domain/goals';
 
 export default function Account() {
+  const { colors, styles } = useTheme();
+  const accountStyles = createAccountStyles(colors);
   const account = useCompetitive(), { state, busy: saving, act } = useStore();
   const feedback = useFeedback();
   const [username, setUsername] = useState(''), [password, setPassword] = useState('');
@@ -22,6 +25,7 @@ export default function Account() {
   const [confirmation, setConfirmation] = useState<'logout' | 'delete' | 'device' | 'account' | null>(null);
   const disabled = account.busy || saving || processingPhoto || !account.ready || !account.configured;
   const user = state?.competitive?.snapshot?.user;
+  const earnedTitles = state ? earnedGoals(state, state.lastSeen).map(goal => goal.title) : [];
   const submit = async () => {
     if (disabled || !canSubmit) return;
     const result = await account.submit('/authenticate', { username: username.trim(), password });
@@ -82,6 +86,9 @@ export default function Account() {
         <Text style={[styles.small, { flex: 1 }]}>Habits, tasks and progress belong to this account.</Text>
         <Text accessibilityLabel={state?.cloud?.syncedAt && !account.offline && !account.conflict ? `Last synced ${new Date(state.cloud.syncedAt).toLocaleString('en-US')}` : syncLabel} style={[styles.small, accountStyles.sync]}>{syncLabel}</Text>
       </View>
+      <View style={{ gap: 8 }}><Heading>Titles</Heading><Copy small>Choose an earned title to show on the competitive page.</Copy>
+        {GOALS.map(goal => { const earned = earnedTitles.includes(goal.title); return <Button key={goal.title} disabled={!earned || disabled} selected={state?.title === goal.title} onPress={() => { void act(s => { s.title = s.title === goal.title ? undefined : goal.title; }); }}>{earned ? goal.title : `🔒 ${goal.title} · $${goal.value}`}</Button>; })}
+      </View>
       {account.conflict && <View style={{ gap: 12 }}>
         <Heading>Choose which version to keep.</Heading>
         <Copy>This device and your account both have changes. Export a backup first. Your selection replaces the other version; versions are not merged.</Copy>
@@ -93,10 +100,10 @@ export default function Account() {
       {confirmation && <Confirm title={confirmation === 'logout' ? 'Sign out?' : confirmation === 'delete' ? 'Delete your account?' : 'Replace this version?'} action={confirmation === 'logout' ? 'Sign out' : confirmation === 'delete' ? 'Delete account permanently' : 'Use selected version'} onCancel={() => setConfirmation(null)} onConfirm={async () => {
         const success = confirmation === 'device' || confirmation === 'account' ? await account.resolve(confirmation) : await account.logout(confirmation === 'delete');
         if (success) { setConfirmation(null); setUsername(''); }
-      }}>{confirmation === 'logout' ? 'Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : confirmation === 'delete' ? 'Permanently delete your account, synced habits and progress. This device is cleared; other devices lose access when they reconnect. Leaving an active competition applies its 10% penalty. Export a backup first.' : confirmation === 'device' ? 'Replace the account copy with this device’s habits and progress. Other devices will receive this version.' : 'Replace this device’s habits and progress with the latest account copy. Export a backup first to keep this device’s version.'}</Confirm>}
+      }}>{confirmation === 'logout' ? 'Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : confirmation === 'delete' ? 'Permanently delete your account and synced data. Server backups may retain a copy for up to 30 days. Other devices lose access when they reconnect, but keep offline data until it is deleted there. Leaving an active competition applies its 10% penalty. Export a backup first.' : confirmation === 'device' ? 'Replace the account copy with this device’s habits and progress. Other devices will receive this version.' : 'Replace this device’s habits and progress with the latest account copy. Export a backup first to keep this device’s version.'}</Confirm>}
       <View style={accountStyles.actions}>
-        <Button disabled={disabled} textColor="#FFD0D0" style={accountStyles.signOut} onPress={() => setConfirmation('logout')}>Sign out</Button>
-        <Button disabled={disabled} textColor="#FFD0D0" style={accountStyles.deleteAccount} onPress={() => setConfirmation('delete')}>Delete account</Button>
+        <Button disabled={disabled} textColor={colors.danger} style={accountStyles.signOut} onPress={() => setConfirmation('logout')}>Sign out</Button>
+        <Button disabled={disabled} textColor={colors.danger} style={accountStyles.deleteAccount} onPress={() => setConfirmation('delete')}>Delete account</Button>
       </View>
     </> : <>
       <Field label="Account name" value={username} onChangeText={setUsername} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} />
@@ -118,7 +125,7 @@ export default function Account() {
       </View>
       <View style={accountStyles.accessInfo}>
         <Text style={[styles.small, accountStyles.subtle]}>New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores and a password with 5–50 characters. There is no password recovery.</Text>
-        <Text style={[styles.small, accountStyles.subtle]}>Your habits and progress are all being synced with your account so you can use the same account on multiple devices.</Text>
+        <Text style={[styles.small, accountStyles.subtle]}>Your account syncs habits, tasks, titles and progress to our server. Server backups may keep deleted account data for up to 30 days. Other devices keep offline data until it is removed there.</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
       </View>
     </>}
@@ -126,19 +133,19 @@ export default function Account() {
   </Screen>;
 }
 
-const accountStyles = StyleSheet.create({
+const createAccountStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   passwordInput: { paddingRight: 60 },
   passwordToggle: { position: 'absolute', top: 2, bottom: 2, right: 2, width: 48, alignItems: 'center', justifyContent: 'center' },
   accessActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  accessError: { flex: 1, minWidth: 0, color: '#FF9DAA' },
+  accessError: { flex: 1, minWidth: 0, color: colors.danger },
   accessInfo: { marginTop: 8, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.divider, gap: 10 },
-  subtle: { color: '#B8C9DF' },
+  subtle: { color: colors.secondary },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photoImage: { width: 64, height: 64 },
   summaryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   sync: { width: 106, textAlign: 'right' },
   actions: { flexDirection: 'row', gap: 12, alignItems: 'stretch' },
-  signOut: { flex: 1, alignItems: 'center', backgroundColor: '#2D2C47', borderColor: '#965D70' },
-  deleteAccount: { flex: 1, alignItems: 'center', backgroundColor: '#582E43', borderColor: '#C76A7D' },
+  signOut: { flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider },
+  deleteAccount: { flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider },
 });

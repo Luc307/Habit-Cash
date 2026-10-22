@@ -6,9 +6,11 @@ import { useStore } from '../data/store';
 import type { Community } from '../domain/competitive';
 import { activeRun, money } from '../domain/model';
 import { CompetitiveChart, playerColors } from './competitive-chart';
-import { Button, Confirm, Copy, Icon, colors, styles } from './ui';
+import { Button, Confirm, Copy, Icon, useTheme } from './ui';
 
 export function CommunityPanel({ community }: { community: Community }) {
+  const { colors, styles } = useTheme();
+  const panelStyles = createPanelStyles(colors);
   const account = useCompetitive(), { state, now, busy: saving, update } = useStore();
   const [confirm, setConfirm] = useState<'attach' | 'leave' | null>(null), [copied, setCopied] = useState(false), [copyError, setCopyError] = useState('');
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -39,7 +41,7 @@ export function CommunityPanel({ community }: { community: Community }) {
       const isYou = player.id === snapshot?.user.id;
       const photo = player.profilePicture;
       return <View key={player.id} style={panelStyles.player}>
-        <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4 }}><Text style={styles.buttonText}>{!lobby && player.rank ? `${player.rank}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text>{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: playerColors[player.styleIndex % playerColors.length] }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
+        <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4 }}><Text style={styles.buttonText}>{!lobby && player.rank ? `${player.rank}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text>{player.title && <View style={{ borderWidth: 1, borderColor: colors.mint, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '100%' }}><Text style={[styles.small, { color: colors.mint, fontWeight: '700' }]}>{player.title}</Text></View>}{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: playerColors[player.styleIndex % playerColors.length] }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
         <View style={{ alignItems: 'flex-end' }}>{isYou ? <Text style={styles.buttonText}>(you)</Text> : photo ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: photo }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }]}><Icon name="Account" /></View>}</View>
       </View>;
     })}</View>
@@ -52,9 +54,9 @@ export function CommunityPanel({ community }: { community: Community }) {
           <Text accessibilityLiveRegion="polite" style={styles.small}>{active ? 'Leave? Your stock loses 10%.' : creator ? 'Leave and close this lobby?' : 'Leave this community?'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}>
             <Button quiet disabled={account.busy || saving} style={{ flex: 1, alignItems: 'center' }} onPress={() => setConfirm(null)}>Cancel</Button>
-            <Button disabled={disabled} textColor="#FFD0D0" style={{ flex: 1, alignItems: 'center', backgroundColor: '#2D2C47', borderColor: '#965D70' }} onPress={() => { void perform('/leave'); }}>Leave</Button>
+            <Button disabled={disabled} textColor={colors.danger} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => { void perform('/leave'); }}>Leave</Button>
           </View>
-        </> : <Button disabled={disabled} textColor="#FFD0D0" style={{ ...panelStyles.action, backgroundColor: '#2D2C47', borderColor: '#965D70' }} onPress={() => setConfirm('leave')}>Leave community</Button>}
+        </> : <Button disabled={disabled} textColor={colors.danger} style={{ ...panelStyles.action, backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => setConfirm('leave')}>Leave community</Button>}
       </View>
     </View>}
     {current && snapshot?.linkedRun && run && run.id !== snapshot.linkedRun && !(binding?.localRun === run.id && binding.serverRun === snapshot.linkedRun) && <Button quiet disabled={disabled} onPress={() => setConfirm('attach')}>Use account progress on this device</Button>}
@@ -62,7 +64,7 @@ export function CommunityPanel({ community }: { community: Community }) {
   </>;
 }
 
-const panelStyles = StyleSheet.create({
+const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   name: { color: colors.text, fontSize: 37.4, fontWeight: '800', textAlign: 'center', letterSpacing: -1, marginTop: 6 },
   playersTitle: { color: colors.text, fontSize: 30.6, fontWeight: '800', letterSpacing: -.8 },
   player: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 68, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.divider },

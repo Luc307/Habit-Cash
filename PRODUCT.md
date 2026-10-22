@@ -1,11 +1,38 @@
-# 2027-Tracker
+# Product behavior
 
-The product specification in [docs/MVP.md](docs/MVP.md) is authoritative. The visual specification and existing reference boards in [docs/DESIGN.md](docs/DESIGN.md) are fixed for this implementation.
+## Purpose
 
-This is an English, mobile-first habit app for iOS and Android, with the same core screens on Expo Web. The user tracks personal progress and can optionally compare it in a Competitive community. Completed actions increase a fictional personal stock; real elapsed time decreases it. The stock has no monetary value and does not measure personal worth.
+2027 Tracker helps people plan habits, record tasks, and review their own progress. The stock chart is fictional: it has no monetary value and says nothing about a person's worth. The product is designed for ages 14–20, with no artificial upper age limit.
 
-The primary task is to choose manageable actions, plan days, explicitly start a run, and record actions. History, transparent rules, free restarts, and control over local data support that task. The interface uses a calm dark blue ground, white sans-serif text, mint chart lines, angular tiles, and four tabs. Competitive extends the existing visual system with an optional relative leaderboard. Fabricated history, coercive upsells and paid revival remain excluded.
+## Main features
 
-Tracking works without an account or network. Web uses persistent IndexedDB; native uses SQLite. The top-right account icon opens registration and sign-in with a unique account name and password, plus account management. Signed-in accounts privately sync habits, tasks and progress across devices with offline persistence and explicit conflict choices. Competitive uses the same account and a separate event outbox; private titles are never shown to other players. No email or verification service is required. See docs/accounts.md and docs/competitive/04-server.md.
+- Four tabs: Home, Habits, Tracking, and Competitive.
+- Habits, one-off tasks, categories, schedules, history, streaks, attributes, and shareable progress charts.
+- Local-first tracking without an account or network. Native devices use SQLite; web uses IndexedDB.
+- Optional accounts sync private plans, titles, and progress across devices. Conflicting snapshots require an explicit choice; a choice replaces the other snapshot, with no merge.
+- Communities compare relative progress over a fixed round. Other players never receive private habit titles or plans. Competitive results are voluntary and cannot verify real-world actions.
+- Export, validate, preview, import, and delete local data from Settings.
 
-Advertising and the non-consumable remove-ads purchase are release requirements. They must remain unavailable until real store products, provider configuration, age/consent policy, and native sandbox validation exist. This implementation does not simulate a successful payment or initialize an advertising provider.
+## Stock rules
+
+- A new run starts at $100.00. The value is fictional.
+- At each day's start, scheduled habits and available unfinished tasks set that day's possible rewards. Tasks may be completed before their due date.
+- Easy, Medium, and Hard actions reward 5%, 12%, and 20% of the day's starting stock. Completing the full available reward plan can yield up to 15% net daily growth when rewards reach 20%. The automatic daily loss is the greater of 5% of starting stock or available rewards minus 15% of starting stock.
+- Deterministic daily movement settles at the calculated daily result. Offline time uses the same stored planning time zone. Device time is not tamper-proof.
+- A run ends when its value rounds to $0.00. Later actions cannot revive it. Starting a new run is free; completed run history remains.
+- Editing a plan changes only the remaining daily calculation. Completed rewards and earlier chart movement stay fixed. Correcting past actions recalculates affected history, but cannot reopen an ended run.
+- The planning time zone is fixed when tracking is set up. The app does not currently support changing it; travel does not create extra days or overlapping budgets.
+- Quit objectives record relapses, reset clean-day progress, and apply the selected penalty. Clean-day milestones earn the selected reward. Relapse and undo can recalculate milestones and move the target date.
+- Competitive rounds last 1–30 days, allow up to 20 players, apply a 10% penalty for leaving an active round, and award a 30% bonus to tied or sole first-place finishers when at least two players remain.
+
+## Data and privacy boundaries
+
+- Without an account, tracking data stays on the device. System-level device backups may include app data.
+- Account sync sends private plans, titles, profile picture, and progress to the Tracker server. Competitive event records do not include private titles.
+- Account deletion removes the server account and active snapshot. Server backups may retain deleted data for up to 30 days; offline data on other devices is not remotely erased. Users must remove those copies themselves.
+- Account passwords cannot be recovered. Users should export a backup before deleting an account or replacing a conflicting snapshot.
+- Web offline cold start is outside the current product scope. An installed mobile build is the offline product.
+
+## Monetization status
+
+Advertising and a one-time remove-ads purchase are planned release requirements. Neither is available yet. No fake purchase, ad impression, or analytics event is generated.

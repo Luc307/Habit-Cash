@@ -30,7 +30,8 @@ export function communityChart(community: Community, width: number, absolute = f
   const { min, max, ticks } = absolute ? chartScale(points.map(point => point.value), false) : { min: signedMin, max: signedMax, ticks: [signedMin, (signedMin + signedMax) / 2, signedMax] };
   const label = absolute ? communityPrice : communityPercent;
   const left = Math.max(...ticks.map(tick => label(tick).length)) * 7 + 10;
-  const right = width - 6, top = 14, bottom = 208;
+  // Reserve room for each player's value at the line endpoint.
+  const right = width - 60, top = 14, bottom = 208;
   const start = Math.min(community.startsAt ?? Infinity, ...points.map(point => point.at));
   const end = Math.max(start + 1, ...points.map(point => point.at));
   const series = players.map(player => {
@@ -38,7 +39,7 @@ export function communityChart(community: Community, width: number, absolute = f
       x: left + (point.at - start) / (end - start) * (right - left),
       y: bottom - ((absolute ? point.value : point.index - 100) - min) / (max - min) * (bottom - top),
     }));
-    return { ...player, mapped, path: smoothChartPath(mapped) };
+    return { ...player, mapped, path: smoothChartPath(mapped, true) };
   });
   return { left, right, top, bottom, min, max, ticks, start, end, series };
 }

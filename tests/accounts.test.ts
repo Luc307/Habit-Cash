@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { scryptSync } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AccountService } from '../server/accounts';
@@ -16,6 +16,20 @@ function fixture() {
   const service = new CompetitiveService(':memory:', () => Date.UTC(2026, 9, 20, 12));
   return { service, accounts: new AccountService(service) };
 }
+test('milestone titles and chart rewards sync privately while public snapshots expose only the title', async () => {
+  const { service, accounts } = fixture();
+  try {
+    const session = await accounts.register(input);
+    const state = emptyState(); initializeTracking(state, service.clock());
+    state.title = 'Rising Star'; state.chartTheme = 200;
+    accounts.save(session.user.id, { revision: 0, state });
+    assert.equal(accounts.data(session.user.id).state?.chartTheme, 200);
+    assert.equal(accounts.data(session.user.id).state?.title, 'Rising Star');
+    const snapshot = service.snapshot(session.user.id);
+    assert.equal(snapshot.user.title, 'Rising Star');
+    assert.equal('chartTheme' in snapshot.user, false);
+  } finally { service.db.close(); }
+});
 test('registration signs in immediately with a normalized unique account name and hashed password', async () => {
   const f = fixture();
   try {
@@ -181,6 +195,41 @@ test('HTTP automatic access creates or signs in and preserves account data', asy
     for (let attempt = 5; attempt < 15; attempt++) assert.equal((await request(input)).status, 200);
     assert.equal((await request(input)).status, 429);
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); service.db.close(); }
+});
+
+test('health endpoint is public and proxy rate limits separate real client addresses', async () => {
+  const service = new CompetitiveService();
+  const directory = mkdtempSync(join(tmpdir(), 'tracker-health-'));
+  const statusFile = join(directory, 'last-success');
+  const oldStatusFile = process.env.COMPETITIVE_BACKUP_STATUS;
+  process.env.COMPETITIVE_BACKUP_STATUS = statusFile;
+  writeFileSync(statusFile, new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString());
+  const server = createApi(service);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address(); assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const invalidAccount = (ip: string) => fetch(`${base}/authenticate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+    body: JSON.stringify({ username: 'ab', password: 'test-password' }),
+  });
+  try {
+    const health = await fetch(`${base}/healthz`);
+    assert.equal(health.status, 503);
+    writeFileSync(statusFile, new Date().toISOString());
+    const healthy = await fetch(`${base}/healthz`);
+    assert.equal(healthy.status, 200);
+    assert.deepEqual(await healthy.json(), { status: 'ok' });
+    for (let attempt = 0; attempt < 15; attempt++) assert.equal((await invalidAccount('203.0.113.10')).status, 400);
+    assert.equal((await invalidAccount('203.0.113.10')).status, 429);
+    assert.equal((await invalidAccount('203.0.113.11')).status, 400);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    service.db.close();
+    if (oldStatusFile === undefined) delete process.env.COMPETITIVE_BACKUP_STATUS;
+    else process.env.COMPETITIVE_BACKUP_STATUS = oldStatusFile;
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('HTTP registration immediately authenticates; sessions and cloud data stay account-scoped', async () => {

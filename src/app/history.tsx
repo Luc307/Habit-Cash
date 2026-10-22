@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Confirm, Copy, Divider, Heading, Screen, styles } from '../components/ui';
+import { Button, Confirm, Copy, Divider, Heading, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
 import { addDays, dateAt, done, money, planFor, replay, undo, versionAt } from '../domain/model';
 const signedMoney = (value: number) => `${value < 0 ? '−' : '+'}${money(Math.abs(value))}`;
 export default function History() {
+  const { styles } = useTheme();
   const { state, now, busy, act } = useStore();
   const [offset, setOffset] = useState(0), [confirm, setConfirm] = useState<string | null>(null);
   if (!state) return <Screen back title="History" />;

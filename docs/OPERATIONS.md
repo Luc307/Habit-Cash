@@ -1,0 +1,68 @@
+# Server operations
+
+## Production layout
+
+- Web: `https://tracker.130-61-72-172.sslip.io`
+- API: `https://tracker.130-61-72-172.sslip.io/api`
+- Oracle VM: Ubuntu 24.04 ARM64, Node.js 24, Caddy, systemd, and SQLite.
+- The API is private on `127.0.0.1:3001`. Caddy serves the web export and forwards `/api/*` over HTTPS.
+- Database: `/var/lib/tracker/competitive.sqlite`. Local verified snapshots: `/var/lib/tracker/backups` (seven most recent).
+- Releases are immutable under `/opt/tracker/releases/`; `/opt/tracker/current` selects the active release. The previous release is retained for rollback.
+
+The current hostname uses an external IP-based DNS service. Replace it with an owned domain before a public launch.
+
+## Deploy
+
+Requires the SSH private key outside the repository at `%USERPROFILE%\.ssh\tracker-oracle-project.key`, and the server host key must already be trusted in `known_hosts`.
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run server:build
+npx.cmd expo export --platform web
+powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1
+```
+
+The deploy script creates a release archive, transfers it over SSH, takes a database backup, opens a temporary restored copy, switches the active release, restarts the API, and runs API, CORS, and unauthenticated-access smoke checks. If backup, restore, smoke, or health checks fail, the previous release is restored. The app data directory and existing API environment are preserved. Pass `-Domain` and `-Server` to target a different host.
+
+## Health and alerts
+
+`GET /api/healthz` checks the API and its SQLite connection without exposing account data. GitHub Actions checks the website and API every 15 minutes and on demand. Enable GitHub Actions failure notifications for the repository owner; scheduled checks are visible in the Actions tab.
+
+The health endpoint also checks the last successful backup marker. It returns HTTP 503 when the latest local backup or configured OCI upload is older than 26 hours.
+
+Useful server commands:
+
+```sh
+sudo systemctl status tracker-api caddy tracker-backup.timer
+sudo journalctl -u tracker-api -n 50 --no-pager
+sudo systemctl start tracker-backup
+sudo journalctl -u tracker-backup -n 20 --no-pager
+```
+
+## Backups and restore
+
+The daily job uses SQLite's online backup function, checks the snapshot, and retains seven local copies. If all three settings below are present, it also uploads snapshots to a private OCI Object Storage bucket using the VM's instance principal and removes uploaded snapshots older than 30 days:
+
+```dotenv
+OCI_BACKUP_NAMESPACE=
+OCI_BACKUP_BUCKET=
+OCI_BACKUP_REGION=
+```
+
+Install the OCI CLI on the VM, create a private bucket with versioning disabled, and grant the VM instance principal permission to manage objects in that bucket. The backup job refuses public or versioned buckets so the privacy and 30-day deletion limit hold. Keep the bucket limited to backup access. A failed OCI upload fails the backup job; the health endpoint becomes unhealthy when the last successful backup ages past 26 hours.
+
+Each deployment creates a fresh backup and opens a temporary restored copy with the current server code before it completes. This does not replace a recovery drill using the OCI copy after the bucket is configured.
+
+To verify a backup without touching production data:
+
+```sh
+node /opt/tracker/current/deploy/restore-check.mjs /var/lib/tracker/backups/competitive-YYYY-MM-DDTHH-MM-SS-MSSZ.sqlite
+```
+
+To restore: stop `tracker-api`; preserve the current database and its `-wal`/`-shm` sidecars; copy the chosen verified snapshot to `/var/lib/tracker/competitive.sqlite`; set owner `tracker:tracker` and mode `600`; start the API; check `/api/healthz`. Keep the old release and database copy until the restored app is confirmed.
+
+## Local development
+
+Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with `npm run server`, and start Expo in a second terminal with `npm start`. Use `.env.example` as the public client URL template; keep local environment files and credentials out of Git.

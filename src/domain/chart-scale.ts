@@ -1,6 +1,11 @@
 import { addDays, dateAt, dayStart } from './model';
 
-export function smoothChartPath(points: { x: number; y: number }[]) {
+export function smoothChartPath(points: { x: number; y: number }[], preserveTimes = false) {
+  if (preserveTimes) return points.map((point, index) => {
+    if (!index) return `M${point.x},${point.y}`;
+    const previous = points[index - 1], dx = (point.x - previous.x) / 3;
+    return dx === 0 ? `L${point.x},${point.y}` : `C${previous.x + dx},${previous.y} ${point.x - dx},${point.y} ${point.x},${point.y}`;
+  }).join(' ');
   const anchors: { x: number; y: number }[] = [];
   for (let pointIndex = 0; pointIndex < points.length; pointIndex++) {
     const point = points[pointIndex], next = { ...point };
