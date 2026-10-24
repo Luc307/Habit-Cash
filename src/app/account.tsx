@@ -97,14 +97,21 @@ export default function Account() {
         <Button disabled={disabled} onPress={() => setConfirmation('device')}>Use this device’s data</Button>
       </View>}
       <View style={{ flexGrow: 1, minHeight: 48 }} />
-      {confirmation && <Confirm title={confirmation === 'logout' ? 'Sign out?' : confirmation === 'delete' ? 'Delete your account?' : 'Replace this version?'} action={confirmation === 'logout' ? 'Sign out' : confirmation === 'delete' ? 'Delete account permanently' : 'Use selected version'} onCancel={() => setConfirmation(null)} onConfirm={async () => {
-        const success = confirmation === 'device' || confirmation === 'account' ? await account.resolve(confirmation) : await account.logout(confirmation === 'delete');
-        if (success) { setConfirmation(null); setUsername(''); }
-      }}>{confirmation === 'logout' ? 'Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : confirmation === 'delete' ? 'Permanently delete your account and synced data. Server backups may retain a copy for up to 30 days. Other devices lose access when they reconnect, but keep offline data until it is deleted there. Leaving an active competition applies its 10% penalty. Export a backup first.' : confirmation === 'device' ? 'Replace the account copy with this device’s habits and progress. Other devices will receive this version.' : 'Replace this device’s habits and progress with the latest account copy. Export a backup first to keep this device’s version.'}</Confirm>}
-      <View style={accountStyles.actions}>
+      {(confirmation === 'device' || confirmation === 'account') && <Confirm title="Replace this version?" action="Use selected version" onCancel={() => setConfirmation(null)} onConfirm={async () => {
+        if (await account.resolve(confirmation)) setConfirmation(null);
+      }}>{confirmation === 'device' ? 'Replace the account copy with this device’s habits and progress. Other devices will receive this version.' : 'Replace this device’s habits and progress with the latest account copy. Export a backup first to keep this device’s version.'}</Confirm>}
+      {confirmation === 'logout' || confirmation === 'delete' ? <View style={{ gap: 8 }}>
+        <Text accessibilityLiveRegion="polite" style={styles.small}>{confirmation === 'logout' ? 'Sign out? Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : 'Delete your account permanently? This deletes your account and synced data. Server backups may retain a copy for up to 30 days. Other devices lose access when they reconnect, but keep offline data until it is deleted there. Leaving an active competition applies its 10% penalty. Export a backup first.'}</Text>
+        <View style={accountStyles.actions}>
+          <Button quiet disabled={disabled} style={{ flex: 1, alignItems: 'center' }} onPress={() => setConfirmation(null)}>Cancel</Button>
+          <Button disabled={disabled} textColor={colors.danger} style={accountStyles.deleteAccount} onPress={async () => {
+            if (await account.logout(confirmation === 'delete')) { setConfirmation(null); setUsername(''); }
+          }}>{confirmation === 'logout' ? 'Sign out' : 'Delete account permanently'}</Button>
+        </View>
+      </View> : <View style={accountStyles.actions}>
         <Button disabled={disabled} textColor={colors.danger} style={accountStyles.signOut} onPress={() => setConfirmation('logout')}>Sign out</Button>
         <Button disabled={disabled} textColor={colors.danger} style={accountStyles.deleteAccount} onPress={() => setConfirmation('delete')}>Delete account</Button>
-      </View>
+      </View>}
     </> : <>
       <Field label="Account name" value={username} onChangeText={setUsername} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} />
       <View style={{ gap: 8 }}>

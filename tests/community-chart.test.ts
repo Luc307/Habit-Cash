@@ -1,15 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { communityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../src/domain/community-chart';
-import { smoothChartPath, timeTicks } from '../src/domain/chart-scale';
+import { communityChart, inspectCommunityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../src/domain/community-chart';
+import { chartCurvePoint, smoothChartPath, smoothChartPoints, timeTicks } from '../src/domain/chart-scale';
 import type { Community } from '../src/domain/competitive';
 
-test('inspectable curves retain recorded positions on both sides of a jump', () => {
-  const points = [{ x: 0, y: 100 }, { x: 10, y: 100 }, { x: 10, y: 20 }, { x: 100, y: 30 }];
-  const path = smoothChartPath(points, true);
-  assert.match(path, /10,100\s*L10,20/);
+test('inspection follows the visible smooth ramp instead of the raw vertical jump', () => {
+  const points = [{ x: 0, y: 100, at: 0, value: 100 }, { x: 70, y: 100, at: 70, value: 100 }, { x: 70, y: 20, at: 70, value: 120 }, { x: 100, y: 30, at: 100, value: 118 }];
+  const anchors = smoothChartPoints(points), path = smoothChartPath(points);
+  assert.ok(!path.includes('L'));
   assert.ok(path.endsWith('100,30'));
   assert.ok(path.startsWith('M0,100'));
+  const midpoint = chartCurvePoint(anchors, 48);
+  assert.equal(midpoint.x, 48);
+  assert.equal(midpoint.y, 60);
+  assert.equal(midpoint.value, 110);
+  assert.equal(midpoint.at, 48);
+  assert.equal(chartCurvePoint(anchors, -10), anchors[0]);
+  assert.equal(chartCurvePoint(anchors, 200), anchors.at(-1));
+  assert.deepEqual(smoothChartPoints(anchors), anchors);
+  assert.equal(points[1].y, 100);
 });
 
 test('community chart fits every player, including departed players, with unique colors and three repeating line styles', () => {
@@ -19,6 +28,7 @@ test('community chart fits every player, including departed players, with unique
   };
   const chart = communityChart(community, 280)!;
   assert.equal(chart.series.length, 20);
+  for (const player of chart.series) assert.ok(Math.abs(player.mapped.at(-1)!.x - 280 * .9) < 1e-9);
   assert.equal(new Set(community.players.map(player => playerColors[player.styleIndex])).size, 20);
   assert.equal(new Set(community.players.map(player => playerLineStyle(player.styleIndex))).size, 3);
   assert.equal(playerLineStyle(0), playerLineStyle(3));
@@ -78,4 +88,22 @@ test('absolute chart uses actual prices, fits different starting balances and pr
   assert.equal(communityPrice(0), '$0');
   assert.equal(JSON.stringify(community), before);
   assert.deepEqual(communityChart(community, 280, false), growth);
+});
+
+test('inspection selects the nearest five curves and lists their displayed amounts highest first', () => {
+  const community: Community = { id: 'crowded', name: 'Crowded', code: 'TEST', creator: '0', duration: 1, status: 'active', startsAt: 0, endsAt: null,
+    players: Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: `Player ${i}`, left: false, styleIndex: i, rank: i + 1, value: 100 + i * 10, index: 100 + i * 10, progress: i * 10,
+      points: [{ at: 0, value: 100 + i * 10, index: 100 + i * 10 }, { at: 60000, value: 100 + i * 10, index: 100 + i * 10 }] })),
+  };
+  for (const absolute of [false, true]) {
+    const chart = communityChart(community, 320, absolute)!;
+    const x = 200;
+    const high = inspectCommunityChart(chart, x, chart.top);
+    const low = inspectCommunityChart(chart, x, chart.bottom);
+    assert.equal(high.length, 5);
+    assert.deepEqual(high.map(player => player.id), ['11', '10', '9', '8', '7']);
+    assert.deepEqual(low.map(player => player.id), ['4', '3', '2', '1', '0']);
+    assert.ok(high.every(player => player.point.x === x));
+    assert.equal(inspectCommunityChart({ ...chart, series: chart.series.slice(0, 2) }, x, 100).length, 2);
+  }
 });

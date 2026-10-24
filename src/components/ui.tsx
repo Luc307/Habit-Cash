@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useId, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useStore } from '../data/store';
@@ -9,6 +9,7 @@ import { useFeedback } from './feedback';
 
 import { useTheme } from './theme';
 import { GlassSurface } from './glass-surface';
+import { usePageEntrance } from './motion';
 export { colors, styles, useTheme } from './theme';
 export function Copy({ children, small = false }: { children: ReactNode; small?: boolean }) { const { styles } = useTheme(); return <Text style={small ? styles.small : styles.text}>{children}</Text>; }
 export function Heading({ children }: { children: ReactNode }) { const { styles } = useTheme(); return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
@@ -20,19 +21,20 @@ export function Button({ children, onPress, selected, disabled, quiet = false, l
 export function Field({ label, labelStyle, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle }) { const { colors, styles } = useTheme(); return <View style={{ gap: 8 }}><Text style={[styles.text, labelStyle]}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor={colors.secondary} selectionColor={colors.mint} style={styles.input} {...props} /></View>; }
 export function Back() { return <Button quiet onPress={() => router.canGoBack() ? router.back() : router.replace('/')} label="Go back">Back</Button>; }
 export function Screen({ children, title, back = false, fill = false, showAccount = true }: { children?: ReactNode; title?: string; back?: boolean; compact?: boolean; fill?: boolean; showAccount?: boolean }) { const { colors, styles } = useTheme();
+  const entrance = usePageEntrance();
   const { state, error, busy, retry, clearError } = useStore();
   const account = useCompetitive();
   const [titleWidth, setTitleWidth] = useState(320);
   const backdrop = useId().replace(/:/g, '');
   return <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
     <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 390 900" preserveAspectRatio="none"><Defs><RadialGradient id={backdrop} cx="400" cy="220" r="240" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor="#1055B2" stopOpacity=".26" /><Stop offset="1" stopColor="#1055B2" stopOpacity="0" /></RadialGradient></Defs><Rect width="390" height="900" fill={`url(#${backdrop})`} /></Svg>
-    <ScrollView showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, fill && { flexGrow: 1 }, back && { paddingTop: 24 }, !back && state?.profilePicture && account.signedIn && { paddingTop: 82 }]}>
+    <Animated.ScrollView style={[{ flex: 1, minHeight: 0 }, entrance]} nestedScrollEnabled showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, fill && { flexGrow: 1 }, back && { paddingTop: 24 }, !back && state?.profilePicture && account.signedIn && { paddingTop: 82 }]}>
     {!back && showAccount && <Pressable accessibilityRole="button" accessibilityLabel={account.conflict ? 'Account needs your attention' : 'Open your account'} onPress={() => router.push('/account')} style={({ pressed }) => ({ position: 'absolute', top: 18, right: 24, borderRadius: 28, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider, zIndex: 2, width: account.signedIn && state?.profilePicture ? 64 : 48, height: account.signedIn && state?.profilePicture ? 64 : 48, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', opacity: pressed ? .65 : 1 })}><View pointerEvents="none" style={StyleSheet.absoluteFill}><GlassSurface style={{ flex: 1, borderWidth: 0 }} /></View>{account.signedIn && state?.profilePicture ? <Image accessibilityLabel="Your profile picture" source={{ uri: state.profilePicture }} style={{ width: 64, height: 64, borderRadius: 32 }} /> : <Icon name="Account" />}{account.conflict && <View style={{ position: 'absolute', right: 8, top: 8, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.mint }} />}</Pressable>}
     {back ? <><View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>{title && <Text accessibilityRole="header" style={[styles.title, { flex: 1, fontSize: 42, letterSpacing: -1.4 }]}>{title}</Text>}<Back /></View><Divider /></> : title && <Text onLayout={e => setTitleWidth(e.nativeEvent.layout.width)} accessibilityRole="header" style={[styles.title, { fontSize: Math.min(54, titleWidth / (8 * .59)), paddingRight: showAccount ? 44 : 0 }]}>{title}</Text>}
     {error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{error}</Copy><View style={styles.row}><Button onPress={retry}>Retry</Button><Button quiet onPress={clearError}>Dismiss</Button></View></View> : null}
     {!state ? <View style={{ gap: 15 }}><ActivityIndicator color={colors.mint} /><Copy>Opening your data…</Copy></View> : children}
     {busy && <Text accessibilityLiveRegion="polite" style={styles.small}>Saving…</Text>}
-  </ScrollView></SafeAreaView>;
+  </Animated.ScrollView></SafeAreaView>;
 }
 export function Empty({ title, children }: { title: string; children: ReactNode }) { const { styles } = useTheme(); return <View style={{ gap: 10, paddingVertical: 22 }}><Text style={styles.subheading}>{title}</Text><Copy>{children}</Copy></View>; }
 export function Confirm({ title, children, action, onCancel, onConfirm }: { title: string; children: ReactNode; action: string; onCancel: () => void; onConfirm: () => void }) { const { colors, styles } = useTheme();

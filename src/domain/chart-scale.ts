@@ -1,14 +1,22 @@
 import { addDays, dateAt, dayStart } from './model';
 
-export function smoothChartPath(points: { x: number; y: number }[], preserveTimes = false) {
-  if (preserveTimes) return points.map((point, index) => {
-    if (!index) return `M${point.x},${point.y}`;
-    const previous = points[index - 1], dx = (point.x - previous.x) / 3;
-    return dx === 0 ? `L${point.x},${point.y}` : `C${previous.x + dx},${previous.y} ${point.x - dx},${point.y} ${point.x},${point.y}`;
-  }).join(' ');
-  const anchors: { x: number; y: number }[] = [];
+type CurvePoint = { x: number; y: number };
+
+function mixChartPoint<T extends CurvePoint>(a: T, b: T, t: number): T {
+  const point = { ...b };
+  for (const key of Object.keys(a) as (keyof T)[]) {
+    const from = a[key], to = b[key];
+    if (typeof from === 'number' && typeof to === 'number') point[key] = (from + (to - from) * t) as T[keyof T];
+  }
+  return point;
+}
+
+// Share the same ramp anchors between rendering and inspection.
+export function smoothChartPoints<T extends CurvePoint>(points: T[]): T[] {
+  const anchors: T[] = [];
   for (let pointIndex = 0; pointIndex < points.length; pointIndex++) {
-    const point = points[pointIndex], next = { ...point };
+    const point = points[pointIndex];
+    let next = { ...point };
     const previous = anchors.at(-1);
     if (previous && point.x < previous.x) continue;
     if (previous?.x === point.x) {
@@ -18,20 +26,35 @@ export function smoothChartPath(points: { x: number; y: number }[], preserveTime
       let index = anchors.length - 1;
       while (index > 0 && anchors[index].x > start) index--;
       const left = anchors[index], right = anchors[index + 1] ?? left;
-      const y = left.x === right.x ? left.y : left.y + (right.y - left.y) * (start - left.x) / (right.x - left.x);
+      const rampStart = mixChartPoint(left, right, left.x === right.x ? 0 : (start - left.x) / (right.x - left.x));
       while (anchors.length && anchors.at(-1)!.x >= start) anchors.pop();
       // Near the beginning, use the following space rather than a near-vertical rise.
       const end = Math.max(point.x, Math.min(points.at(-1)!.x, start + 44));
       let sample = pointIndex;
       while (sample + 1 < points.length && points[sample + 1].x <= end) sample++;
       const before = points[sample], after = points[sample + 1] ?? before;
-      next.x = end;
-      next.y = before.x === after.x ? before.y : before.y + (after.y - before.y) * (end - before.x) / (after.x - before.x);
-      if (start < end) anchors.push({ x: start, y });
+      next = { ...mixChartPoint(before, after, before.x === after.x ? 0 : (end - before.x) / (after.x - before.x)), x: end };
+      if (start < end) anchors.push({ ...rampStart, x: start });
     }
     anchors.push(next);
   }
-  return anchors.map((point, index) => {
+  return anchors;
+}
+
+// Cubic handles sit at one-third and two-thirds of each time segment.
+export function chartCurvePoint<T extends CurvePoint>(anchors: T[], x: number): T {
+  if (x <= anchors[0].x) return anchors[0];
+  const rightIndex = anchors.findIndex(point => point.x >= x);
+  if (rightIndex < 0) return anchors.at(-1)!;
+  const a = anchors[rightIndex - 1], b = anchors[rightIndex];
+  const t = (x - a.x) / (b.x - a.x), eased = t * t * (3 - 2 * t);
+  const point = { ...mixChartPoint(a, b, eased), x };
+  if ('at' in a && 'at' in b) Object.assign(point, { at: Number(a.at) + (Number(b.at) - Number(a.at)) * t });
+  return point;
+}
+
+export function smoothChartPath(points: CurvePoint[]) {
+  return smoothChartPoints(points).map((point, index, anchors) => {
     if (!index) return `M${point.x},${point.y}`;
     const previous = anchors[index - 1], dx = (point.x - previous.x) / 3;
     return `C${previous.x + dx},${previous.y} ${point.x - dx},${point.y} ${point.x},${point.y}`;

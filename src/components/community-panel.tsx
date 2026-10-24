@@ -5,6 +5,7 @@ import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import type { Community } from '../domain/competitive';
 import { activeRun, money } from '../domain/model';
+import { timeLeft } from '../domain/time-left';
 import { CompetitiveChart, playerColors } from './competitive-chart';
 import { Button, Confirm, Copy, Icon, useTheme } from './ui';
 
@@ -33,15 +34,15 @@ export function CommunityPanel({ community }: { community: Community }) {
   const perform = async (path: string) => { if (await account.perform(path, { community: community.id })) setConfirm(null); };
   return <>
     <Text accessibilityRole="header" style={panelStyles.name}>{`"${community.name}"`}</Text>
-    <Text style={[styles.small, { fontSize: 14.3, lineHeight: 22 }]}>{lobby ? `${community.duration}-day round · Lobby phase` : active ? `${Math.max(0, Math.ceil((community.endsAt! - (snapshot?.serverTime ?? now)) / 3600000))} hours left · Ends ${new Intl.DateTimeFormat('en-US', { timeZone: state?.zone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(community.endsAt!)}` : community.status === 'finished' ? 'Final results' : 'Lobby closed'}</Text>
+    <Text style={[styles.small, { fontSize: 14.3, lineHeight: 22 }]}>{lobby ? `${community.duration}-day round · Lobby phase` : active ? `${timeLeft(community.endsAt! - (snapshot?.serverTime ?? now))} · Ends ${new Intl.DateTimeFormat('en-US', { timeZone: state?.zone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(community.endsAt!)}` : community.status === 'finished' ? 'Final results' : 'Lobby closed'}</Text>
     <View style={{ height: 1, backgroundColor: colors.divider }} />
-    {(active || community.status === 'finished') && <CompetitiveChart community={community} zone={state?.zone || 'UTC'} />}
+    {(active || community.status === 'finished') && <CompetitiveChart localUserId={snapshot?.user.id} community={community} zone={state?.zone || 'UTC'} />}
     <Text accessibilityRole="header" style={panelStyles.playersTitle}>{lobby || community.status === 'cancelled' ? 'Players' : 'Leaderboard'}</Text>
     <View>{community.players.map(player => {
       const isYou = player.id === snapshot?.user.id;
       const photo = player.profilePicture;
       return <View key={player.id} style={panelStyles.player}>
-        <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4 }}><Text style={styles.buttonText}>{!lobby && player.rank ? `${player.rank}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text>{player.title && <View style={{ borderWidth: 1, borderColor: colors.mint, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '100%' }}><Text style={[styles.small, { color: colors.mint, fontWeight: '700' }]}>{player.title}</Text></View>}{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: playerColors[player.styleIndex % playerColors.length] }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
+        <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4 }}><Text style={styles.buttonText}>{!lobby && player.rank ? `${player.rank}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text>{player.title && <View style={{ borderWidth: 1, borderColor: colors.mint, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '100%' }}><Text style={[styles.small, { color: colors.mint, fontWeight: '700' }]}>{player.title}</Text></View>}{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: isYou ? colors.accent : playerColors[player.styleIndex % playerColors.length] }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
         <View style={{ alignItems: 'flex-end' }}>{isYou ? <Text style={styles.buttonText}>(you)</Text> : photo ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: photo }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }]}><Icon name="Account" /></View>}</View>
       </View>;
     })}</View>

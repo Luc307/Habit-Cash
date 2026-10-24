@@ -1,4 +1,4 @@
-import { chartScale, smoothChartPath } from './chart-scale';
+import { chartCurvePoint, chartScale, smoothChartPath, smoothChartPoints } from './chart-scale';
 import type { Community } from './competitive';
 
 // Membership order is stable; communities support at most 20 players.
@@ -31,15 +31,25 @@ export function communityChart(community: Community, width: number, absolute = f
   const label = absolute ? communityPrice : communityPercent;
   const left = Math.max(...ticks.map(tick => label(tick).length)) * 7 + 10;
   // Reserve room for each player's value at the line endpoint.
-  const right = width - 60, top = 14, bottom = 208;
-  const start = Math.min(community.startsAt ?? Infinity, ...points.map(point => point.at));
-  const end = Math.max(start + 1, ...points.map(point => point.at));
+  const right = width - left / 9, top = 14, bottom = 208;
+  const latestAt = Math.max(...points.map(point => point.at));
+  const start = Math.min(community.startsAt ?? Infinity, ...points.map(point => point.at), latestAt - 60000);
+  const latest = latestAt;
+  const end = start + (latest - start) / .9;
   const series = players.map(player => {
-    const mapped = player.points.map(point => ({
+    const mapped = smoothChartPoints(player.points.map(point => ({
+      ...point,
       x: left + (point.at - start) / (end - start) * (right - left),
       y: bottom - ((absolute ? point.value : point.index - 100) - min) / (max - min) * (bottom - top),
-    }));
-    return { ...player, mapped, path: smoothChartPath(mapped, true) };
+    })));
+    return { ...player, mapped, path: smoothChartPath(mapped) };
   });
   return { left, right, top, bottom, min, max, ticks, start, end, series };
+}
+
+export function inspectCommunityChart(chart: NonNullable<ReturnType<typeof communityChart>>, x: number, y: number) {
+  return chart.series.map(player => {
+    const point = chartCurvePoint(player.mapped, x);
+    return { ...player, point, position: point };
+  }).sort((a, b) => Math.hypot(a.point.x - x, a.point.y - y) - Math.hypot(b.point.x - x, b.point.y - y)).slice(0, 5).sort((a, b) => a.point.y - b.point.y);
 }

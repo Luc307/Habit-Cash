@@ -1,19 +1,19 @@
+import { earnedGoals, GOALS } from '../../domain/goals';
 import { useState } from 'react';
 import { GlassSurface } from '../../components/glass-surface';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Divider, Heading, Icon, Screen, useTheme } from '../../components/ui';
 import { ActionCard } from '../../components/action-card';
-import { Chart } from '../../components/charts';
+import { HomeStock } from '../../components/home-stock';
 import { useFeedback } from '../../components/feedback';
 import { useStore } from '../../data/store';
-import { activeRun, addDays, chartPoints, dateAt, done, dueAt, money, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
+import { activeRun, addDays, chartPoints, dateAt, done, dueAt, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
 import { GoalHint, GoalJourney } from '../../components/goal-journey';
 
 export default function Home() {
-  const { colors, styles } = useTheme();
+  const { styles } = useTheme();
   const { state, now, act } = useStore();
   const feedback = useFeedback();
-  const [stockWidth, setStockWidth] = useState(320);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [journey, setJourney] = useState(false);
   if (!state) return <Screen />;
@@ -37,12 +37,8 @@ export default function Home() {
   if (!last || !result) return <Screen />;
   const stockPoints = chartPoints(state, last, now, 7);
   return <Screen>
-    <Pressable accessibilityRole="button" accessibilityLabel="Open stock goals and chart" onPress={() => setJourney(true)} style={{ gap: 10 }}>
-    <Text accessibilityRole="header" accessibilityLabel={money(result.value)} onLayout={e => setStockWidth(e.nativeEvent.layout.width)} adjustsFontSizeToFit numberOfLines={1} style={[styles.title, { fontWeight: '700', fontSize: Math.min(66, stockWidth / (money(result.value).length * .64)), marginRight: 0, letterSpacing: -2, fontVariant: ['tabular-nums'] }]}>{money(result.value).replace('$ ', '$')}</Text>
-    <Divider />
-    <Chart accent={colors.accent} key={last.id} points={stockPoints} zone={last.zone} accessible={false} live selectable={false} />
+    <HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} />
     <GoalHint state={state} now={now} value={result.value} />
-    </Pressable>
     <GoalJourney visible={journey} state={state} now={now} value={result.value} points={result.points} zero={false} zone={last.zone} onClose={() => setJourney(false)} />
     <Divider tight />
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

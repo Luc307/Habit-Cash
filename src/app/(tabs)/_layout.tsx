@@ -1,36 +1,39 @@
-import { Tabs } from 'expo-router';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { Keyboard, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { TabList, TabTrigger, useTabsWithChildren } from 'expo-router/ui';
+import { useEffect, useState } from 'react';
+import { Animated, Keyboard, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFeedback } from '../../components/feedback';
 import { Icon, useTheme } from '../../components/ui';
 import { GlassSurface } from '../../components/glass-surface';
+import { SwipePager, type TabController } from '../../components/swipe-pager';
 
-type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
-
-function GlassTabs({ state, descriptors, navigation }: BottomTabBarProps) {
+function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: Animated.Value }) {
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
+  const feedback = useFeedback();
+  const margin = Math.max(12, (width - 592) / 2);
+  // Match the row's padding and gaps, including after viewport rotation.
+  const tabWidth = (width - margin * 2 - 12 - (state.routes.length - 1) * 2) / state.routes.length;
+  const position = scrollX.interpolate({ inputRange: [0, width * (state.routes.length - 1)], outputRange: [0, (tabWidth + 2) * (state.routes.length - 1)], extrapolate: 'clamp' });
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
   if (keyboard) return null;
-  const margin = Math.max(12, (width - 592) / 2);
-  return <View style={{ position: 'absolute', left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 38, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #285B9B24' }}>
+  return <View style={{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 38, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #285B9B24' }}>
     <GlassSurface style={{ borderRadius: 38, padding: 6, flexDirection: 'row', gap: 2 }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, transform: [{ translateX: position }] }}><GlassSurface selected style={{ flex: 1, borderRadius: 30 }} /></Animated.View>
       {state.routes.map((route, index) => {
         const selected = index === state.index;
-        const title = descriptors[route.key].options.title ?? route.name;
+        const title = ['Home', 'Habits', 'Tracking', 'Competitive'][index];
         const tint = selected ? isDark ? '#91C6FF' : '#FFFFFF' : colors.secondary;
         return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={title} accessibilityState={{ selected }} aria-selected={selected}
-          onPress={() => { const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true }); if (!selected && !event.defaultPrevented) navigation.navigate(route.name, route.params); }}
+          onPress={() => { feedback('tap'); const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true }); if (!selected && !event.defaultPrevented) navigation.navigate(route.name, route.params); }}
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 60, borderRadius: 31, justifyContent: 'center', alignItems: 'center', gap: 5, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', opacity: pressed ? .75 : 1, overflow: 'hidden' })}>
-          {selected && <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}><GlassSurface selected style={{ flex: 1, borderRadius: 30 }} /></View>}
           <Icon name={title} color={tint} size={23} />
           <Text numberOfLines={1} style={{ color: tint, zIndex: 1, fontSize: width < 360 ? 10 : 12, fontWeight: '500' }}>{title}</Text>
         </Pressable>;
@@ -39,9 +42,16 @@ function GlassTabs({ state, descriptors, navigation }: BottomTabBarProps) {
   </View>;
 }
 export default function TabLayout() {
-  const feedback = useFeedback();
+  const controller = useTabsWithChildren({ children: <TabList>
+    <TabTrigger name="index" href="/" /><TabTrigger name="habits" href="/habits" />
+    <TabTrigger name="tracking" href="/tracking" /><TabTrigger name="competitive" href="/competitive" />
+  </TabList> });
+  const { NavigationContent, state } = controller;
+  const { width } = useWindowDimensions();
+  const [scrollX] = useState(() => new Animated.Value(state.index * width));
   const { colors } = useTheme();
-  return <Tabs tabBar={props => <GlassTabs {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background }, animation: 'none' }}>
-    {(['index', 'habits', 'tracking', 'competitive'] as const).map((name, i) => <Tabs.Screen key={name} name={name} listeners={{ tabPress: () => feedback('tap') }} options={{ title: ['Home', 'Habits', 'Tracking', 'Competitive'][i] }} />)}
-  </Tabs>;
+  return <NavigationContent><View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: colors.background }}>
+    <SwipePager {...controller} width={width} scrollX={scrollX} />
+    <GlassTabs {...controller} scrollX={scrollX} />
+  </View></NavigationContent>;
 }

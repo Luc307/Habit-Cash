@@ -6,7 +6,7 @@ Clean, smooth, dark blue/white/black interface, following the right half of .imp
 ## Colors
 Background #030F1B, surface #0C1927, text #F5F8FF, secondary #AAC4E6, divider #233B53, chart grid #19344F, accent #2C89FF, glass tint rgba(15,31,52,0.52). Cool silver highlights and cobalt edges provide depth. User-selected category colors remain supported and are adjusted for readable contrast on reading surfaces.
 
-New category choices use a blue tonal palette (#4591F5, #668CF5, #409BC4, #7B8FB6, #2671CB, #757BC4). Previously saved colors remain valid. Action cards resolve item color, category preference, then theme accent, and adjust six-digit hex colors toward a 4.5:1 contrast target against the reading surface. This adjustment changes presentation, not saved values. Standalone category icons use the supplied tint, saved category preference, or theme accent.
+Objective and category color choices use distinct orange (#FFB994), yellow (#FFE08A), blue (#409BC4), purple (#BEB0FF), mint (#80FFE8), and pink (#FFA9CE). Previously saved colors remain valid and appear as a selected saved swatch when editing. Action cards resolve item color, category preference, then category default. Borders and emoji badges preserve the selected hue; reward text and checkbox colors use the existing 4.5:1 readability adjustment against the reading surface. New objectives follow the category default until a color is explicitly selected. Color swatches use solid fills, a selection outline, a check, and accessible color names.
 
 ## Typography
 Shared system font. Page titles are bold (800), up to 54 with letter spacing -2.2; back-page titles use 42 with letter spacing -1.4. Home stock uses responsive tabular numerals capped at 66, letter spacing -2, and no whitespace after the currency symbol. Headings use 28/700, subheadings 21/700, body 16 with line height 25, and secondary text 13 with line height 20. Goal hints use 20/700 with 14-point supporting text and line height 22. Action titles and tabular values use 16/600. Navigation labels use 12, reduced to 10 below a viewport width of 360. Chart axes use Arial at 12.
@@ -23,7 +23,7 @@ Reading surface, field and button radius 16, default glass radius 28, floating n
 ## Components
 Shared buttons have a minimum height of 52; fields have a minimum height of 56. Selected buttons use the theme accent for text and border. Quiet buttons use transparent surfaces; buttons with an explicit background omit the glass layer. Disabled buttons reduce opacity to 0.45 and pressed buttons to 0.65.
 
-Existing category symbols use consistent outline icons. Action cards retain existing content, editing and completion behavior; completed rows retain full opacity. Checked controls use #1376FF fill, #4F9CFF border and a white check; unchecked borders use #91A8C5. Disabled and pressed checkbox controls retain their opacity feedback. The active floating tab uses the selected glass lens with #91C6FF content. Tabs have a minimum height of 60 and hide when the keyboard opens.
+Category symbols use native emojis: 💪 Strength, 💡 Intelligence, 📖 Focus, and 🛡️ Discipline. Action cards retain existing content, editing and completion behavior; completed rows retain full opacity. Objective checkbox borders and checked fills use the readable objective color; checks use the dark background color. Disabled and pressed checkbox controls retain their opacity feedback. The active floating tab uses the selected glass lens with #91C6FF content. Tabs have a minimum height of 60 and hide when the keyboard opens.
 
 Dark browser captures named dark-match*.png are pending visual review. Earlier light captures do not validate this revision. Native iOS/Android appearance and real optical behavior remain unverified and require a development build and device review.
 
@@ -36,3 +36,5 @@ Dark browser captures named dark-match*.png are pending visual review. Earlier l
 - Do not treat the reference image's illustrative data as required copy.
 
 Home goal hints preserve the milestone name, reward explanation and remaining amount. Chart height responds to width at 0.58, bounded to 196-246.
+
+Task dates use an expandable inline calendar shared across web, iOS, and Android. Weeks start on Monday. Month controls, Today, and No date support selection without typing. Selected dates use a border and fill; today uses a border. Date calculations use UTC calendar days to avoid time-zone and daylight-saving shifts. Native device appearance remains unverified.
