@@ -1,7 +1,7 @@
 param(
   [string]$Server = '130.61.72.172',
   [string]$Domain = 'tracker.130-61-72-172.sslip.io',
-  [string]$IdentityFile = (Join-Path $env:USERPROFILE '.ssh\tracker-oracle-project.key')
+  [string]$IdentityFile = (Join-Path $PSScriptRoot '..\tracker-oracle-project.key')
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path

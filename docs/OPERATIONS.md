@@ -13,7 +13,16 @@ The current hostname uses an external IP-based DNS service. Replace it with an o
 
 ## Deploy
 
-Requires the SSH private key outside the repository at `%USERPROFILE%\.ssh\tracker-oracle-project.key`, and the server host key must already be trusted in `known_hosts`.
+Uses `tracker-oracle-project.key` in the project root. Its public key is `tracker-oracle-project.key.pub`. Both files are intentionally tracked in this private repository. The server host key must already be trusted in your user `known_hosts` file. Use `-IdentityFile` to override the private key path.
+
+On a new Windows checkout, restrict the private key's file permissions before using OpenSSH:
+
+```powershell
+icacls.exe .\tracker-oracle-project.key /inheritance:r
+icacls.exe .\tracker-oracle-project.key /grant:r "$(whoami):R"
+```
+
+Git includes source code, assets, configuration templates, lockfiles, deployment scripts, and this key pair. Dependencies and generated builds are recreated with `npm ci` and the build commands below. Copy `.env.example` to `.env.local` for local settings. SQLite databases and their sidecars remain local runtime data; use the backup and restore process below when moving saved server data.
 
 ```powershell
 npm.cmd run lint
@@ -65,4 +74,4 @@ To restore: stop `tracker-api`; preserve the current database and its `-wal`/`-s
 
 ## Local development
 
-Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with `npm run server`, and start Expo in a second terminal with `npm start`. Use `.env.example` as the public client URL template; keep local environment files and credentials out of Git.
+Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with `npm run server`, and start Expo in a second terminal with `npm start`. Use `.env.example` as the public client URL template; keep local environment files out of Git. Only the Oracle deployment key pair described above is intentionally included.

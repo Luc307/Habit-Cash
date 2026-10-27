@@ -45,3 +45,7 @@ yarn-error.*
 competitive.sqlite*
 .env
 dist-competitive/
+
+# Oracle deployment keys intentionally tracked in this private repository.
+!/tracker-oracle-project.key
+!/tracker-oracle-project.key.pub

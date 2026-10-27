@@ -27,7 +27,7 @@ npx.cmd expo export --platform web
 
 ## Deploy
 
-Run `scripts/deploy-oracle.ps1` after the checks pass. It builds an immutable release, backs up the server database, switches releases atomically, and checks the live API. It requires the Oracle SSH key in your user `.ssh` folder and a trusted SSH host key.
+Run `scripts/deploy-oracle.ps1` after the checks pass. It builds an immutable release, backs up the server database, switches releases atomically, and checks the live API. It uses `tracker-oracle-project.key` in the project root and requires a trusted SSH host key. The private key and `tracker-oracle-project.key.pub` are intentionally tracked in this private repository.
 
 ## Product and operations
 
