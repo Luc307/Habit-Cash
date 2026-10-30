@@ -34,6 +34,7 @@ export function CommunityPanel({ community }: { community: Community }) {
   const perform = async (path: string) => { if (await account.perform(path, { community: community.id })) setConfirm(null); };
   return <>
     <Text accessibilityRole="header" style={panelStyles.name}>{`"${community.name}"`}</Text>
+    {community.testing && <Copy small>Private test round · Saved stock unchanged.</Copy>}
     <Text style={[styles.small, { fontSize: 14.3, lineHeight: 22 }]}>{lobby ? `${community.duration}-day round · Lobby phase` : active ? `${timeLeft(community.endsAt! - (snapshot?.serverTime ?? now))} · Ends ${new Intl.DateTimeFormat('en-US', { timeZone: state?.zone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(community.endsAt!)}` : community.status === 'finished' ? 'Final results' : 'Lobby closed'}</Text>
     <View style={{ height: 1, backgroundColor: colors.divider }} />
     {(active || community.status === 'finished') && <CompetitiveChart localUserId={snapshot?.user.id} community={community} zone={state?.zone || 'UTC'} />}
@@ -46,13 +47,13 @@ export function CommunityPanel({ community }: { community: Community }) {
         <View style={{ alignItems: 'flex-end' }}>{isYou ? <Text style={styles.buttonText}>(you)</Text> : photo ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: photo }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }]}><Icon name="Account" /></View>}</View>
       </View>;
     })}</View>
-    {lobby && <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text selectable style={[styles.text, { flex: 1, fontSize: 15 }]}>Code: {community.code}</Text><Text accessibilityLiveRegion="polite" style={[styles.small, { color: colors.mint, width: 48 }]}>{copied ? 'Copied' : ''}</Text><Button onPress={() => { void copyCode(); }}>Copy code</Button></View>{copyError ? <Copy small>{copyError}</Copy> : null}</>}
-    {community.status === 'finished' && community.players.find(player => player.id === snapshot?.user.id)?.rank === 1 && <Copy>{snapshot?.effects.some(effect => effect.id === `${community.id}:${snapshot.user.id}:win` && effect.amount > 0) ? 'You won. +30% stock bonus applied.' : 'You won. Your run ended before the bonus.'}</Copy>}
+    {lobby && !community.testing && <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text selectable style={[styles.text, { flex: 1, fontSize: 15 }]}>Code: {community.code}</Text><Text accessibilityLiveRegion="polite" style={[styles.small, { color: colors.mint, width: 48 }]}>{copied ? 'Copied' : ''}</Text><Button onPress={() => { void copyCode(); }}>Copy code</Button></View>{copyError ? <Copy small>{copyError}</Copy> : null}</>}
+    {community.status === 'finished' && community.players.find(player => player.id === snapshot?.user.id)?.rank === 1 && <Copy>{community.testing ? 'Test win. +30% stock bonus simulated. Your saved stock is unchanged.' : snapshot?.effects.some(effect => effect.id === `${community.id}:${snapshot.user.id}:win` && effect.amount > 0) ? 'You won. +30% stock bonus applied.' : 'You won. Your run ended before the bonus.'}</Copy>}
     {current && (lobby || active) && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch', marginTop: 64 }}>
-      {lobby && creator && <Button label="Start round" disabled={disabled || players.length < 2} style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round{players.length < 2 && <Text style={{ fontSize: 12, fontWeight: '400' }}>{'\n'}Invite at least one more player to start.</Text>}</Button>}
+      {lobby && creator && <Button label="Start round" disabled={disabled || players.length < 2} style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round{players.length < 2 && <Text style={{ fontSize: 12, fontWeight: '400' }}>{'\n'}{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Text>}</Button>}
       <View style={{ flex: 1, gap: 8 }}>
         {confirm === 'leave' ? <>
-          <Text accessibilityLiveRegion="polite" style={styles.small}>{active ? 'Leave? Your stock loses 10%.' : creator ? 'Leave and close this lobby?' : 'Leave this community?'}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.small}>{community.testing ? 'Leave this test community? Your saved stock stays unchanged.' : active ? 'Leave? Your stock loses 10%.' : creator ? 'Leave and close this lobby?' : 'Leave this community?'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}>
             <Button quiet disabled={account.busy || saving} style={{ flex: 1, alignItems: 'center' }} onPress={() => setConfirm(null)}>Cancel</Button>
             <Button disabled={disabled} textColor={colors.danger} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => { void perform('/leave'); }}>Leave</Button>

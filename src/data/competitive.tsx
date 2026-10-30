@@ -6,13 +6,14 @@ import { clearSession, readSession, saveSession } from './session';
 import { competitiveConfigured, competitiveRequest, NetworkError } from './competitive-api';
 import { emptyState, id, touch } from '../domain/model';
 import { syncAccount } from './account-sync';
-import { localRunOffer, type Community, type CompetitiveSnapshot, type CourseEffect } from '../domain/competitive';
+import { applyCourseEffects, localRunOffer, type Community, type CompetitiveSnapshot, type CourseEffect } from '../domain/competitive';
 
 type Preview = { name: string; duration: number; count: number; code: string };
 type CompetitiveContext = {
   ready: boolean; signedIn: boolean; busy: boolean; offline: boolean; error: string; configured: boolean;
   refresh: () => Promise<boolean>; conflict: boolean; resolve: (choice: 'device' | 'account') => Promise<boolean>; submit: (path: string, body: Record<string, unknown>) => Promise<'signed-in' | 'ok' | null>;
   perform: (path: string, body: Record<string, unknown>) => Promise<boolean>;
+  develop: (action: string, target?: string) => Promise<boolean>;
   rename: (username: string) => Promise<string | null>;
   result: (community: string) => Promise<Community | null>; preview: (code: string) => Promise<Preview | null>; logout: (remove?: boolean) => Promise<boolean>;
 };
@@ -39,11 +40,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       const local = previous?.account === snapshot.user.id ? previous : { account: snapshot.user.id, linkedRun: null, outbox: [], seen: [], rejected: [] };
       const acknowledged = new Set(receipts.map(r => r.id));
       s.competitive = { ...local, linkedRun: snapshot.linkedRun, snapshot, outbox: local.outbox.filter(e => !acknowledged.has(e.id)), rejected: [...local.rejected, ...receipts.filter(r => r.error).map(r => ({ id: r.id, message: r.error! }))].slice(-30) };
-      for (const effect of snapshot.effects) {
-        const binding = local.binding;
-        const run = s.runs.find(r => r.id === effect.run) ?? (binding?.serverRun === effect.run && effect.at >= binding.from ? s.runs.find(r => r.id === binding.localRun) : undefined);
-        if (run && !(run.effects ?? []).some(e => e.id === effect.id)) (run.effects ??= []).push({ id: effect.id, at: effect.at, factor: effect.factor });
-      }
+      applyCourseEffects(s, snapshot.effects);
       touch(s, Math.max(Date.now(), s.lastSeen), false);
       stateRef.current = s;
     });
@@ -161,6 +158,19 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     lock.current = false;
     try { return await refresh(); } finally { setBusy(false); }
   };
+  const develop = async (action: string, target?: string) => {
+    await refreshing.current;
+    if (lock.current || !stateRef.current?.competitive) return false;
+    if (stateRef.current.competitive.outbox.length || stateRef.current.competitive.mutation) {
+      setError('Refresh to sync pending actions before using test controls.'); return false;
+    }
+    lock.current = true; setBusy(true); setError('');
+    try {
+      const snapshot = await competitiveRequest<CompetitiveSnapshot>('/dev-tools', token.current, { action, target, community: stateRef.current.competitive.snapshot?.community?.id });
+      await saveSnapshot(snapshot); return true;
+    } catch (e) { failed(e); return false; }
+    finally { lock.current = false; setBusy(false); }
+  };
   const rename = async (username: string): Promise<string | null> => {
     await refreshing.current;
     if (lock.current) return 'Another account action is in progress. Please retry.';
@@ -195,12 +205,12 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       const result = await competitiveRequest<{ effects?: CourseEffect[] }>(remove ? '/delete-account' : '/logout', token.current, {});
       await clearSession(); token.current = null;
       if (!await update(s => {
-        for (const effect of result.effects ?? []) { const binding = s.competitive?.binding; const run = s.runs.find(r => r.id === effect.run) ?? (binding?.serverRun === effect.run && effect.at >= binding.from ? s.runs.find(r => r.id === binding.localRun) : undefined); if (run && !(run.effects ?? []).some(e => e.id === effect.id)) (run.effects ??= []).push({ id: effect.id, at: effect.at, factor: effect.factor }); }
+        applyCourseEffects(s, result.effects ?? []);
         delete s.competitive; touch(s, Math.max(Date.now(), s.lastSeen), false);
       })) throw Error('Could not clear local account data. Please retry.');
       if (!await commitAccount(() => emptyState())) throw Error('Could not clear account data on this device. Retry signing out.');
       setSignedIn(false); setConflict(false); setError(''); return true;
     } catch (e) { failed(e); return false; } finally { lock.current = false; setBusy(false); }
   };
-  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, rename, preview, result, logout }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, develop, rename, preview, result, logout }}>{children}</Context.Provider>;
 }

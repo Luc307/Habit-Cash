@@ -9,6 +9,7 @@ import { useFeedback } from '../../components/feedback';
 import { useStore } from '../../data/store';
 import { activeRun, addDays, chartPoints, dateAt, done, dueAt, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
 import { GoalHint, GoalJourney } from '../../components/goal-journey';
+import { habitBoost } from '../../domain/milestone-rewards';
 
 export default function Home() {
   const { styles } = useTheme();
@@ -27,7 +28,17 @@ export default function Home() {
     if (completion) return completion.date === date;
     const due = dueAt(item, date);
     return !version.archived && (due ? due <= date : date <= today);
-  }).sort((a, b) => Number((versionAt(b.versions, date)?.kind ?? b.kind) === 'task' && !!dueAt(b, date) && dueAt(b, date)! < date) - Number((versionAt(a.versions, date)?.kind ?? a.kind) === 'task' && !!dueAt(a, date) && dueAt(a, date)! < date) || a.created - b.created);
+  }).sort((a, b) => {
+    const av = versionAt(a.versions, date)!, bv = versionAt(b.versions, date)!;
+    const ak = av.kind ?? a.kind, bk = bv.kind ?? b.kind;
+    const priority = { task: 0, habit: 1, quit: 2 };
+    const percent = (item: typeof a, version: typeof av, kind: typeof ak) => {
+      if (kind === 'quit') return version.penalty ?? 5;
+      const completion = done(state, item, date);
+      return (version.reward ?? 5) + (kind === 'habit' && last ? habitBoost(state.milestoneRewards, last.id, completion?.at ?? now) : 0);
+    };
+    return priority[ak] - priority[bk] || percent(b, bv, bk) - percent(a, av, ak) || a.created - b.created;
+  });
   const moveDay = (step: number) => { const next = addDays(date, step); setSelectedDate(next === today ? null : next); feedback('tap'); };
   const check = async (itemId: string) => {
     const item = state.items.find(i => i.id === itemId)!;
@@ -35,7 +46,7 @@ export default function Home() {
     if (await act((s, at) => { toggleCompletion(s, itemId, at, date); })) feedback(relapse ? 'tap' : 'success');
   };
   if (!last || !result) return <Screen />;
-  const stockPoints = chartPoints(state, last, now, 7);
+  const stockPoints = chartPoints(state, last, now, 1.5);
   return <Screen>
     <HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} />
     <GoalHint state={state} now={now} value={result.value} />
@@ -44,8 +55,8 @@ export default function Home() {
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <View style={{ flex: 1 }}>{date === today ? <Heading>Today.</Heading> : <Text accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit style={[styles.heading, { fontSize: 24 }]}>{date}</Text>}</View>
       <GlassSurface interactive style={{ flexDirection: 'row', borderRadius: 24, gap: 2 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous day" style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })} onPress={() => moveDay(-1)}><View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" /></View></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next day" style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })} onPress={() => moveDay(1)}><Icon name="Chevron" /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous day" style={({ pressed }) => ({ zIndex: 1, width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })} onPress={() => moveDay(-1)}><View style={{ width: 22, height: 22, transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" /></View></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next day" style={({ pressed }) => ({ zIndex: 1, width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })} onPress={() => moveDay(1)}><Icon name="Chevron" /></Pressable>
       </GlassSurface>
     </View>
     {date !== today && <Button quiet onPress={() => setSelectedDate(null)}>Back to today</Button>}

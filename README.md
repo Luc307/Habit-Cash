@@ -15,6 +15,17 @@ In a second terminal, run `npm.cmd start` and open the app in Expo. To use web, 
 
 Local web storage persists, but the web app does not support a cold offline start.
 
+## Competitive developer tools
+
+Open **Competitive → Developer tools** inside the app, including the deployed web app. No separate server or development build is needed.
+
+1. Sign in, expand **Developer tools**, and tap **Create test community**. A test community uses your community slot, so finish or leave any existing community first.
+2. Tap **Add test opponent** (up to three), then use the normal **Start round** button. A real tracking run is not required.
+3. Use **Add progress** for yourself or an opponent to test chart updates and rankings. **Finish round now** ends only this test round immediately.
+4. Use the normal leave controls to test departure. Create another test community after finishing or leaving.
+
+Test communities are private and clearly labeled. Simulated scores, bonuses and leave penalties never change your real account stock, saved habits or other communities. Test results remain in your account’s round history. Developer tools also show queued/rejected action counts and manual synchronization.
+
 ## Checks
 
 ```powershell

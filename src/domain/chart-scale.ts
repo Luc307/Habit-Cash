@@ -63,6 +63,11 @@ export function smoothChartPath(points: CurvePoint[]) {
 
 export function chartScale(values: number[], zero: boolean) {
   const lo = Math.min(...values), hi = Math.max(...values);
+  if (!zero) {
+    const pad = hi > lo ? (hi - lo) * .08 : Math.max(.01, Math.abs(hi) * .005);
+    const min = Math.max(0, lo - pad), max = hi + pad;
+    return { min, max, ticks: [min, (min + max) / 2, max] };
+  }
   const pad = Math.max(2, (hi - lo) * .18);
   const target = Math.max(1, (hi + pad - (zero ? 0 : Math.max(0, lo - pad))) / 2);
   const magnitude = 10 ** Math.floor(Math.log10(target));
@@ -71,6 +76,8 @@ export function chartScale(values: number[], zero: boolean) {
   const max = min + Math.ceil((hi + pad - min) / (step * 2)) * step * 2;
   return { min, max, ticks: [min, (min + max) / 2, max] };
 }
+
+export const chartTickLabel = (value: number) => (Math.round(value) || 0).toLocaleString('en-US');
 
 export function timeTicks(start: number, end: number, zone: string, width: number) {
   const slots = Math.max(1, Math.floor(width / 64));

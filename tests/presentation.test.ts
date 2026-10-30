@@ -1,9 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chartScale, smoothChartPath, timeTicks } from '../src/domain/chart-scale';
+import { chartScale, chartTickLabel, smoothChartPath, timeTicks } from '../src/domain/chart-scale';
+import { communityAxisLabel } from '../src/domain/community-chart';
 import { categoryChoices, categoryStyle } from '../src/domain/categories';
 import { emptyState, money, touch } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
+
+test('Y-axis labels round to whole numbers without changing precise chart values', () => {
+  assert.equal(chartTickLabel(100.75), '101');
+  assert.equal(chartTickLabel(1000.25), '1,000');
+  assert.equal(chartTickLabel(-.01), '0');
+  assert.equal(communityAxisLabel(12.6, false), '+13%');
+  assert.equal(communityAxisLabel(-12.6, false), '-13%');
+  assert.equal(communityAxisLabel(-.01, false), '0%');
+  assert.equal(communityAxisLabel(1234.56, true), '$1,235');
+});
 
 test('completion jumps draw smooth ramps without changing recorded points', () => {
   const points = [{ x: 0, y: 100 }, { x: 80, y: 100 }, { x: 100, y: 100 }, { x: 100, y: 40 }, { x: 200, y: 42 }];
@@ -21,11 +32,11 @@ test('completion jumps draw smooth ramps without changing recorded points', () =
   assert.ok(!/NaN|Infinity/.test(path));
 });
 
-test('chart scale uses whole ticks, covers data and keeps zero mode', () => {
+test('chart scale covers data, expands small movements and keeps zero mode', () => {
   for (const values of [[0], [.001], [99.52, 100.03], [1, 105], [1000, 1151]]) {
     for (const zero of [false, true]) {
       const scale = chartScale(values, zero);
-      assert.ok(scale.ticks.every(Number.isInteger));
+      if (zero) assert.ok(scale.ticks.every(Number.isInteger));
       assert.ok(scale.min <= Math.min(...values));
       assert.ok(scale.max >= Math.max(...values));
       assert.ok(scale.max > scale.min);
@@ -51,4 +62,13 @@ test('four category choices preserve legacy IDs and colors survive backup', () =
   state.preferences.categoryColors.focus = 'invalid';
   assert.throws(() => parseBackup(JSON.stringify(state)), /Invalid backup/);
   assert.equal(money(100.25), '$ 100.25');
+});
+
+
+test('automatic charts use most of the plot height even for small stock changes', () => {
+  for (const values of [[99.98, 100.02], [1000, 1001], [0, .001]]) {
+    const scale = chartScale(values, false);
+    const coverage = (Math.max(...values) - Math.min(...values)) / (scale.max - scale.min);
+    assert.ok(coverage > .8, `Movement fills ${coverage} of plot`);
+  }
 });

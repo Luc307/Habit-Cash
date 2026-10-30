@@ -25,8 +25,8 @@ export function expandChartViewport(current: ChartViewport, points: Point[], zer
   if (!points.length) return current;
   const lo = Math.min(...points.map(p => p.value)), hi = Math.max(...points.map(p => p.value));
   const range = current.max - current.min, latest = points.at(-1)!.at;
-  const nearBottom = current.min > 0 && lo < current.min + range * .1;
-  const nearTop = hi > current.max - range * .1;
+  const nearBottom = current.min > 0 && lo < current.min + range * .06;
+  const nearTop = hi > current.max - range * .06;
   const scale = nearBottom || nearTop ? chartScale([lo, hi], zero) : current;
   return {
     start: Math.min(current.start, points[0].at),

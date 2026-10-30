@@ -3,14 +3,14 @@ import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'no
 import { promisify } from 'node:util';
 import { normalizeUsername, validUsername } from '../src/domain/username';
 import { validProfilePicture } from '../src/domain/profile-picture';
-import { activeRun, dateAt, emptyState, replay, RULES, touch, validDate, validPercent, type State } from '../src/domain/model';
+import { activeRun, dateAt, emptyState, replay, RULES, startRun, touch, validDate, validPercent, type State } from '../src/domain/model';
 import { rawCompetitiveState, sampleCoursePoints } from '../src/domain/competitive';
 import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
 
 type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
 type Personal = { state: State; linkedRun: string | null; initialized: boolean; blocked: string[]; effects: CourseEffect[] };
-type Member = { user: string; joined: number; left: number | null; course: State | null; run: string | null; rank: number | null; baseline?: number };
+type Member = { user: string; joined: number; left: number | null; course: State | null; run: string | null; rank: number | null; baseline?: number; testName?: string };
 type Round = Omit<Community, 'players'> & { members: Member[] };
 export class ApiError extends Error { constructor(message: string, public status = 400) { super(message); } }
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -127,6 +127,7 @@ export class CompetitiveService {
     const apply = (state: State) => {
       const run = state.runs.find(r => r.id === origin.id);
       if (!run || run.ended !== null) return;
+      const curveFrom = run.daily?.curveFrom ?? origin.daily!.curveFrom;
       delete state.milestoneRewards;
       state.items = structuredClone(source.items); state.categories = structuredClone(source.categories); state.plans = [];
       run.rules.version = 4; run.daily = structuredClone(origin.daily!);
@@ -135,6 +136,7 @@ export class CompetitiveService {
         const rawRun = rawCompetitiveState(source).runs.find(candidate => candidate.id === origin.id)!;
         run.daily = structuredClone(rawRun.daily!);
       }
+      if (curveFrom !== undefined) run.daily.curveFrom = curveFrom;
       // Already completed tasks must not become fresh opportunities after linking.
       for (const c of source.completions) if (c.at < run.start && !state.completions.some(existing => existing.id === c.id)) state.completions.push({ ...c, run: c.run === origin.id ? run.id : null });
       state.lastSeen = Math.max(state.lastSeen, this.clock());
@@ -144,6 +146,13 @@ export class CompetitiveService {
     if (round?.status === 'active' && member?.left === null && member.course && member.run === origin.id) { apply(member.course); this.saveRound(round); }
   }
   effect(user: string, round: Round, reason: 'win' | 'leave', at: number) {
+    if (round.testing) {
+      const member = round.members.find(m => m.user === user), run = member?.course && activeRun(member.course);
+      if (reason === 'leave' && run && !(run.effects ?? []).some(effect => effect.id === `${round.id}:${user}:leave`)) {
+        (run.effects ??= []).push({ id: `${round.id}:${user}:leave`, at, factor: .9 });
+      }
+      return;
+    }
     const personal = this.personal(user); touch(personal.state, at, false);
     const run = activeRun(personal.state);
     const id = `${round.id}:${user}:${reason}`;
@@ -158,7 +167,9 @@ export class CompetitiveService {
     const now = this.clock();
     for (const row of this.db.prepare('SELECT json FROM communities').all() as { json: string }[]) {
       const round: Round = JSON.parse(row.json);
-      if (round.status !== 'active' || round.endsAt! > now) continue;
+      if (round.status !== 'active') continue;
+      if (round.members.filter(m => m.left === null).length < 2) round.endsAt = Math.min(round.endsAt!, now);
+      if (round.endsAt! > now) continue;
       const ranked = round.members.filter(m => m.left === null).map(m => ({ member: m, ratio: courseValue(m.course!, round.endsAt!) / m.baseline! })).sort((a, b) => b.ratio - a.ratio);
       if (ranked.length >= 2) ranked.forEach((entry) => { entry.member.rank = ranked.findIndex(p => p.ratio === entry.ratio) + 1; });
       round.status = 'finished'; this.saveRound(round);
@@ -172,9 +183,9 @@ export class CompetitiveService {
       const until = Math.min(now, member.left ?? Infinity, round.endsAt ?? Infinity);
       const baseline = member.baseline ?? 100;
       const value = member.course ? courseValue(member.course, until) : 0;
-      const raw = member.course ? [{ at: round.startsAt!, value: baseline }, ...points(member.course, until).filter(p => p.at >= round.startsAt!)] : [];
+      const raw = member.course && round.startsAt !== null ? [{ at: round.startsAt, value: baseline }, ...points(member.course, until).filter(p => p.at >= round.startsAt!)] : [];
       const sampled = sampleCoursePoints(raw);
-      return { id: member.user, styleIndex, name: profile?.name ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
+      return { id: member.user, styleIndex, name: profile?.name ?? (round.testing ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
     }).sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
     if (round.status === 'active') players.forEach(p => { if (!p.left) p.rank = players.filter(v => !v.left && v.progress > p.progress).length + 1; });
     const { members: _, ...details } = round; return { ...details, players };
@@ -210,6 +221,7 @@ export class CompetitiveService {
     } else if (path === '/join') {
       if (this.current(user)) throw new ApiError('You already belong to a community.', 409);
       const round = this.byCode(input.code);
+      if (round.testing) throw new ApiError('Test communities are private. Create your own from Developer tools.', 403);
       if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409);
       if (round.members.some(m => m.user === user)) throw new ApiError('You cannot rejoin this round.', 409);
       if (round.members.length >= 20) throw new ApiError('This community is full (20 players).', 409);
@@ -225,6 +237,11 @@ export class CompetitiveService {
         const members = round.members.filter(m => m.left === null);
         if (members.length < 2) throw new ApiError('At least two players are required.');
         for (const m of members) {
+          if (round.testing) {
+            const course = emptyState(); course.zone = 'UTC'; startRun(course, now);
+            m.course = course; m.run = activeRun(course)!.id; m.baseline = 100;
+            continue;
+          }
           const personal = this.personal(m.user); touch(personal.state, now, false); this.savePersonal(m.user, personal);
           const value = courseValue(personal.state, now);
           if (!activeRun(personal.state) || value <= 0) throw new ApiError('Every player needs a connected active run.');
@@ -238,6 +255,7 @@ export class CompetitiveService {
         else { this.db.prepare('UPDATE memberships SET open=0 WHERE user=? AND community=?').run(user, round.id); if (round.status === 'active') this.effect(user, round, 'leave', now); }
       }
       this.saveRound(round);
+      if (round.status === 'active' && round.members.filter(m => m.left === null).length < 2) this.finalize();
     } else throw new ApiError('Unknown action.', 404);
     this.db.prepare('INSERT INTO commands VALUES(?,?,?)').run(user, id, path);
   }

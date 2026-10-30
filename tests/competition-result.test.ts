@@ -1,14 +1,66 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { competitionOutcome } from '../src/domain/competition-result';
-import type { Community, Player } from '../src/domain/competitive';
+import { competitionImpact, competitionOutcome, liveCompetitionResult, pendingCompetitionResult } from '../src/domain/competition-result';
+import type { Community, CompetitiveLocal, Player } from '../src/domain/competitive';
 
 const player = (id: string, rank: number | null, left = false): Player => ({
   id, rank, left, name: id, value: 100, index: 100, progress: 0, styleIndex: 0, points: [],
 });
+
+test('cutscene shows the recorded effect for this round, without changing it', () => {
+  const effects = [{ id: 'round:you:win', run: 'run', at: 86400000, factor: 1.3, reason: 'win' as const, amount: 30 }];
+  const before = structuredClone(effects);
+  const impact = competitionImpact(round(player('you', 1), player('other', 2)), 'you', effects);
+  assert.equal(impact.title, '+30% stock bonus');
+  assert.ok(Math.abs(impact.before! - 100) < 0.00001);
+  assert.ok(Math.abs(impact.after! - 130) < 0.00001);
+  assert.equal(impact.amount, 30);
+  assert.deepEqual(effects, before);
+  assert.deepEqual(competitionImpact(round(player('you', 1)), 'you', effects), impact);
+});
+
+test('cutscene distinguishes simulations, ended runs, departures and no reward', () => {
+  const won = round(player('you', 1), player('other', 2));
+  assert.equal(competitionImpact({ ...won, testing: true }, 'you', []).title, '+30% test bonus');
+  assert.equal(competitionImpact({ ...won, testing: true }, 'you', []).before, null);
+  assert.equal(competitionImpact(won, 'you', []).title, 'No stock change');
+  assert.match(competitionImpact(won, 'you', []).detail, /run ended/);
+  const departure = round(player('you', null, true), player('other', null));
+  const penalty = competitionImpact(departure, 'you', [{ id: 'round:you:leave', run: 'run', at: 1, factor: .9, reason: 'leave', amount: -10 }]);
+  assert.equal(penalty.title, '−10% leave penalty');
+  assert.ok(Math.abs(penalty.after! - 90) < .00001);
+  assert.equal(competitionImpact({ ...departure, testing: true }, 'you', []).title, '−10% test penalty');
+  assert.match(competitionImpact(round(player('you', 2), player('other', 1)), 'you', []).detail, /Only first place/);
+  assert.match(competitionImpact(round(player('you', null)), 'you', []).detail, /At least two/);
+  assert.equal(competitionImpact(won, 'you', [{ id: 'older:you:win', run: 'run', at: 0, factor: 1.3, reason: 'win', amount: 300 }]).amount, 0);
+});
 const round = (...players: Player[]): Community => ({
   id: 'round', name: 'Round', code: 'CODE', creator: 'you', duration: 1,
   status: 'finished', startsAt: 0, endsAt: 86400000, players,
+});
+
+test('only undismissed results are eligible when Competitive is tapped', () => {
+  const finished = round(player('you', 1), player('other', 2));
+  const local: CompetitiveLocal = { account: 'you', linkedRun: null, outbox: [], rejected: [], seen: [], snapshot: {
+    user: { id: 'you', name: 'You' }, serverTime: 86400000, community: null, latestResult: finished,
+    history: [finished], effects: [], linkedRun: null, personalValue: null,
+  } };
+  assert.equal(pendingCompetitionResult(undefined), null);
+  assert.equal(pendingCompetitionResult(local), 'round');
+  assert.equal(liveCompetitionResult(local, 'round', true), 'round', 'a viewed round finishing opens its finale');
+  assert.equal(liveCompetitionResult(local, 'round', false), null, 'background tabs never open a finale');
+  assert.equal(liveCompetitionResult(local, null, true), null, 'startup never replays an old result');
+  assert.equal(liveCompetitionResult(local, 'another-round', true), null);
+  local.dismissedResults = ['round'];
+  assert.equal(liveCompetitionResult(local, 'round', true), null, 'Exit never reopens the finale');
+  assert.equal(pendingCompetitionResult(JSON.parse(JSON.stringify(local))), null, 'dismissal survives reload');
+  assert.equal(local.snapshot!.history.length, 1, 'dismissal preserves round history');
+  local.snapshot!.latestResult = { ...finished, id: 'next-round' };
+  assert.equal(pendingCompetitionResult(local), 'next-round');
+  local.snapshot!.community = { ...finished, id: 'active-round', status: 'active' };
+  assert.equal(pendingCompetitionResult(local), null, 'old results never interrupt an active community');
+  local.snapshot!.community.status = 'finished';
+  assert.equal(pendingCompetitionResult(local), 'active-round');
 });
 
 test('finished results distinguish wins, ties, placements, departures and unranked rounds', () => {

@@ -9,12 +9,12 @@ const START = Date.parse('2026-10-21T00:00:00Z'), DAY = 86400000;
 function setup(zone = 'UTC', start = START) {
   const state = emptyState(); state.zone = zone;
   for (let i = 0; i < 6; i++) saveItem(state, { title: `Habit ${i}`, kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, reward: 5 }, start);
-  startRun(state, start); return state;
+  startRun(state, start); delete state.runs[0].daily!.curveFrom; return state;
 }
 const price = (state: ReturnType<typeof setup>, at: number) => replay(state, at)[state.runs[0].id].value;
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
-test('daily budget delivers +15% for full completion and -15% for no completion, regardless of timing', () => {
+test('legacy daily budget delivers +15% for full completion and -15% for no completion, regardless of timing', () => {
   for (const offset of [0, DAY / 2, DAY - 1]) {
     const state = setup();
     for (const item of state.items) complete(state, item.id, START + offset);
@@ -184,4 +184,65 @@ test('actions completed before a run starts cannot create an unearnable loss bud
   }
   startRun(state, START + 1000);
   close(price(state, START + DAY), 95);
+});
+
+
+test('past corrections recalculate subsequent daily capital and rewards', () => {
+  const state = setup();
+  for (const item of state.items) complete(state, item.id, START);
+  touch(state, START + DAY);
+  close(state.runs[0].daily!.days[1].base, 115);
+  undo(state, state.completions[0].id, START + DAY);
+  close(price(state, START + DAY), 110);
+  const completion = complete(state, state.items[0].id, START + DAY)!;
+  close(replay(state, START + DAY)[state.runs[0].id].gains[completion.id], 5.5);
+  close(price(state, START + DAY * 2), 110 * .9);
+  const restored = parseBackup(JSON.stringify(state));
+  assert.deepEqual(replay(restored, START + DAY * 2), replay(state, START + DAY * 2));
+});
+
+
+test('backdated task completion and undo correct later stored reward opportunities', () => {
+  const setupTasks = () => {
+    const state = emptyState(); state.zone = 'UTC';
+    for (let i = 0; i < 3; i++) saveItem(state, { title: `Task ${i}`, kind: 'task', category: 'mind', days: [], due: null, reward: 20 }, START);
+    startRun(state, START); return state;
+  };
+  const ordinary = setupTasks();
+  complete(ordinary, ordinary.items[0].id, START + DAY - 1);
+  touch(ordinary, START + DAY * 2);
+  const backdated = setupTasks();
+  touch(backdated, START + DAY * 2);
+  complete(backdated, backdated.items[0].id, START + DAY * 2, '2026-10-21');
+  close(price(backdated, backdated.lastSeen), price(ordinary, ordinary.lastSeen));
+  undo(ordinary, ordinary.completions[0].id, ordinary.lastSeen);
+  undo(backdated, backdated.completions[0].id, backdated.lastSeen);
+  const neverCompleted = setupTasks(); touch(neverCompleted, ordinary.lastSeen);
+  close(price(ordinary, ordinary.lastSeen), price(neverCompleted, neverCompleted.lastSeen));
+  close(price(backdated, backdated.lastSeen), price(neverCompleted, neverCompleted.lastSeen));
+});
+
+test('linking on a later day keeps the midnight budget rather than the midday balance', async () => {
+  let now = START;
+  const service = new CompetitiveService(':memory:', () => now), accounts = new AccountService(service);
+  try {
+    const account = await accounts.register({ username: 'later_day_link', password: 'password' });
+    const state = setup(), run = state.runs[0];
+    for (const item of state.items) complete(state, item.id, START);
+    now = START + DAY * 1.5; touch(state, now);
+    accounts.save(account.user.id, { revision: 0, state });
+    service.link(account.user.id, { run: run.id, zone: 'UTC', value: price(state, now), completed: [] });
+    now = START + DAY * 2;
+    close(service.snapshot(account.user.id).personalValue!, price(state, now));
+  } finally { service.db.close(); }
+});
+
+
+test('a completed task converted into a habit still contributes its new daily reward budget', () => {
+  const state = emptyState(); state.zone = 'UTC';
+  for (let i = 0; i < 3; i++) saveItem(state, { title: `Convert ${i}`, kind: 'task', category: 'mind', days: [], due: null, reward: 20 }, START);
+  startRun(state, START); delete state.runs[0].daily!.curveFrom;
+  for (const item of state.items) complete(state, item.id, START);
+  for (const item of state.items) saveItem(state, { id: item.id, title: item.title, kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, reward: 20 }, START + DAY);
+  close(price(state, START + DAY * 2), 115 * .55);
 });

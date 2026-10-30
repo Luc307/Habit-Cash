@@ -3,9 +3,18 @@ import { activeRun, replay, type State } from './model';
 export type CourseEffect = { id: string; run: string; at: number; factor: number; reason: 'win' | 'leave'; amount: number };
 export type CourseEvent = { id: string; type: 'complete' | 'undo' | 'run'; completion: string; item: string; kind: 'habit' | 'task' | 'quit'; date: string; at: number; recordedAt: number; run: string; reward: number; quitOutcome?: 'relapse' | 'milestone'; community: string | null };
 export type Player = { id: string; name: string; title?: string; profilePicture?: string; left: boolean; value: number; index: number; progress: number; rank: number | null; styleIndex: number; points: { at: number; value: number; index: number }[] };
-export type Community = { id: string; name: string; code: string; creator: string; duration: number; status: 'lobby' | 'active' | 'finished' | 'cancelled'; startsAt: number | null; endsAt: number | null; players: Player[] };
+export type Community = { testing?: boolean; id: string; name: string; code: string; creator: string; duration: number; status: 'lobby' | 'active' | 'finished' | 'cancelled'; startsAt: number | null; endsAt: number | null; players: Player[] };
 export type CompetitiveSnapshot = { user: { id: string; name: string; username?: string; title?: string }; serverTime: number; community: Community | null; history: Community[]; latestResult: Community | null; effects: CourseEffect[]; linkedRun: string | null; personalValue: number | null };
-export type CompetitiveLocal = { account: string; linkedRun: string | null; snapshot?: CompetitiveSnapshot; outbox: CourseEvent[]; rejected: { id: string; message: string }[]; seen: string[]; mutation?: { path: string; body: Record<string, unknown> }; binding?: { localRun: string; serverRun: string; from: number } };
+export type CompetitiveLocal = { account: string; linkedRun: string | null; snapshot?: CompetitiveSnapshot; dismissedResults?: string[]; outbox: CourseEvent[]; rejected: { id: string; message: string }[]; seen: string[]; mutation?: { path: string; body: Record<string, unknown> }; binding?: { localRun: string; serverRun: string; from: number } };
+
+export function applyCourseEffects(state: State, effects: CourseEffect[]) {
+  for (const effect of effects) {
+    if (effect.amount === 0) continue;
+    const binding = state.competitive?.binding;
+    const run = state.runs.find(run => run.id === effect.run) ?? (binding?.serverRun === effect.run && effect.at >= binding.from ? state.runs.find(run => run.id === binding.localRun) : undefined);
+    if (run && !(run.effects ?? []).some(existing => existing.id === effect.id)) (run.effects ??= []).push({ id: effect.id, at: effect.at, factor: effect.factor });
+  }
+}
 
 // Capture only new local mutations, in the tracking transaction. Backup imports
 // never generate uploads. Account identity and the outbox survive imports.

@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { CompetitiveService, ApiError } from './service';
 import { AccountService } from './accounts';
+import { competitiveTestAction } from './competitive-tools';
 
 
 export function createApi(service: CompetitiveService, origins = ['http://localhost:8081'], secureCookies = false) {
@@ -57,6 +58,7 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
           if (request.method === 'GET' && path === '/me') return service.snapshot(user);
           if (request.method === 'GET' && path === '/account-data') return accounts.data(user);
           if (request.method !== 'POST') throw new ApiError('Endpoint not found.', 404);
+          if (path === '/dev-tools') return competitiveTestAction(service, user, body);
           if (path === '/logout') { service.logout(token); response.setHeader('Set-Cookie', 'competitive=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); return {}; }
           if (path === '/account-data') return accounts.save(user, body);
           if (path === '/account-name') { accounts.rename(user, body.username); return service.snapshot(user); }

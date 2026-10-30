@@ -3,7 +3,7 @@ import { Platform, Text, View, type ViewStyle, type GestureResponderEvent } from
 import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { sampleCoursePoints } from '../domain/competitive';
 import { panViewport, zoomViewport } from '../domain/chart-explore';
-import { chartCurvePoint, chartScale, smoothChartPath, smoothChartPoints, timeTicks } from '../domain/chart-scale';
+import { chartCurvePoint, chartScale, chartTickLabel, smoothChartPath, smoothChartPoints, timeTicks } from '../domain/chart-scale';
 import { type ChartViewport } from '../domain/chart-motion';
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
@@ -14,7 +14,7 @@ export function chartGeometry(points: Point[], width: number, zero: boolean, vie
   const height = Math.min(246, Math.max(196, width * .58)), right = width - 10, top = 14, bottom = height - 38;
   const { min, max } = scale ?? viewport ?? chartScale(points.map(p => p.value), zero);
   const ticks = [min, (min + max) / 2, max];
-  const left = Math.max(36, ...ticks.map(tick => Math.round(tick).toLocaleString('en-US').length * 7 + 10));
+  const left = Math.max(36, ...ticks.map(tick => chartTickLabel(tick).length * 7 + 10));
   const latest = points.at(-1)?.at ?? 0;
   const start = viewport?.start ?? Math.min(points[0]?.at ?? 0, latest - 60000);
   const end = viewport?.end ?? start + (latest - start) * (right - left) / (width * .9 - left);
@@ -25,8 +25,9 @@ export function chartGeometry(points: Point[], width: number, zero: boolean, vie
 
 export function Chart(props: ComponentProps<typeof ChartPlot>) { return props.points.length ? <PagerGestureBoundary><ChartPlot {...props} /></PagerGestureBoundary> : <Copy>No run data yet.</Copy>; }
 function ChartPlot({ points, zero = false, zone = 'UTC', accessible = false, nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale }: { points: Point[]; zero?: boolean; zone?: string; accessible?: boolean; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number } }) {
-  const { colors, styles } = useTheme();
+  const { colors, styles, isDark } = useTheme();
   const accent = suppliedAccent ?? colors.accent;
+  const goalColor = isDark ? '#FFD980' : '#94600B';
   const [width, setWidth] = useState(320), [selection, setSelection] = useState<Point | null>(null);
   const [camera, setCamera] = useState<ChartViewport | null>(null);
   const surface = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
@@ -39,7 +40,7 @@ function ChartPlot({ points, zero = false, zone = 'UTC', accessible = false, now
   const bounds = { ...overview, minValueSpan: Math.max(2, (overview.max - overview.min) / 20), min: 0, max: Math.max(overview.max, ...goals.map(goal => goal.value * 1.1)) };
   const view = camera ?? overview;
   const visiblePoints = zoomable ? points.filter((point, i) => (point.at >= view.start && point.at <= view.end) || (point.at < view.start && (points[i + 1]?.at ?? Infinity) >= view.start) || (point.at > view.end && (points[i - 1]?.at ?? -Infinity) <= view.end)) : points;
-  const plotScale = !zoomable && goals.length ? { min: scale?.min ?? base.min, max: Math.max(scale?.max ?? base.max, ...goals.map(goal => goal.value * 1.06)) } : scale;
+  const plotScale = scale;
   const g = chartGeometry(zoomable ? sampleCoursePoints(visiblePoints, 1000) : points, width, zero, zoomable ? view : undefined, plotScale);
   useEffect(() => {
     if (!zoomable || Platform.OS !== 'web' || !points.length) return;
@@ -104,11 +105,11 @@ function ChartPlot({ points, zero = false, zone = 'UTC', accessible = false, now
       onResponderRelease={() => { gesture.current = null; }} onResponderTerminate={() => { gesture.current = null; setSelection(null); }}>
       <Svg width="100%" height={g.height} viewBox={`0 0 ${width} ${g.height}`} fontFamily="Arial">
         <Defs><LinearGradient id={`${plotId}area`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={accent} stopOpacity=".25" /><Stop offset="1" stopColor={accent} stopOpacity=".01" /></LinearGradient><RadialGradient id={`${plotId}glow`}><Stop offset="0" stopColor="#1685FF" stopOpacity=".7" /><Stop offset="1" stopColor="#1685FF" stopOpacity="0" /></RadialGradient><ClipPath id={plotId}><Rect x={g.left} y={g.top} width={g.right - g.left} height={g.bottom - g.top} /></ClipPath></Defs>
-        {g.ticks.map((tick, i) => { const y = g.bottom - i / 2 * (g.bottom - g.top); return <ViewSvg key={i}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={colors.grid} strokeDasharray="3 4" /><SvgText x={g.left - 8} y={y + 4} fill={colors.secondary} fontSize={12} textAnchor="end">{Math.round(tick).toLocaleString('en-US')}</SvgText></ViewSvg>; })}
+        {g.ticks.map((tick, i) => { const y = g.bottom - i / 2 * (g.bottom - g.top); return <ViewSvg key={i}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={colors.grid} strokeDasharray="3 4" /><SvgText x={g.left - 8} y={y + 4} fill={colors.secondary} fontSize={12} textAnchor="end">{chartTickLabel(tick)}</SvgText></ViewSvg>; })}
         {[0, 1, 2, 3, 4].map(i => <Line key={`grid-${i}`} x1={g.left + (g.right - g.left) * i / 4} x2={g.left + (g.right - g.left) * i / 4} y1={g.top} y2={g.bottom} stroke={colors.grid} strokeDasharray="3 4" />)}
         <Line x1={g.left} x2={g.left} y1={g.top} y2={g.bottom} stroke={colors.divider} /><Line x1={g.left} x2={g.right} y1={g.bottom} y2={g.bottom} stroke={colors.divider} />
         <ViewSvg clipPath={`url(#${plotId})`}>
-          {goals.filter(goal => goal.value >= g.min && goal.value <= g.max).map(goal => { const y = g.bottom - (goal.value - g.min) / (g.max - g.min) * (g.bottom - g.top); return <ViewSvg key={goal.value}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke="#FFD980" strokeDasharray="5 5" />{goalLabels && <SvgText x={g.right - 4} y={y - 6} textAnchor="end" fill="#FFD980" fontSize={12}>${goal.value.toLocaleString()} · {goal.title}</SvgText>}</ViewSvg>; })}
+          {goals.filter(goal => goal.value >= g.min && goal.value <= g.max).map(goal => { const y = g.bottom - (goal.value - g.min) / (g.max - g.min) * (g.bottom - g.top); return <ViewSvg key={goal.value}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={goalColor} strokeWidth={isDark ? 1 : 1.8} strokeDasharray="5 5" />{goalLabels && <SvgText x={g.right - 4} y={y - 6} textAnchor="end" fill={goalColor} fontSize={12} fontWeight="600">${goal.value.toLocaleString()} · {goal.title}</SvgText>}</ViewSvg>; })}
           <Path d={`${path} L${vertices.at(-1)!.x} ${g.bottom} L${vertices[0].x} ${g.bottom} Z`} fill={`url(#${plotId}area)`} />
           <Circle cx={tip.x} cy={tip.y} r={30} fill={`url(#${plotId}glow)`} />
           <Path d={path} fill="none" stroke={accent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />

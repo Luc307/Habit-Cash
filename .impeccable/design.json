@@ -3,7 +3,7 @@
   "platform": "cross-platform",
   "reference": ".impeccable/approved-glass.png",
   "referenceRegion": "right half, dark appearance",
-  "appearance": "fixed dark, independent of device appearance",
+  "appearance": "Automatic device preference, otherwise local time (light 07:00-19:00); saved overrides ignored",
   "tokens": {
     "dark": {
       "background": "#030F1B",
@@ -46,13 +46,23 @@
       "#7B8FB6",
       "#2671CB",
       "#757BC4"
-    ]
+    ],
+    "light": {
+      "background": "#F1F4F8",
+      "surface": "#FCFDFE",
+      "text": "#162A40",
+      "secondary": "#526780",
+      "divider": "#D6E0EB",
+      "grid": "#DCE5EF",
+      "glass": "rgba(255,255,255,0.64)",
+      "accent": "#1766CE"
+    }
   },
   "constraints": [
     "Preserve existing features and content",
     "No added slogans or statistics",
     "Readable content; glass on controls",
-    "Fixed dark appearance matching the reference's right half"
+    "Home appearance switch at top left, centered with account control; selection persists"
   ],
   "materials": {
     "ios": "Native Liquid Glass when available; blur otherwise; opaque with reduced transparency",
@@ -60,7 +70,14 @@
     "android": "Opaque theme-surface tint fallback",
     "readingSurfaces": "Opaque theme surfaces",
     "opticalLayers": "SVG shaded body, bright rim, inner outline and cobalt refraction; stronger blue selected lens; omitted for reduced transparency",
-    "chart": "Gradient area, dashed grid, rounded accent line and glowing endpoint; responsive height 196 to 246"
+    "chart": "Gradient area, dashed grid, rounded accent line and glowing endpoint; responsive height 196 to 246",
+    "lightGlass": "Single optical rim, no inset outline or extra button border; blue refraction stronger on selected lenses",
+    "goalMarkers": {
+      "dark": "#FFD980",
+      "light": "#94600B",
+      "lightStrokeWidth": 1.8,
+      "labelWeight": 600
+    }
   },
   "categoryColors": {
     "legacySavedColors": "Accepted without rewriting saved values",

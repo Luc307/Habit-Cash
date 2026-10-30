@@ -30,6 +30,12 @@ export class AccountService {
     let state;
     try { state = accountData(parseBackup(JSON.stringify(input.state))); }
     catch { throw new ApiError('Account data is invalid. Your saved account data has not changed.'); }
+    // Older clients may omit the activation date. Keep the canonical date for
+    // the same daily budget so uploads cannot rewrite the formula's history.
+    for (const run of state.runs) {
+      const previous = current.state?.runs.find(previous => previous.id === run.id);
+      if (run.daily && previous?.daily?.curveFrom !== undefined && previous.daily.from === run.daily.from) run.daily.curveFrom = previous.daily.curveFrom;
+    }
     const revision = current.revision + 1;
     this.service.db.prepare('INSERT INTO account_data VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET revision=excluded.revision,json=excluded.json').run(user, revision, JSON.stringify(state));
     this.service.syncDailyPlanning(user, state);

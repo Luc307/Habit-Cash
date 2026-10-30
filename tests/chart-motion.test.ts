@@ -7,7 +7,7 @@ test('session scale leaves forward space and stays fixed for changes inside the 
   const initial = initialChartViewport(points, false);
   assert.ok(initial.end > points[1].at);
   assert.ok(Math.abs((points[1].at - initial.start) / (initial.end - initial.start) - .85) < 1e-9);
-  const changed = [...points, { at: 62000, value: 102 }];
+  const changed = [...points, { at: 62000, value: 100.5 }];
   assert.deepEqual(expandChartViewport(initial, changed, false), initial);
   assert.deepEqual(expandChartViewport(initial, [...points, { at: 63000, value: 100 }], false), initial);
 });

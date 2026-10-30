@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { parseBackup } from '../src/data/validate';
+import { accountFingerprint } from '../src/domain/account';
 import { restoreState, storedState } from '../src/data/persistence';
 import { complete, emptyState, replay, saveItem, startRun, touch } from '../src/domain/model';
 
@@ -43,4 +45,19 @@ test('saved progress survives cold reload and several offline days', () => {
   assert.deepEqual(replay(reopened, later), replay(state, later));
   const savedAgain = restoreState(JSON.parse(JSON.stringify(storedState(reopened))));
   assert.deepEqual(savedAgain, reopened);
+});
+
+
+test('appearance survives reload and backup import without creating sync conflicts', () => {
+  const state = populatedState();
+  const before = accountFingerprint(state);
+  for (const appearance of ['light', 'dark'] as const) {
+    state.preferences.appearance = appearance;
+    assert.equal(restoreState(JSON.parse(JSON.stringify(storedState(state)))).preferences.appearance, appearance);
+    assert.equal(parseBackup(JSON.stringify(state)).preferences.appearance, appearance);
+    assert.equal(accountFingerprint(state), before);
+  }
+  delete state.preferences.appearance;
+  assert.equal(parseBackup(JSON.stringify(state)).preferences.appearance, undefined);
+  assert.throws(() => parseBackup(JSON.stringify({ ...state, preferences: { ...state.preferences, appearance: 'invalid' } })), /Invalid backup/);
 });

@@ -75,3 +75,10 @@ To restore: stop `tracker-api`; preserve the current database and its `-wal`/`-s
 ## Local development
 
 Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with `npm run server`, and start Expo in a second terminal with `npm start`. Use `.env.example` as the public client URL template; keep local environment files out of Git. Only the Oracle deployment key pair described above is intentionally included.
+
+
+## Balanced loss curve rollout
+
+The balanced square-root loss curve adds `daily.curveFrom` to existing rules-v4 runs. New runs activate immediately. Existing active runs activate at the next local midnight after their first initialization in the updated app. The marker is preserved in backups, private account data, personal server courses, and active community courses. No database schema migration or destructive reset is required.
+
+Before activation, reverting the release preserves the existing daily calculations. After any run activates, use a release that understands this marker or ship a forward fix: an older release ignores it and would display the original formula for new days. Do not restore an older database just to change the formula, because that would discard actions recorded after the backup. Keep pre-deployment backups and require updated clients for consistent post-activation displays.

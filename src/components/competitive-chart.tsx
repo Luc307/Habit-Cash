@@ -3,19 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import type { Community } from '../domain/competitive';
-import { communityChart, inspectCommunityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../domain/community-chart';
-import { timeTicks } from '../domain/chart-scale';
+import { communityAxisLabel, communityChart, inspectCommunityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../domain/community-chart';
+import { chartCurvePoint, timeTicks } from '../domain/chart-scale';
 import { money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
 import { PagerGestureBoundary } from './pager-gestures';
 
 export { playerColors } from '../domain/community-chart';
 
-type CompetitiveChartProps = { community: Community; zone: string; localUserId?: string };
+type CompetitiveChartProps = { community: Community; zone: string; localUserId?: string; growthOnly?: boolean };
 export function CompetitiveChart(props: CompetitiveChartProps) {
   return <PagerGestureBoundary><CompetitiveChartPlot {...props} /></PagerGestureBoundary>;
 }
-function CompetitiveChartPlot({ community, zone, localUserId }: CompetitiveChartProps) {
+function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false }: CompetitiveChartProps) {
   const { colors, styles } = useTheme();
   const lineColors = playerColors.map(color => readableColor(color, colors.background));
   const playerColor = (player: { id: string; styleIndex: number }) => player.id === localUserId ? colors.accent : lineColors[player.styleIndex];
@@ -23,7 +23,7 @@ function CompetitiveChartPlot({ community, zone, localUserId }: CompetitiveChart
   const [selection, setSelection] = useState<{ x: number; y: number; community: string } | null>(null);
   const [width, setWidth] = useState(280);
   const [absolute, setAbsolute] = useState(false);
-  const chart = communityChart(community, width, absolute);
+  const chart = communityChart(community, width, growthOnly ? false : absolute);
   const selectAt = (x: number, y: number) => {
     if (!chart || x < chart.left || x > chart.right || y < chart.top || y > chart.bottom) { setSelection(null); return; }
     setSelection({ x, y, community: community.id });
@@ -47,27 +47,27 @@ function CompetitiveChartPlot({ community, zone, localUserId }: CompetitiveChart
   const inspected = activeSelection ? inspectCommunityChart(chart, cursorX, activeSelection.y) : [];
   const tooltipWidth = Math.min(220, width - 16);
   const tooltipLeft = Math.max(4, Math.min(width - tooltipWidth - 4, cursorX + 12 + tooltipWidth <= width ? cursorX + 12 : cursorX - tooltipWidth - 12));
-  const label = absolute ? communityPrice : communityPercent;
   return <View style={{ gap: 10 }}>
-    <View style={{ flexDirection: 'row', gap: 10 }}>
+    {!growthOnly && <View style={{ flexDirection: 'row', gap: 10 }}>
       <Button selected={!absolute} style={{ flex: 1, alignItems: 'center' }} onPress={() => setAbsolute(false)}>Growth (%)</Button>
       <Button selected={absolute} style={{ flex: 1, alignItems: 'center' }} onPress={() => setAbsolute(true)}>Prices ($)</Button>
-    </View>
-    {absolute && <Copy small>For curiosity only. Starting prices differ; rankings use percentage growth.</Copy>}
+    </View>}
+    {absolute && !growthOnly && <Copy small>For curiosity only. Starting prices differ; rankings use percentage growth.</Copy>}
     <View style={{ backgroundColor: 'transparent' }}>
     <View ref={surface} onLayout={e => setWidth(e.nativeEvent.layout.width)}
       onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderTerminationRequest={() => true}
       onResponderGrant={event => { const { pageX, pageY } = event.nativeEvent; surface.current?.measureInWindow((x, y) => { origin.current = { x, y }; selectAt(pageX - x, pageY - y); }); }}
       onResponderMove={event => selectAt(event.nativeEvent.pageX - origin.current.x, event.nativeEvent.pageY - origin.current.y)}
-      onResponderTerminate={() => setSelection(null)} accessible accessibilityLabel={`Community stock chart. All ${series.length} players. ${absolute ? 'Absolute prices in dollars. For curiosity only; rankings use percentage growth.' : 'Percentage growth.'} Automatic scale.`}>
+      onResponderRelease={() => setSelection(null)} onResponderTerminate={() => setSelection(null)} accessible accessibilityLabel={`Community stock chart. All ${series.length} players. ${absolute ? 'Absolute prices in dollars. For curiosity only; rankings use percentage growth.' : 'Percentage growth.'} Automatic scale.`}>
       <Svg width="100%" height={246} viewBox={`0 0 ${width} 246`} fontFamily="Arial">
         {ticks.map((tick, index) => {
           const y = bottom - index / 2 * (bottom - top);
-          return <G key={tick}><Line x1={left} x2={right} y1={y} y2={y} stroke={colors.grid} /><SvgText x={left - 8} y={y + 4} textAnchor="end" fill={colors.secondary} fontSize={11}>{label(tick)}</SvgText></G>;
+          return <G key={tick}><Line x1={left} x2={right} y1={y} y2={y} stroke={colors.grid} /><SvgText x={left - 8} y={y + 4} textAnchor="end" fill={colors.secondary} fontSize={11}>{communityAxisLabel(tick, absolute)}</SvgText></G>;
         })}
         <Line x1={left} x2={left} y1={top} y2={bottom} stroke={colors.divider} />
         {series.map(player => {
-          const color = playerColor(player), dash = playerLineStyle(player.styleIndex), tip = player.mapped.at(-1)!;
+          const color = playerColor(player), dash = playerLineStyle(player.styleIndex);
+          const tip = activeSelection ? chartCurvePoint(player.mapped, cursorX) : player.mapped.at(-1)!;
           return <G key={player.id} accessibilityLabel={`${player.name}: ${absolute ? money(player.value) : communityPercent(player.index - 100)}`}>
             <G fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash}>
               <Path d={player.path} stroke={color} strokeWidth={8} strokeOpacity={.12} />
@@ -75,11 +75,10 @@ function CompetitiveChartPlot({ community, zone, localUserId }: CompetitiveChart
             </G>
             <Circle cx={tip.x} cy={tip.y} r={8} fill={color} fillOpacity={.18} />
             <Circle cx={tip.x} cy={tip.y} r={4} fill={colors.background} stroke={color} strokeWidth={2} />
-            <SvgText x={tip.x - 10} y={tip.y - 10} textAnchor="end" fill={color} fontSize={11.25} fontWeight="700">{absolute ? communityPrice(player.value) : communityPercent(player.index - 100)}</SvgText>
+            <SvgText x={tip.x - 10} y={tip.y - 10} textAnchor="end" fill={color} fontSize={11.25} fontWeight="700">{absolute ? communityPrice(tip.value) : communityPercent(tip.index - 100)}</SvgText>
           </G>;
         })}
         {at !== null && <Line x1={left + (at - start) / (end - start) * (right - left)} x2={left + (at - start) / (end - start) * (right - left)} y1={top} y2={bottom} stroke={colors.text} strokeDasharray="3 4" />}
-        {inspected.map(player => <Circle key={player.id} cx={player.position.x} cy={player.position.y} r={5} stroke={playerColor(player)} strokeWidth={2} fill={colors.background} />)}
         {xTicks.map(tick => {
           const x = left + (tick.at - start) / (end - start) * (right - left);
           if (x > nowX - 64) return null;

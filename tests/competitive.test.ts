@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CompetitiveService } from '../server/service';
 import { createApi } from '../server/index';
-import { captureCourseEvents, sampleCoursePoints, type CourseEvent } from '../src/domain/competitive';
+import { applyCourseEffects, captureCourseEvents, sampleCoursePoints, type CourseEvent } from '../src/domain/competitive';
 import { mkdtempSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -95,8 +95,10 @@ test('one membership, creator-only start, idempotent leaving and closed-round re
     assert.equal(f.service.snapshot(f.a.user.id).personalValue, after);
     assert.equal(f.service.snapshot(f.a.user.id).effects.length, 1);
     assert.match(f.sync(f.a.user.id, [f.event('after-leave')])[0].error!, /closed/);
-    f.advance(86400000); f.service.transaction(() => f.service.finalize());
+    assert.equal(f.service.snapshot(f.b.user.id).community, null);
+    assert.equal(f.service.snapshot(f.b.user.id).effects.length, 0);
     const result = f.service.result(f.b.user.id, f.lobby.id);
+    assert.equal(result.endsAt, f.now());
     assert.equal(result.status, 'finished');
     assert.equal(result.players.some(p => p.rank === 1), false);
   } finally { f.service.db.close(); }
@@ -269,4 +271,61 @@ test('a second device explicitly maps only new actions onto the existing account
   assert.equal(state.competitive.outbox[0].run, 'server-run');
   assert.equal(state.competitive.outbox[0].at, initial + 3000);
   assert.notEqual(state.runs[0].id, 'server-run');
+});
+
+
+test('three players continue after one departure, then finish without a winner below two', async () => {
+  const f = await fixture();
+  try {
+    // Extend the active fixture with a third connected player.
+    const c = await f.service.authenticate({ username: 'third_player', password: 'test-password' }, true);
+    f.command(c.user.id, '/link', { run: 'third-run', zone: 'UTC', value: 100, completed: [] });
+    const round = f.service.round(f.lobby.id);
+    round.members.push({ user: c.user.id, joined: f.now(), left: null, course: structuredClone(f.service.personal(c.user.id).state), run: 'third-run', rank: null, baseline: 100 });
+    f.service.saveRound(round);
+    f.service.db.prepare('INSERT INTO memberships VALUES(?,?,1)').run(c.user.id, round.id);
+    f.advance(1000);
+    f.command(f.a.user.id, '/leave', { community: round.id });
+    assert.equal(f.service.snapshot(f.b.user.id).community!.status, 'active');
+    f.command(f.b.user.id, '/leave', { community: round.id });
+    const result = f.service.snapshot(c.user.id);
+    assert.equal(result.community, null);
+    assert.equal(result.latestResult!.endsAt, f.now());
+    assert.ok(result.latestResult!.players.every(player => player.rank === null));
+    assert.equal(result.effects.length, 0);
+    f.command(c.user.id, '/create', { name: 'Available again', duration: 1 });
+    assert.equal(f.service.snapshot(c.user.id).community!.status, 'lobby');
+  } finally { f.service.db.close(); }
+});
+
+test('finalization closes legacy empty active rounds immediately', async () => {
+  const f = await fixture();
+  try {
+    f.advance(1000);
+    const round = f.service.round(f.lobby.id);
+    round.members.forEach(member => { member.left = f.now(); });
+    f.service.saveRound(round);
+    f.service.transaction(() => f.service.finalize());
+    assert.equal(f.service.current(f.a.user.id), null);
+    const result = f.service.result(f.a.user.id, round.id);
+    assert.equal(result.status, 'finished');
+    assert.equal(result.endsAt, f.now());
+    assert.equal(f.service.snapshot(f.a.user.id).effects.length, 0);
+  } finally { f.service.db.close(); }
+});
+
+
+test('server effects apply once and zero-amount effects never change local stock', () => {
+  const state = emptyState(); state.zone = 'UTC'; startRun(state, initial);
+  const run = state.runs[0];
+  const effects = [
+    { id: 'no-bonus', run: run.id, at: initial, factor: 1.3, reason: 'win' as const, amount: 0 },
+    { id: 'penalty', run: run.id, at: initial, factor: .9, reason: 'leave' as const, amount: -10 },
+  ];
+  applyCourseEffects(state, effects); applyCourseEffects(state, effects);
+  assert.equal(run.effects!.length, 1);
+  assert.equal(replay(state, initial)[run.id].value, 90);
+  state.competitive = { account: 'you', linkedRun: 'server', outbox: [], rejected: [], seen: [], binding: { localRun: run.id, serverRun: 'server', from: initial + 1000 } };
+  applyCourseEffects(state, [{ ...effects[1], id: 'too-old', run: 'server' }, { ...effects[1], id: 'bound', run: 'server', at: initial + 1000 }]);
+  assert.deepEqual(run.effects!.map(effect => effect.id), ['penalty', 'bound']);
 });
