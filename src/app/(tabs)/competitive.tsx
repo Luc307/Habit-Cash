@@ -1,42 +1,16 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Copy, Divider, Icon, Screen, useTheme } from '../../components/ui';
-import { CommunityPanel } from '../../components/community-panel';
-import { CompetitiveDevTools } from '../../components/competitive-dev-tools';
-import { useCompetitive } from '../../data/competitive';
+import { View } from 'react-native';
+import { Button, Copy, Divider, Screen } from '../../components/ui';
+import { RankedPanel } from '../../components/ranked-panel';
 import { useStore } from '../../data/store';
+import { useCompetitive } from '../../data/competitive';
 
 export default function Competitive() {
-  const { styles } = useTheme();
-  const account = useCompetitive();
-  const { state, update } = useStore();
-  const local = state?.competitive, snapshot = local?.snapshot;
-  const current = account.signedIn ? snapshot?.community : null;
-  const community = current?.status === 'lobby' || current?.status === 'active' ? current : null;
-  const open = (action: 'create' | 'join') => {
-    if (!account.signedIn) { router.push('/account'); return; }
-    router.push({ pathname: '/community', params: { action } });
-  };
-  if (!account.signedIn) return <Screen title="Competitive" showAccount={false} fill><Divider />
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, paddingVertical: 32 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open your account" onPress={() => router.push('/account')} style={({ pressed }) => ({ width: 144, height: 144, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })}>
-        <Icon name="Account" size={66} />
-      </Pressable>
-      <Text style={[styles.text, { textAlign: 'center', maxWidth: 320 }]}>Log into your account or create one to use competitive.</Text>
-    </View>
-    <CompetitiveDevTools />
-  </Screen>;
-  return <Screen title="Competitive"><Divider />
-    <View style={{ gap: 26 }}>
-    {community ? <CommunityPanel key={community.id} community={community} /> : <><View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch' }}>
-      <Button style={{ flex: 1, alignItems: 'center' }} disabled={!account.ready || account.busy} onPress={() => open('create')}>Create community</Button>
-      <Button style={{ flex: 1, alignItems: 'center' }} disabled={!account.ready || account.busy} onPress={() => open('join')}>Join with code</Button>
-    </View>
-    <Copy small>Compete in 1–30 day rounds with at least two players. The greatest percentage growth wins a 30% stock bonus. Leaving an active round costs 10%. One community at a time.</Copy></>}
-    </View>
-    <CompetitiveDevTools />
-    {account.error ? <View accessibilityRole="alert"><Copy>{account.error}</Copy></View> : null}
-    {account.offline && community && <Copy small>Offline. Showing saved community.</Copy>}
-    {!!local?.rejected.length && <View style={styles.tile}><Copy>{local.rejected.at(-1)!.message}</Copy><Button quiet onPress={() => { void update(s => { if (s.competitive) s.competitive.rejected = []; }); }}>Dismiss</Button></View>}
+  const account = useCompetitive(), { state } = useStore();
+  return <Screen title="Competitive"><Divider tight />
+    {account.signedIn ? <RankedPanel key={state?.competitive?.account} /> : <View style={{ gap: 20, paddingVertical: 28 }}>
+      <Copy>Your habits. Three players. Your league.</Copy>
+      <Button onPress={() => router.push('/account')}>Sign in to play</Button>
+    </View>}
   </Screen>;
 }

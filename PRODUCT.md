@@ -6,12 +6,12 @@
 
 ## Main features
 
-- Four tabs: Home, Habits, Tracking, and Competitive.
+- Five tabs: Home, Habits, Tracking, Community, and Competitive.
 - Habits, one-off tasks, categories, schedules, history, streaks, attributes, and shareable progress charts.
 - Local-first tracking without an account or network. Native devices use SQLite; web uses IndexedDB.
-- Optional accounts sync private plans, titles, and progress across devices. Conflicting snapshots require an explicit choice; a choice replaces the other snapshot, with no merge.
-- Communities compare relative progress over a fixed round. Other players never receive private habit titles or plans. Competitive results are voluntary and cannot verify real-world actions.
-- Developer tools on the Competitive screen create private test communities with simulated opponents, progress and instant results. Tests use the account’s community slot but never change real stock or habits.
+- Optional accounts sync private plans, titles, and progress across devices. The latest account snapshot takes priority when device and account revisions differ, without a version prompt. New accounts adopt device data; offline changes upload when the account revision is unchanged. Snapshots are not merged.
+- Communities compare relative progress over a fixed round. Other players never receive private habit titles or plans. Community uses self-reported progress. Ranked Competitive uses shared photo challenges; photos reduce cheating opportunities but cannot verify real-world actions.
+- Developer tools on the Community screen create private test communities with simulated opponents, progress and instant results. Tests use the account’s community slot but never change real stock or habits.
 - Export, validate, preview, import, and delete local data from Settings.
 
 ## Stock rules
@@ -24,12 +24,24 @@
 - Editing a plan changes only the remaining daily calculation. Completed rewards and earlier chart movement stay fixed. Correcting past actions recalculates affected history, but cannot reopen an ended run.
 - The planning time zone is fixed when tracking is set up. The app does not currently support changing it; travel does not create extra days or overlapping budgets.
 - Quit objectives record relapses, reset clean-day progress, and apply the selected penalty. Clean-day milestones earn the selected reward. Relapse and undo can recalculate milestones and move the target date.
-- Competitive rounds last 1–30 days, allow up to 20 players, apply a 10% penalty for leaving an active round, and award a 30% bonus to tied or sole first-place finishers when at least two players remain. Active rounds finish immediately without a winner when fewer than two players remain; all community slots are released.
+- Community rounds last 1–30 days, allow up to 20 players, apply a 10% penalty for leaving an active round, and award a 30% bonus to tied or sole first-place finishers when at least two players remain. Active rounds finish immediately without a winner when fewer than two players remain; all community slots are released.
+
+## Ranked Competitive
+
+- Three random players from one shared queue start a 24-hour match automatically. Matchmaking prefers similar Elo. Searches expire after 30 minutes; one match or search per account. Community participation remains independent.
+- Personal habits, tasks, Quit objectives, tracking modes and stock keep their normal completion rules. New competitive rounds count positive completions only after photo evidence is uploaded. The completion must be recorded during the round; backfilled, undone and relapse records do not qualify. Each objective/date can earn credit once. Uploads use the saved completion's reward percentage and share its objective name deliberately with the two opponents. Personal stock is unchanged by competitive evidence or flags.
+- Only completed objectives appear, with their completion time and a camera icon. The icon opens take-photo and upload-photo choices. Players can take a photo or choose an existing image, review it, then upload. Uploaded evidence replaces the camera icon and dims the completed objective row. Competition progress and leaderboard update on upload, without an approval delay or three-photo limit.
+- The feed orders evidence by upload time, newest first, and ends the round page before Developer tools. Competition progress is displayed as percentages in real rounds, simulations and result history. Each post shows the player, objective, completion timestamp, upload timestamp, image and a flag counter out of two. Only the two opponents can flag. Both flags immediately remove the post's competition credit and dim it. Either opponent can remove their own flag, immediately restoring credit and visibility. Uploads close after 24 hours; flags close after the existing 12-hour review window. Elo settles once when that window ends. Older challenge matches retain their original server review rules until they finish.
+- Each opponent beaten earns 15 Elo; each loss costs 15 Elo, with a floor of zero. Ties change no Elo against each other. Leaving ranks below all non-leavers; closing the app does not count as leaving. No submissions tie at zero when nobody leaves.
+- Leagues start at Bronze (0), Silver (100), Gold (250), Platinum (450), and Diamond (700). Bronze through Platinum display divisions III, II and I. Diamond is the final rank. The league sheet shows divisions and recent results. Badges are cosmetic.
+- Find opponents requests system notification permission. The server stores an unread match notice, cleared only when that match's Competitive page is opened. The navigation badge displays a white 1 on red until then. Registered native builds receive server push through Expo. Browser system notifications work while the web app is open; closed-browser web push is not implemented. Native push requires a rebuilt app and configured FCM/APNs credentials. Notification failures never cancel matchmaking.
+- Account deletion cancels unfinished matches without penalising opponents and removes submitted photos and notification tokens. Signing out unregisters that account's native notification tokens.
 
 ## Data and privacy boundaries
 
 - Without an account, tracking data stays on the device. System-level device backups may include app data.
 - Account sync sends private plans, titles, profile picture, and progress to the Tracker server. Competitive event records do not include private titles.
+- New competitive photos and submitted objective names are private to the three participants. Legacy challenge photos may also be accessed by an assigned independent reviewer. Image metadata is removed during preparation. Exact duplicate photo bytes are rejected; edited copies can evade this check. Photos are removed seven days after the scheduled review deadline. Hashes remain for duplicate detection; server backups may retain photos for up to 30 days.
 - Account deletion removes the server account and active snapshot. Server backups may retain deleted data for up to 30 days; offline data on other devices is not remotely erased. Users must remove those copies themselves.
 - Account passwords cannot be recovered. Users should export a backup before deleting an account or replacing a conflicting snapshot.
 - Web offline cold start is outside the current product scope. An installed mobile build is the offline product.
@@ -37,3 +49,5 @@
 ## Monetization status
 
 Advertising and a one-time remove-ads purchase are planned release requirements. Neither is available yet. No fake purchase, ad impression, or analytics event is generated.
+
+Competitive Developer tools accept photo evidence locally in Test mode. Complete an objective after starting the test round, choose a photo, then submit it. The test leaderboard, chart, dimmed objective row and feed update immediately. Test photos stay in memory on this device and disappear on reload, Finish test match, or Exit test mode; they never reach the server or change real competition credit.

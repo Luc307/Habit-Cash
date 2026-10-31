@@ -15,6 +15,7 @@ type CompetitiveContext = {
   perform: (path: string, body: Record<string, unknown>) => Promise<boolean>;
   develop: (action: string, target?: string) => Promise<boolean>;
   rename: (username: string) => Promise<string | null>;
+  request: <T>(path: string, body?: Record<string, unknown>) => Promise<T>;
   result: (community: string) => Promise<Community | null>; preview: (code: string) => Promise<Preview | null>; logout: (remove?: boolean) => Promise<boolean>;
 };
 const Context = createContext<CompetitiveContext>(null!);
@@ -212,5 +213,5 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       setSignedIn(false); setConflict(false); setError(''); return true;
     } catch (e) { failed(e); return false; } finally { lock.current = false; setBusy(false); }
   };
-  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, develop, rename, preview, result, logout }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, develop, rename, preview, result, logout, request: <T,>(path: string, body?: Record<string, unknown>) => competitiveRequest<T>(path, token.current, body) }}>{children}</Context.Provider>;
 }

@@ -1,4 +1,5 @@
 import { CompetitiveProvider } from '../data/competitive';
+import { RankedProvider } from '../data/ranked';
 import { Platform, StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider, useStore } from '../data/store';
@@ -36,7 +37,7 @@ function AppExperience() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <MotionProvider><StoreProvider><ThemeProvider><CompetitiveProvider><AppExperience /></CompetitiveProvider></ThemeProvider></StoreProvider></MotionProvider>
+      <MotionProvider><StoreProvider><ThemeProvider><CompetitiveProvider><RankedProvider><AppExperience /></RankedProvider></CompetitiveProvider></ThemeProvider></StoreProvider></MotionProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { communityChart, inspectCommunityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../src/domain/community-chart';
+import { communityChart, communityAxisLabel, communityPlayerColor, inspectCommunityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../src/domain/community-chart';
 import { chartCurvePoint, smoothChartPath, smoothChartPoints, timeTicks } from '../src/domain/chart-scale';
 import type { Community } from '../src/domain/competitive';
 
@@ -105,5 +105,37 @@ test('inspection selects the nearest five curves and lists their displayed amoun
     assert.deepEqual(low.map(player => player.id), ['4', '3', '2', '1', '0']);
     assert.ok(high.every(player => player.point.x === x));
     assert.equal(inspectCommunityChart({ ...chart, series: chart.series.slice(0, 2) }, x, 100).length, 2);
+  }
+});
+
+
+test('small starting changes and tied prices keep distinct whole-number axis labels', () => {
+  const community: Community = { id: 'start', name: 'Start', code: 'TEST', creator: 'you', duration: 1, status: 'active', startsAt: 1000, endsAt: 86401000,
+    players: ['you', 'other'].map((id, styleIndex) => ({ id, name: id, left: false, value: 99.999, index: 99.999, progress: -.001, rank: 1, styleIndex,
+      points: [{ at: 1000, value: 100, index: 100 }, { at: 2000, value: 99.999, index: 99.999 }] })),
+  };
+  for (const absolute of [false, true]) {
+    const chart = communityChart(community, 280, absolute)!;
+    assert.equal(new Set(chart.ticks.map(tick => communityAxisLabel(tick, absolute))).size, 3);
+    assert.ok(chart.series.every(player => player.mapped.every(point => point.y > chart.top && point.y < chart.bottom)));
+  }
+  const you = community.players[0], other = community.players[1];
+  assert.equal(communityPlayerColor(community, you, 'you', '#blue', true), '#blue');
+  community.status = 'finished';
+  assert.equal(communityPlayerColor(community, you, 'you', '#blue', true), '#FFD980');
+  assert.equal(communityPlayerColor(community, other, 'you', '#blue', true), playerColors[0]);
+  assert.notEqual(communityPlayerColor(community, other, 'you', '#blue', false), '#94600B');
+  assert.equal(communityPlayerColor(community, you, 'you', '#blue', false), '#94600B');
+  assert.equal(communityPlayerColor(community, { ...you, left: true, rank: 2 }, 'you', '#blue', true), '#blue');
+});
+
+
+test('all twenty finished chart lines stay distinct even when every player ties for first', () => {
+  const players = Array.from({ length: 20 }, (_, styleIndex) => ({ id: String(styleIndex), name: String(styleIndex), left: false, rank: 1, styleIndex, value: 100, index: 100, progress: 0, points: [] }));
+  const community: Community = { id: 'tie', name: 'Tie', code: 'TEST', creator: '0', duration: 1, status: 'finished', startsAt: 0, endsAt: 1000, players };
+  for (const local of players) for (const isDark of [true, false]) {
+    const colors = players.map(player => communityPlayerColor(community, player, local.id, '#2C89FF', isDark));
+    assert.equal(new Set(colors).size, 20);
+    assert.equal(colors[local.styleIndex], isDark ? '#FFD980' : '#94600B');
   }
 });

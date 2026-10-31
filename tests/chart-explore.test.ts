@@ -1,10 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { constrainViewport, nearestChartPoint, panViewport, zoomViewport } from '../src/domain/chart-explore';
+import { chartViewportMatches, constrainViewport, nearestChartPoint, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../src/domain/chart-explore';
 import { earnedGoals, chartColor } from '../src/domain/goals';
 import { emptyState, initializeTracking, RULES } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 import { accountFingerprint } from '../src/domain/account';
+
+test('chart scroll mode claims vertical and horizontal drags and pinches', () => {
+  assert.equal(shouldPanChart(3, 70, 1), true);
+  assert.equal(shouldPanChart(7, 2, 1), false);
+  assert.equal(shouldPanChart(-70, 3, 1), true);
+  assert.equal(shouldPanChart(0, 0, 2), true);
+});
+
+test('manual chart movement deselects only the changed axes; presets restore axes independently', () => {
+  const preset = { start: 1000, end: 8000, min: 90, max: 110 };
+  const bounds = { start: 0, end: 10000, min: 0, max: 200 };
+  const vertical = panViewport(preset, 0, 25, 100, 100, bounds);
+  assert.deepEqual(chartViewportMatches(vertical, preset), { time: true, scale: false });
+  const horizontal = panViewport(preset, 10, 0, 100, 100, bounds);
+  assert.deepEqual(chartViewportMatches(horizontal, preset), { time: false, scale: true });
+  const zoomed = zoomViewport(preset, 2, bounds);
+  assert.deepEqual(chartViewportMatches(zoomed, preset), { time: false, scale: false });
+  const restoredTime = restoreChartAxes(zoomed, preset, true, false);
+  assert.deepEqual(chartViewportMatches(restoredTime, preset), { time: true, scale: false });
+  assert.equal(restoredTime.min, zoomed.min);
+  assert.deepEqual(restoreChartAxes(restoredTime, preset, false, true), preset);
+  const refreshed = { ...preset, end: preset.end + 15000, min: 89.9, max: 109.9 };
+  const restoredScale = restoreChartAxes(vertical, refreshed, false, true);
+  const baseline = restoreChartAxes(preset, refreshed, false, true);
+  assert.deepEqual(chartViewportMatches(restoredScale, baseline), { time: true, scale: true });
+});
+
+test('zooming a narrow stock range reduces its span and panning can reach history before the selected days', () => {
+  const initial = { start: 7000, end: 10000, min: 99.9, max: 100.1 };
+  const bounds = { ...initial, start: 0, min: 0, max: 101, minValueSpan: .01 };
+  const zoomed = zoomViewport(initial, 2, bounds);
+  assert.ok(zoomed.max - zoomed.min < initial.max - initial.min);
+  assert.ok(zoomed.end - zoomed.start < initial.end - initial.start);
+  assert.ok(panViewport(initial, 100, 0, 100, 100, bounds).start < initial.start);
+});
 
 test('inspection resolves both sides of a completion jump using height without inventing a price', () => {
   const points = [{ x: 10, y: 100, value: 100 }, { x: 20, y: 100, value: 100 }, { x: 20, y: 20, value: 120 }];

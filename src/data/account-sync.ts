@@ -1,6 +1,6 @@
 import { accountData, accountFingerprint, syncDecision, type AccountData } from '../domain/account';
 import { emptyState, type State } from '../domain/model';
-import { competitiveRequest } from './competitive-api';
+import { competitiveRequest, NetworkError } from './competitive-api';
 
 type Commit = (change: (state: State) => void | State) => Promise<boolean>;
 // Called under the shared session lock, after competitive receipts are durable.
@@ -16,13 +16,18 @@ export async function syncAccount(user: string, token: string | null, current: (
   let decision = choice === 'device' ? 'upload' : choice === 'account' ? 'download' : syncDecision(bound, remote);
   // A brand-new account adopts this device, including its current run.
   if (!remote.state) decision = 'upload';
-  if (decision === 'conflict') {
-    return false;
-  }
   const fingerprint = accountFingerprint(local);
-  const result = decision === 'upload'
-    ? await request<AccountData>('/account-data', token, { revision: remote.revision, state: accountData(local) })
-    : remote;
+  let result = remote;
+  if (decision === 'upload') {
+    try {
+      result = await request<AccountData>('/account-data', token, { revision: remote.revision, state: accountData(local) });
+    } catch (error) {
+      if (!(error instanceof NetworkError) || error.status !== 409) throw error;
+      // Another device saved between the read and upload. Restore its latest copy.
+      result = await request<AccountData>('/account-data', token);
+      decision = 'download';
+    }
+  }
   if (!result.state) throw Error('Account data is unavailable. Retry.');
   const saved = await commit(s => {
     if (s.cloud && s.cloud.account !== user) throw Error('Account changed during synchronization. Retry.');

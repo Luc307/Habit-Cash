@@ -1,4 +1,4 @@
-import type { Community, CompetitiveLocal, CourseEffect } from './competitive';
+import type { Community, CompetitiveLocal, CourseEffect, Player } from './competitive';
 
 export function pendingCompetitionResult(local: CompetitiveLocal | undefined): string | null {
   const snapshot = local?.snapshot;
@@ -46,4 +46,11 @@ export function competitionOutcome(community: Community, userId: string): string
   if (player.rank === 1) return community.players.some(other => other.id !== userId && !other.left && other.rank === 1)
     ? 'You tied for first place.' : 'You finished first.';
   return `You finished in place ${player.rank}.`;
+}
+
+// A round can have a placing without awarding a winner (fewer than two remain).
+export function competitionPlacement(community: Community, player: Player): number | null {
+  if (player.rank !== null) return player.rank;
+  if (community.status !== 'finished' || community.startsAt === null) return null;
+  return community.players.filter(other => !other.left && (player.left || other.progress > player.progress)).length + 1;
 }

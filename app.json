@@ -12,6 +12,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-notifications",
       "expo-sqlite",
       "expo-sharing",
       "expo-secure-store",
@@ -26,8 +27,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo for your account profile.",
-          "cameraPermission": false,
+          "photosPermission": "Choose a profile photo or upload evidence for your competitive objectives.",
+          "cameraPermission": "Take a photo as evidence for your competitive challenge.",
           "microphonePermission": false
         }
       ]

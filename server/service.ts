@@ -7,6 +7,7 @@ import { activeRun, dateAt, emptyState, replay, RULES, startRun, touch, validDat
 import { rawCompetitiveState, sampleCoursePoints } from '../src/domain/competitive';
 import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
+import { RankedService } from './ranked';
 
 type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
 type Personal = { state: State; linkedRun: string | null; initialized: boolean; blocked: string[]; effects: CourseEffect[] };
@@ -26,6 +27,7 @@ function points(state: State, at: number) { const run = state.runs.at(-1)!; retu
 
 export class CompetitiveService {
   readonly db: DatabaseSync;
+  readonly ranked: RankedService;
   constructor(path = ':memory:', readonly clock = Date.now) {
     this.db = new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
@@ -37,6 +39,7 @@ export class CompetitiveService {
       CREATE UNIQUE INDEX IF NOT EXISTS one_open_membership ON memberships(user) WHERE open=1;
       CREATE TABLE IF NOT EXISTS events(user TEXT NOT NULL, id TEXT NOT NULL, receipt TEXT NOT NULL, PRIMARY KEY(user,id));
       CREATE TABLE IF NOT EXISTS commands(user TEXT NOT NULL, id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(user,id));`);
+    this.ranked = new RankedService(this.db, this.clock);
     this.transaction(() => {
       const columns = this.db.prepare('PRAGMA table_info(accounts)').all() as { name: string }[];
       if (!columns.some(c => c.name === 'username')) this.db.exec('ALTER TABLE accounts ADD COLUMN username TEXT');
@@ -146,13 +149,7 @@ export class CompetitiveService {
     if (round?.status === 'active' && member?.left === null && member.course && member.run === origin.id) { apply(member.course); this.saveRound(round); }
   }
   effect(user: string, round: Round, reason: 'win' | 'leave', at: number) {
-    if (round.testing) {
-      const member = round.members.find(m => m.user === user), run = member?.course && activeRun(member.course);
-      if (reason === 'leave' && run && !(run.effects ?? []).some(effect => effect.id === `${round.id}:${user}:leave`)) {
-        (run.effects ??= []).push({ id: `${round.id}:${user}:leave`, at, factor: .9 });
-      }
-      return;
-    }
+    if (round.testing) return;
     const personal = this.personal(user); touch(personal.state, at, false);
     const run = activeRun(personal.state);
     const id = `${round.id}:${user}:${reason}`;
@@ -164,6 +161,7 @@ export class CompetitiveService {
     this.savePersonal(user, personal);
   }
   finalize() {
+    this.ranked.finalize();
     const now = this.clock();
     for (const row of this.db.prepare('SELECT json FROM communities').all() as { json: string }[]) {
       const round: Round = JSON.parse(row.json);
@@ -182,10 +180,12 @@ export class CompetitiveService {
       const profile = this.db.prepare("SELECT a.name,json_extract(d.json,'$.profilePicture') AS profilePicture,json_extract(d.json,'$.title') AS title FROM accounts a LEFT JOIN account_data d ON d.user=a.id WHERE a.id=?").get(member.user) as { name: string; title?: string; profilePicture?: string } | undefined;
       const until = Math.min(now, member.left ?? Infinity, round.endsAt ?? Infinity);
       const baseline = member.baseline ?? 100;
-      const value = member.course ? courseValue(member.course, until) : 0;
-      const raw = member.course && round.startsAt !== null ? [{ at: round.startsAt, value: baseline }, ...points(member.course, until).filter(p => p.at >= round.startsAt!)] : [];
+      // Old test rounds may contain a leave effect. Results exclude this round's placement effects.
+      const course = member.course && { ...member.course, runs: member.course.runs.map(run => ({ ...run, effects: run.effects?.filter(effect => !effect.id.startsWith(`${round.id}:`)) })) };
+      const value = course ? courseValue(course, until) : 0;
+      const raw = course && round.startsAt !== null ? [{ at: round.startsAt, value: baseline }, ...points(course, until).filter(p => p.at >= round.startsAt!)] : [];
       const sampled = sampleCoursePoints(raw);
-      return { id: member.user, styleIndex, name: profile?.name ?? (round.testing ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
+      return { id: member.user, rating: this.ranked.rating(member.user), styleIndex, name: profile?.name ?? (round.testing ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.left !== null && round.startsAt !== null ? member.rank ?? round.members.filter(other => other.left === null || other.left > member.left!).length + 1 : member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
     }).sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
     if (round.status === 'active') players.forEach(p => { if (!p.left) p.rank = players.filter(v => !v.left && v.progress > p.progress).length + 1; });
     const { members: _, ...details } = round; return { ...details, players };
@@ -194,7 +194,7 @@ export class CompetitiveService {
     const now = this.clock(), account = this.account(user), personal = this.personal(user), current = this.current(user);
     const history = (this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=0 ORDER BY rowid DESC LIMIT 20').all(user) as { community: string }[]).map(row => { const { members: _, ...round } = this.round(row.community); return { ...round, players: [] }; });
     const profile = this.db.prepare("SELECT json_extract(json,'$.title') AS title FROM account_data WHERE user=?").get(user) as { title?: string } | undefined;
-    return { user: { id: user, name: account.name, username: account.username, ...(profile?.title ? { title: profile.title } : {}) }, serverTime: now, community: current ? this.view(current, now) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
+    return { user: { id: user, name: account.name, username: account.username, rating: this.ranked.rating(user), ...(profile?.title ? { title: profile.title } : {}) }, serverTime: now, community: current ? this.view(current, now) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
   }
   result(user: string, community: unknown): Community {
     const round = this.round(text(community));
@@ -250,6 +250,7 @@ export class CompetitiveService {
         round.startsAt = now; round.endsAt = now + round.duration * 86400000; round.status = 'active';
       } else {
         if (member.left !== null || round.status === 'finished' || round.status === 'cancelled') return;
+        if (round.status === 'active') member.rank = round.members.filter(other => other.left === null).length;
         member.left = now;
         if (round.status === 'lobby' && round.creator === user) { round.status = 'cancelled'; this.db.prepare('UPDATE memberships SET open=0 WHERE community=?').run(round.id); }
         else { this.db.prepare('UPDATE memberships SET open=0 WHERE user=? AND community=?').run(user, round.id); if (round.status === 'active') this.effect(user, round, 'leave', now); }
@@ -316,6 +317,7 @@ export class CompetitiveService {
     return receipts;
   }
   deleteAccount(user: string) {
+    this.ranked.deleteAccount(user);
     const round = this.current(user);
     if (round) this.command(user, '/leave', { requestId: randomUUID(), community: round.id });
     const effects = this.personal(user).effects;

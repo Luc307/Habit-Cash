@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { competitionImpact, competitionOutcome, liveCompetitionResult, pendingCompetitionResult } from '../src/domain/competition-result';
+import { competitionImpact, competitionOutcome, competitionPlacement, liveCompetitionResult, pendingCompetitionResult } from '../src/domain/competition-result';
 import type { Community, CompetitiveLocal, Player } from '../src/domain/competitive';
 
 const player = (id: string, rank: number | null, left = false): Player => ({
@@ -70,4 +70,15 @@ test('finished results distinguish wins, ties, placements, departures and unrank
   assert.equal(competitionOutcome(round(player('you', null, true)), 'you'), 'You left this round.');
   assert.equal(competitionOutcome(round(player('you', null)), 'you'), 'No winner this round. Fewer than two players remained.');
   assert.equal(competitionOutcome(round(player('other', 1)), 'you'), 'Final standings');
+});
+
+
+test('no-winner rounds still display placements without granting a winner', () => {
+  const remaining = player('you', null), departed = player('other', 2, true);
+  const community = round(remaining, departed);
+  assert.equal(competitionPlacement(community, remaining), 1);
+  assert.equal(competitionPlacement(community, departed), 2);
+  assert.match(competitionOutcome(community, 'you'), /No winner/);
+  assert.equal(competitionImpact(community, 'you', []).amount, 0);
+  assert.equal(competitionPlacement({ ...community, status: 'lobby', startsAt: null }, remaining), null);
 });

@@ -9,7 +9,7 @@ import { useFeedback } from '../../components/feedback';
 import { useStore } from '../../data/store';
 import { activeRun, addDays, chartPoints, dateAt, done, dueAt, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
 import { GoalHint, GoalJourney } from '../../components/goal-journey';
-import { habitBoost } from '../../domain/milestone-rewards';
+import { sortActionItems } from '../../domain/item-order';
 
 export default function Home() {
   const { styles } = useTheme();
@@ -20,7 +20,7 @@ export default function Home() {
   if (!state) return <Screen />;
   const today = dateAt(now, state.zone), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
   const run = activeRun(state), last = run ?? state.runs.at(-1), result = last ? results[last.id] : null;
-  const pending = state.items.filter(item => {
+  const pending = sortActionItems(state.items.filter(item => {
     const version = versionAt(item.versions, date), completion = done(state, item, date);
     if (!version || (item.deleted && date >= today)) return false;
     if ((version.kind ?? item.kind) === 'quit') return !version.archived || completion?.date === date;
@@ -28,17 +28,7 @@ export default function Home() {
     if (completion) return completion.date === date;
     const due = dueAt(item, date);
     return !version.archived && (due ? due <= date : date <= today);
-  }).sort((a, b) => {
-    const av = versionAt(a.versions, date)!, bv = versionAt(b.versions, date)!;
-    const ak = av.kind ?? a.kind, bk = bv.kind ?? b.kind;
-    const priority = { task: 0, habit: 1, quit: 2 };
-    const percent = (item: typeof a, version: typeof av, kind: typeof ak) => {
-      if (kind === 'quit') return version.penalty ?? 5;
-      const completion = done(state, item, date);
-      return (version.reward ?? 5) + (kind === 'habit' && last ? habitBoost(state.milestoneRewards, last.id, completion?.at ?? now) : 0);
-    };
-    return priority[ak] - priority[bk] || percent(b, bv, bk) - percent(a, av, ak) || a.created - b.created;
-  });
+  }), state, now, date);
   const moveDay = (step: number) => { const next = addDays(date, step); setSelectedDate(next === today ? null : next); feedback('tap'); };
   const check = async (itemId: string) => {
     const item = state.items.find(i => i.id === itemId)!;

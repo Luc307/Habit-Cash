@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import type { Community } from '../domain/competitive';
-import { communityAxisLabel, communityChart, inspectCommunityChart, communityPercent, communityPrice, playerColors, playerLineStyle } from '../domain/community-chart';
+import { communityAxisLabel, communityChart, inspectCommunityChart, communityPercent, communityPrice, communityPlayerColor, playerLineStyle } from '../domain/community-chart';
 import { chartCurvePoint, timeTicks } from '../domain/chart-scale';
 import { money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
@@ -16,9 +16,8 @@ export function CompetitiveChart(props: CompetitiveChartProps) {
   return <PagerGestureBoundary><CompetitiveChartPlot {...props} /></PagerGestureBoundary>;
 }
 function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false }: CompetitiveChartProps) {
-  const { colors, styles } = useTheme();
-  const lineColors = playerColors.map(color => readableColor(color, colors.background));
-  const playerColor = (player: { id: string; styleIndex: number }) => player.id === localUserId ? colors.accent : lineColors[player.styleIndex];
+  const { colors, styles, isDark } = useTheme();
+  const playerColor = (player: Community['players'][number]) => readableColor(communityPlayerColor(community, player, localUserId, colors.accent, isDark), colors.background);
   const surface = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
   const [selection, setSelection] = useState<{ x: number; y: number; community: string } | null>(null);
   const [width, setWidth] = useState(280);
@@ -39,6 +38,7 @@ function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false
   });
   if (!chart) return <Copy>No confirmed chart history yet.</Copy>;
   const { left, right, top, bottom, ticks, start, end, series } = chart;
+  if (community.status === 'active' && series.every(player => player.points.every(point => point.at - (community.startsAt ?? point.at) < 60000 && Math.abs(point.index - 100) < .01))) return <Copy>Round started. Progress will appear here as players make progress.</Copy>;
   const nowX = Math.max(...series.map(player => player.mapped.at(-1)!.x));
   const xTicks = timeTicks(start, end, zone, right - left);
   const activeSelection = selection?.community === community.id ? selection : null;
@@ -75,7 +75,7 @@ function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false
             </G>
             <Circle cx={tip.x} cy={tip.y} r={8} fill={color} fillOpacity={.18} />
             <Circle cx={tip.x} cy={tip.y} r={4} fill={colors.background} stroke={color} strokeWidth={2} />
-            <SvgText x={tip.x - 10} y={tip.y - 10} textAnchor="end" fill={color} fontSize={11.25} fontWeight="700">{absolute ? communityPrice(tip.value) : communityPercent(tip.index - 100)}</SvgText>
+            {!activeSelection && <SvgText x={tip.x - 10} y={tip.y - 10} textAnchor="end" fill={color} fontSize={11.25} fontWeight="700">{absolute ? communityPrice(tip.value) : communityPercent(tip.index - 100)}</SvgText>}
           </G>;
         })}
         {at !== null && <Line x1={left + (at - start) / (end - start) * (right - left)} x2={left + (at - start) / (end - start) * (right - left)} y1={top} y2={bottom} stroke={colors.text} strokeDasharray="3 4" />}
@@ -84,7 +84,7 @@ function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false
           if (x > nowX - 64) return null;
           return <SvgText key={tick.at} x={x} y={234} textAnchor={x < left + 20 ? 'start' : 'middle'} fill={colors.secondary} fontSize={11}>{tick.label}</SvgText>;
         })}
-        <G accessibilityLabel="Now"><Line x1={nowX} x2={nowX} y1={bottom + 4} y2={bottom + 9} stroke={colors.mint} /><SvgText x={nowX} y={234} textAnchor="end" fill={colors.mint} fontSize={11} fontWeight="800" letterSpacing={1.8}>N:OW</SvgText></G>
+        <G accessibilityLabel={community.status === 'finished' ? 'Finish' : 'Now'}><Line x1={nowX} x2={nowX} y1={bottom + 4} y2={bottom + 9} stroke={colors.mint} /><SvgText x={nowX} y={234} textAnchor="end" fill={colors.mint} fontSize={11} fontWeight="800" letterSpacing={1.8}>{community.status === 'finished' ? 'END' : 'N:OW'}</SvgText></G>
       </Svg>
       {inspected.length > 0 && <View pointerEvents="none" nativeID="competitive-inspection" style={{ position: 'absolute', left: tooltipLeft, top: top + 6, width: tooltipWidth, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.divider, borderRadius: 10, zIndex: 2, padding: 10, gap: 8 }} accessibilityLiveRegion="polite">
         <Text style={[styles.small, { fontSize: 11 }]}>{new Date(at!).toLocaleString('en', { timeZone: zone })}</Text>

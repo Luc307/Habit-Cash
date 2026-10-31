@@ -101,6 +101,10 @@ test('one membership, creator-only start, idempotent leaving and closed-round re
     assert.equal(result.endsAt, f.now());
     assert.equal(result.status, 'finished');
     assert.equal(result.players.some(p => p.rank === 1), false);
+    const departed = result.players.find(p => p.id === f.a.user.id)!;
+    assert.equal(departed.rank, 2);
+    assert.ok(Math.abs(departed.value - before) < 1e-9);
+    assert.equal(departed.points.at(-1)!.value, departed.value);
   } finally { f.service.db.close(); }
 });
 
@@ -116,6 +120,9 @@ test('deadline freezes rank; winner bonus applies once; late offline upload cann
     assert.equal(final.players[0].rank, 1);
     assert.equal(result.effects.length, 1);
     assert.equal(result.effects[0].factor, 1.3);
+    const winner = final.players.find(player => player.id === f.a.user.id)!;
+    assert.equal(winner.points.at(-1)!.value, winner.value);
+    assert.ok(Math.abs(result.personalValue! - winner.value * 1.3) < 1e-9);
     const value = result.personalValue;
     f.service.transaction(() => f.service.finalize());
     assert.equal(f.service.snapshot(f.a.user.id).personalValue, value);
@@ -291,7 +298,9 @@ test('three players continue after one departure, then finish without a winner b
     const result = f.service.snapshot(c.user.id);
     assert.equal(result.community, null);
     assert.equal(result.latestResult!.endsAt, f.now());
-    assert.ok(result.latestResult!.players.every(player => player.rank === null));
+    assert.equal(result.latestResult!.players.find(player => player.id === f.a.user.id)!.rank, 3);
+    assert.equal(result.latestResult!.players.find(player => player.id === f.b.user.id)!.rank, 2);
+    assert.equal(result.latestResult!.players.find(player => player.id === c.user.id)!.rank, null);
     assert.equal(result.effects.length, 0);
     f.command(c.user.id, '/create', { name: 'Available again', duration: 1 });
     assert.equal(f.service.snapshot(c.user.id).community!.status, 'lobby');

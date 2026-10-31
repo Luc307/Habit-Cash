@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rankedTestFinish, rankedTestMatch, rankedTestProgress, rankedTestUpload } from '../src/domain/ranked-testing';
+import type { Completion } from '../src/domain/model';
+import { rankedCommunity } from '../src/domain/ranked-progress';
+test('ranked simulation uses habit percentages, preserves source and never changes real rating', () => {
+  const initial = rankedTestMatch('owner', 100, 1234);
+  let next = initial;
+  for (let i = 0; i < 5; i++) next = rankedTestProgress(next, 'owner');
+  assert.equal(initial.match!.players[0].score, 0);
+  assert.equal(next.match!.challenge, 'habits');
+  assert.equal(next.match!.players[0].score, 25);
+  const finished = rankedTestFinish(next);
+  assert.equal(finished.rating, 100);
+  assert.equal(finished.history[0].players[0].change, 30);
+  assert.equal(finished.history[0].players[0].rank, 1);
+  assert.equal(finished.match, null);
+});
+test('test evidence appears immediately, preserves completion time, credits once, and stays isolated', () => {
+  const initial = rankedTestProgress(rankedTestMatch('owner', 100, 1000), 'owner', 1100);
+  const completion: Completion = { id: 'completed-habit', item: 'habit', date: '2026-11-01', at: 1200, recordedAt: 1200, run: null, undone: null, reward: 12 };
+  const next = rankedTestUpload(initial, 'owner', completion, 'Read a chapter', 1500);
+  assert.equal(initial.match!.evidence.length, 0);
+  assert.equal(next.rating, 100);
+  assert.equal(next.match!.players[0].score, 17);
+  assert.equal(next.match!.evidence[0].completedAt, 1200);
+  assert.equal(next.match!.evidence[0].at, 1500);
+  assert.equal(next.match!.evidence[0].caption, 'Read a chapter');
+  assert.equal(rankedCommunity(next.match!, 1500).players[0].points.at(-1)!.value, 117);
+  const retry = rankedTestUpload(next, 'owner', completion, 'Read a chapter', 1600);
+  assert.equal(retry.match!.evidence.length, 1);
+  assert.equal(retry.match!.players[0].score, 17);
+  assert.throws(() => rankedTestUpload(initial, 'owner', { ...completion, undone: 1300 }, 'Undone', 1500), /Complete this objective/);
+  assert.throws(() => rankedTestUpload({ ...initial, match: { ...initial.match!, id: 'real-round' } }, 'owner', completion, 'Read', 1500), /test round/);
+});

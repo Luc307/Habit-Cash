@@ -385,8 +385,10 @@ export function opportunities(state: State, itemId: string, from: string, to: st
 }
 export function completionRows(state: State, itemId: string, today: string) {
   const item = state.items.find(i => i.id === itemId)!;
-  const created = dateAt(item.created, state.zone), windowStart = addDays(today, -27);
-  const first = created > windowStart ? created : windowStart;
+  const created = dateAt(item.created, state.zone);
+  const elapsed = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${created}T12:00:00Z`)) / 86400000);
+  // Keep the final week when advancing to the next three weeks.
+  const first = addDays(created, Math.max(0, Math.ceil((elapsed - 27) / 21)) * 21);
   const finish = quitFinishDate(item, state), windowEnd = addDays(first, 27), last = finish && finish < windowEnd ? finish : windowEnd;
   return opportunities(state, itemId, first, last).map(row => {
     const version = versionAt(item.versions, row.date);

@@ -16,7 +16,7 @@ export default function CommunityForm() {
   const submit = async (path: string, body: Record<string, unknown>) => {
     await account.perform(path, body);
   };
-  if (state?.competitive?.snapshot?.community || (action !== 'create' && action !== 'join')) return <Redirect href="/competitive" />;
+  if (state?.competitive?.snapshot?.community || (action !== 'create' && action !== 'join')) return <Redirect href="/communities" />;
   return <Screen back title={action === 'create' ? 'Create a community' : 'Join community'}>
     {action === 'create' ? <>
       <Field label="Name" maxLength={40} value={name} onChangeText={setName} />

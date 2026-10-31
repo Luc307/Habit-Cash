@@ -9,6 +9,7 @@ import { GlassSurface } from '../../components/glass-surface';
 import { SwipePager, type TabController } from '../../components/swipe-pager';
 import { useStore } from '../../data/store';
 import { useCompetitive } from '../../data/competitive';
+import { useRanked } from '../../data/ranked';
 import { liveCompetitionResult, pendingCompetitionResult } from '../../domain/competition-result';
 
 function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: Animated.Value }) {
@@ -19,6 +20,7 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
   const feedback = useFeedback();
   const { state: stored } = useStore();
   const account = useCompetitive();
+  const ranked = useRanked();
   const margin = Math.max(12, (width - 592) / 2);
   // Match the row's padding and gaps, including after viewport rotation.
   const tabWidth = (width - margin * 2 - 12 - (state.routes.length - 1) * 2) / state.routes.length;
@@ -34,21 +36,22 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, transform: [{ translateX: position }] }}><GlassSurface selected style={{ flex: 1, borderRadius: 30 }} /></Animated.View>
       {state.routes.map((route, index) => {
         const selected = index === state.index;
-        const title = ['Home', 'Habits', 'Tracking', 'Competitive'][index];
+        const title = ['Home', 'Habits', 'Tracking', 'Community', 'Competitive'][index];
         const tint = selected ? isDark ? '#91C6FF' : colors.accent : colors.secondary;
         return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={title} accessibilityState={{ selected }} aria-selected={selected}
           onPress={() => {
             feedback('tap');
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (event.defaultPrevented) return;
-            const result = route.name === 'competitive' && account.ready && account.signedIn ? pendingCompetitionResult(stored?.competitive) : null;
+            const result = route.name === 'communities' && account.ready && account.signedIn ? pendingCompetitionResult(stored?.competitive) : null;
             if (result) { router.push({ pathname: '/competition-finished', params: { id: result } }); return; }
             if (!selected) navigation.navigate(route.name, route.params);
           }}
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 60, borderRadius: 31, justifyContent: 'center', alignItems: 'center', gap: 5, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', opacity: pressed ? .75 : 1, overflow: 'hidden' })}>
           <Icon name={title} color={tint} size={23} />
-          <Text numberOfLines={1} style={{ color: tint, zIndex: 1, fontSize: width < 360 ? 10 : 12, fontWeight: '500' }}>{title}</Text>
+          {route.name === 'competitive' && ranked.snapshot?.unread && <View accessibilityLabel="1 unread competitive notification" style={{ position: 'absolute', top: 2, right: 5, width: 18, height: 18, borderRadius: 9, backgroundColor: '#C62828', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '700' }}>1</Text></View>}
+          <Text numberOfLines={1} style={{ color: tint, zIndex: 1, fontSize: width < 400 ? 10 : 12, fontWeight: '500' }}>{title}</Text>
         </Pressable>;
       })}
     </GlassSurface>
@@ -57,14 +60,14 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
 export default function TabLayout() {
   const controller = useTabsWithChildren({ children: <TabList>
     <TabTrigger name="index" href="/" /><TabTrigger name="habits" href="/habits" />
-    <TabTrigger name="tracking" href="/tracking" /><TabTrigger name="competitive" href="/competitive" />
+    <TabTrigger name="tracking" href="/tracking" /><TabTrigger name="communities" href="/communities" /><TabTrigger name="competitive" href="/competitive" />
   </TabList> });
   const { NavigationContent, state } = controller;
   const { state: stored } = useStore();
   const account = useCompetitive();
   const pathname = usePathname();
   const watchingRound = useRef<string | null>(null);
-  const competitiveVisible = state.routes[state.index]?.name === 'competitive' && pathname === '/competitive';
+  const competitiveVisible = state.routes[state.index]?.name === 'communities' && pathname === '/communities';
   const local = stored?.competitive;
   useEffect(() => {
     const visible = competitiveVisible && account.ready && account.signedIn;

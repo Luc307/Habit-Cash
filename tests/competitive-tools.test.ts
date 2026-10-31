@@ -95,7 +95,10 @@ test('test winners, ties and leaving never award or penalize the real account', 
     command('/leave');
     const departed = service.result(user, round).players.find(player => player.id === user)!;
     assert.equal(departed.left, true);
-    assert.equal(departed.value, 90);
+    assert.equal(departed.value, 100);
+    assert.equal(departed.progress, 0);
+    assert.equal(departed.rank, 2);
+    assert.ok(departed.points.every(point => point.value === 100));
     assert.equal(JSON.stringify(service.personal(user)), before);
     assert.equal(service.snapshot(user).linkedRun, null);
   } finally { service.db.close(); }

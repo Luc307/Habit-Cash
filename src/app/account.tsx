@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View 
 import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Button, Confirm, Copy, Field, Heading, Icon, Screen, useTheme } from '../components/ui';
+import { Divider, Button, Confirm, Copy, Field, Heading, Icon, Screen, useTheme } from '../components/ui';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { exportBackup } from '../data/files';
@@ -11,6 +11,7 @@ import { accountData } from '../domain/account';
 import { validUsername } from '../domain/username';
 import { validProfilePicture } from '../domain/profile-picture';
 import { useFeedback } from '../components/feedback';
+import { LeagueBadge } from '../components/league-badge';
 import { earnedGoals, GOALS } from '../domain/goals';
 
 export default function Account() {
@@ -58,7 +59,7 @@ export default function Account() {
     finally { setProcessingPhoto(false); }
   };
   const syncLabel = account.conflict ? 'Sync needs attention' : account.offline ? 'Offline' : state?.cloud?.syncedAt ? `Last synced\n${new Date(state.cloud.syncedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}` : 'Sync pending';
-  return <Screen title="Account" back fill>
+  return <Screen title="Account" back fill showAccount={false}>
     {!account.ready && <ActivityIndicator color={colors.mint} />}
     {account.signedIn && account.error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{account.error}</Copy><Copy small>Synchronization retries automatically when connected.</Copy></View> : null}
     {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View> : null}
@@ -86,7 +87,8 @@ export default function Account() {
         <Text style={[styles.small, { flex: 1 }]}>Habits, tasks and progress belong to this account.</Text>
         <Text accessibilityLabel={state?.cloud?.syncedAt && !account.offline && !account.conflict ? `Last synced ${new Date(state.cloud.syncedAt).toLocaleString('en-US')}` : syncLabel} style={[styles.small, accountStyles.sync]}>{syncLabel}</Text>
       </View>
-      <View style={{ gap: 8 }}><Heading>Titles</Heading><Copy small>Choose an earned title to show on the competitive page.</Copy>
+      <Divider tight /><LeagueBadge rating={user?.rating} large /><Divider tight />
+      <View style={{ gap: 8 }}><Heading>Titles</Heading><Copy small>Choose an earned title to show beside your name.</Copy>
         {GOALS.map(goal => { const earned = earnedTitles.includes(goal.title); return <Button key={goal.title} disabled={!earned || disabled} selected={state?.title === goal.title} onPress={() => { void act(s => { s.title = s.title === goal.title ? undefined : goal.title; }); }}>{earned ? goal.title : `🔒 ${goal.title} · $${goal.value}`}</Button>; })}
       </View>
       {account.conflict && <View style={{ gap: 12 }}>
@@ -101,7 +103,7 @@ export default function Account() {
         if (await account.resolve(confirmation)) setConfirmation(null);
       }}>{confirmation === 'device' ? 'Replace the account copy with this device’s habits and progress. Other devices will receive this version.' : 'Replace this device’s habits and progress with the latest account copy. Export a backup first to keep this device’s version.'}</Confirm>}
       {confirmation === 'logout' || confirmation === 'delete' ? <View style={{ gap: 8 }}>
-        <Text accessibilityLiveRegion="polite" style={styles.small}>{confirmation === 'logout' ? 'Sign out? Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : 'Delete your account permanently? This deletes your account and synced data. Server backups may retain a copy for up to 30 days. Other devices lose access when they reconnect, but keep offline data until it is deleted there. Leaving an active competition applies its 10% penalty. Export a backup first.'}</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.small}>{confirmation === 'logout' ? 'Sign out? Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : 'Delete your account permanently? This deletes your account and synced data. Server backups may retain a copy for up to 30 days. Other devices lose access when they reconnect, but keep offline data until it is deleted there. Leaving an active Community round applies its 10% penalty. Deleting your account cancels an active ranked match. Export a backup first.'}</Text>
         <View style={accountStyles.actions}>
           <Button quiet disabled={disabled} style={{ flex: 1, alignItems: 'center' }} onPress={() => setConfirmation(null)}>Cancel</Button>
           <Button disabled={disabled} textColor={colors.danger} style={accountStyles.deleteAccount} onPress={async () => {

@@ -57,9 +57,15 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
           service.finalize();
           if (request.method === 'GET' && path === '/me') return service.snapshot(user);
           if (request.method === 'GET' && path === '/account-data') return accounts.data(user);
+          if (request.method === 'GET' && path === '/ranked/me') return service.ranked.snapshot(user);
+          if (request.method === 'GET' && path.startsWith('/ranked/photo/')) return service.ranked.photo(user, path.slice('/ranked/photo/'.length));
           if (request.method !== 'POST') throw new ApiError('Endpoint not found.', 404);
+          if (path === '/ranked/claim') return service.ranked.claim(user);
+          if (['/ranked/queue', '/ranked/cancel', '/ranked/submit', '/ranked/vote', '/ranked/review', '/ranked/leave', '/ranked/seen', '/ranked/push-token'].includes(path)) {
+            service.ranked.command(user, path, body); return service.ranked.snapshot(user);
+          }
           if (path === '/dev-tools') return competitiveTestAction(service, user, body);
-          if (path === '/logout') { service.logout(token); response.setHeader('Set-Cookie', 'competitive=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); return {}; }
+          if (path === '/logout') { service.db.prepare('DELETE FROM ranked_push_tokens WHERE user=?').run(user); service.logout(token); response.setHeader('Set-Cookie', 'competitive=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); return {}; }
           if (path === '/account-data') return accounts.save(user, body);
           if (path === '/account-name') { accounts.rename(user, body.username); return service.snapshot(user); }
           if (path === '/delete-account') { const deleted = accounts.delete(user); response.setHeader('Set-Cookie', 'competitive=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); return deleted; }
@@ -71,13 +77,14 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
         });
       }
       response.end(JSON.stringify(result));
+      void service.ranked.sendNotifications();
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 500;
       if (status === 500) console.error(error);
       response.writeHead(status).end(JSON.stringify({ error: error instanceof ApiError ? error.message : 'Server could not complete this action. Please retry.' }));
     }
   });
-  const timer = setInterval(() => { try { service.transaction(() => service.finalize()); } catch (error) { console.error('Round finalization failed', error); } }, 15000);
+  const timer = setInterval(() => { try { service.transaction(() => service.finalize()); void service.ranked.sendNotifications(); } catch (error) { console.error('Round finalization failed', error); } }, 15000);
   timer.unref(); server.on('close', () => clearInterval(timer));
   return server;
 }

@@ -13,7 +13,8 @@ export function accountFingerprint(state: State): string {
   // Clock ticks and viewing another screen are not user edits.
   return JSON.stringify({ ...data, preferences: { sounds: state.preferences.sounds, haptics: state.preferences.haptics, categoryColors: state.preferences.categoryColors } });
 }
-export function syncDecision(local: State, remote: AccountData): 'upload' | 'download' | 'conflict' {
-  if (local.cloud?.dirty) return local.cloud.revision === remote.revision ? 'upload' : 'conflict';
+export function syncDecision(local: State, remote: AccountData): 'upload' | 'download' {
+  // The account copy takes priority when another device has changed it.
+  if (local.cloud?.dirty && local.cloud.revision === remote.revision) return 'upload';
   return 'download';
 }

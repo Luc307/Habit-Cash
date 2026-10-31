@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, AppState, Easing, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Community, CourseEffect } from '../domain/competitive';
-import { competitionImpact, competitionOutcome } from '../domain/competition-result';
+import { competitionImpact, competitionOutcome, competitionPlacement } from '../domain/competition-result';
+import { communityPlayerColor } from '../domain/community-chart';
 import { money } from '../domain/model';
 import { useFeedback } from './feedback';
 import { useReducedMotion } from './motion';
+import { LeagueBadge } from './league-badge';
 import { Button, Icon, useTheme } from './ui';
 
 const driver = Platform.OS !== 'web';
@@ -29,7 +31,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
   const player = community.players.find(player => player.id === userId);
   const winner = !!player && !player.left && player.rank === 1;
   const impact = competitionImpact(community, userId, effects);
-  const accent = winner ? isDark ? '#FFD980' : '#94600B' : colors.accent;
+  const accent = player ? communityPlayerColor(community, player, userId, colors.accent, isDark) : colors.accent;
   const standings = [...community.players].sort((a, b) => Number(a.left) - Number(b.left) || (a.rank ?? Infinity) - (b.rank ?? Infinity));
 
   useFocusEffect(useCallback(() => {
@@ -74,7 +76,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
           <Animated.Text accessibilityRole="header" style={[styles.heading, { textAlign: 'center' }, entrance(180)]}>{winner ? 'You won.' : player?.left ? 'Round left.' : 'Your finish.'}</Animated.Text>
           <Animated.View style={[scene.medal, entrance(340, 28, .88)]}>
             <Icon name={winner ? 'Competitive' : 'Finish'} size={64} color={accent} />
-            <Text style={[scene.rank, { color: accent }]}>{player?.left || !player?.rank ? '—' : `#${player.rank}`}</Text>
+            <Text style={[scene.rank, { color: accent }]}>{player && competitionPlacement(community, player) ? `#${competitionPlacement(community, player)}` : '\u2014'}</Text>
           </Animated.View>
           <Animated.View style={[{ alignItems: 'center', gap: 16 }, entrance(520)]}>
             <Text style={[styles.text, { textAlign: 'center' }]}>{competitionOutcome(community, userId)}</Text>
@@ -94,8 +96,8 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(980)]}>
           <Text accessibilityRole="header" style={styles.subheading}>Final standings</Text>
           {standings.map((entry, i) => <Animated.View key={entry.id} style={[scene.standing, entrance(1060 + Math.min(i, 5) * 70, 12)]}>
-            <Text style={[styles.buttonText, { color: entry.id === userId ? accent : colors.secondary, width: 36 }]}>{entry.rank ? `${entry.rank}.` : '—'}</Text>
-            <Text style={[styles.text, { flex: 1 }]}>{entry.name}{entry.id === userId ? ' (you)' : ''}{entry.left ? ' · Left' : ''}</Text>
+            <Text style={[styles.buttonText, { color: communityPlayerColor(community, entry, userId, colors.accent, isDark), width: 36 }]}>{competitionPlacement(community, entry) ? `${competitionPlacement(community, entry)}.` : '\u2014'}</Text>
+            <Text style={[styles.text, { flex: 1 }]}>{entry.name}{entry.id === userId ? ' (you)' : ''}{entry.left ? ' · Left' : ''}</Text><LeagueBadge rating={entry.rating} label={false} />
             <Text style={[styles.buttonText, { fontVariant: ['tabular-nums'] }]}>{entry.progress >= 0 ? '+' : ''}{entry.progress.toFixed(2)}%</Text>
           </Animated.View>)}
         </Animated.View>
@@ -117,6 +119,6 @@ const scene = StyleSheet.create({
   rank: { fontSize: 88, fontWeight: '800', letterSpacing: -2.6, fontVariant: ['tabular-nums'] },
   section: { borderTopWidth: 1, paddingTop: 24, gap: 14 },
   stock: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  standing: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   footer: { width: '100%', maxWidth: 624, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 14, paddingBottom: 28 },
 });

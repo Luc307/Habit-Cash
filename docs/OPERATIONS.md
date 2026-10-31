@@ -82,3 +82,17 @@ Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with 
 The balanced square-root loss curve adds `daily.curveFrom` to existing rules-v4 runs. New runs activate immediately. Existing active runs activate at the next local midnight after their first initialization in the updated app. The marker is preserved in backups, private account data, personal server courses, and active community courses. No database schema migration or destructive reset is required.
 
 Before activation, reverting the release preserves the existing daily calculations. After any run activates, use a release that understands this marker or ship a forward fix: an older release ignores it and would display the original formula for new days. Do not restore an older database just to change the formula, because that would discard actions recorded after the backup. Keep pre-deployment backups and require updated clients for consistent post-activation displays.
+
+
+## Ranked matches and evidence
+
+Ranked tables are additive and live in the existing private SQLite database, covered by the same backup and restore process. Existing Community data is unchanged. The API finalizes play, review deadlines and photo retention every 15 seconds and before authenticated reads and writes. Photos are stored privately in SQLite, never in the public web directory or account sync snapshots. Each account can upload at most three JPEG photos per match, each below the 1.5 MB encoded request limit. Images expire seven days after the scheduled review deadline; duplicate hashes remain. Account deletion removes that account's evidence and votes and cancels unfinished ranked matches.
+
+A completed match unlocks independent reviews. Participants cannot claim reviews from their own match. Claims last ten minutes. Unresolved flags cancel matches after the 12-hour review window without rating changes; no manual reviewer configuration is required. Watch cancellation rates during the pilot before expanding ranked play. Exact duplicate detection and a visible handwritten photo code are deterrents, not proof of authenticity.
+
+The camera permission change requires a new native development/release build. A web deployment does not update an already-installed native binary. Native camera and recovery checks still require physical iOS/Android devices.
+
+Rollback can select the previous release without deleting the additive ranked tables. The previous server does not advance ranked deadlines, so keep rollback short and use a forward fix if matches are active. Never restore an older database solely to undo this feature.
+
+
+Single-queue update: startup adds a caption column to evidence without changing existing rows, and merges queued reading/practice players into the daily queue while keeping their timestamps. Existing active matches retain their challenge IDs and instructions. New evidence requires a 3–80 character caption. Rating values and league thresholds remain unchanged; divisions are presentation milestones within each existing league.

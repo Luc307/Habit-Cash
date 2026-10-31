@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {} from 'react-native';
 import { syncAccount } from '../src/data/account-sync';
+import { NetworkError } from '../src/data/competitive-api';
 import { accountData, type AccountData } from '../src/domain/account';
 import { emptyState, initializeTracking, saveItem, type State } from '../src/domain/model';
 
@@ -33,27 +34,48 @@ test('new account adopts device data; clean second device restores account data 
   assert.equal(second.local().items[0].title, 'Read');
   assert.equal(second.local().cloud!.account, 'user-a');
 });
-test('conflicting offline edits are preserved until the user chooses an account or device copy', async () => {
+test('account data wins conflicting offline edits without a version prompt', async () => {
   const local = device('Offline change'); local.cloud = { account: 'user-a', revision: 1, dirty: true, syncedAt: 1 };
   const f = fixture(local, { revision: 2, state: accountData(device('Other device')) });
-  assert.equal(await f.sync(), false);
-  assert.equal(f.local().items[0].title, 'Offline change');
+  assert.equal(await f.sync(), true);
+  assert.equal(f.local().items[0].title, 'Other device');
   assert.equal(f.remote().state!.items[0].title, 'Other device');
-  assert.equal(await f.sync('device'), true);
-  assert.equal(f.remote().revision, 3);
-  assert.equal(f.remote().state!.items[0].title, 'Offline change');
+  assert.equal(f.remote().revision, 2);
+  assert.equal(f.local().cloud!.dirty, false);
+  await f.sync();
+  assert.equal(f.remote().revision, 2);
   const second = fixture(local, { revision: 4, state: accountData(device('Chosen account')) });
   assert.equal(await second.sync('account'), true);
   assert.equal(second.local().items[0].title, 'Chosen account');
   assert.equal(second.local().cloud!.dirty, false);
 });
-test('first login does not silently discard existing device habits or category changes', async () => {
+test('first login prioritizes an existing account over guest habits and categories', async () => {
   const remote = { revision: 5, state: device('Cloud habit') };
   const f = fixture(device('Guest habit'), remote);
-  assert.equal(await f.sync(), false);
-  assert.equal(f.local().items[0].title, 'Guest habit');
+  assert.equal(await f.sync(), true);
+  assert.equal(f.local().items[0].title, 'Cloud habit');
   const guest = device(); guest.categories[0].name = 'My category';
-  assert.equal(await fixture(guest, remote).sync(), false);
+  const categories = fixture(guest, remote);
+  assert.equal(await categories.sync(), true);
+  assert.equal(categories.local().categories[0].name, remote.state.categories[0].name);
+});
+
+test('a save from another device during upload restores the latest account copy', async () => {
+  let local = device('Local edit');
+  local.cloud = { account: 'user-a', revision: 1, dirty: true, syncedAt: 1 };
+  let reads = 0, writes = 0;
+  const remote = { revision: 2, state: device('Latest account') };
+  const request = async <T>(_path: string, _token: string | null, body?: unknown): Promise<T> => {
+    if (body) { writes++; throw new NetworkError('Revision changed', 409); }
+    return structuredClone(++reads === 1 ? { revision: 1, state: device('Earlier account') } : remote) as T;
+  };
+  const commit = async (change: (s: State) => void | State) => { const draft = structuredClone(local); local = change(draft) ?? draft; return true; };
+  assert.equal(await syncAccount('user-a', null, () => local, commit, undefined, request), true);
+  assert.equal(reads, 2);
+  assert.equal(writes, 1);
+  assert.equal(local.items[0].title, 'Latest account');
+  assert.equal(local.cloud!.revision, 2);
+  assert.equal(local.cloud!.dirty, false);
 });
 test('an edit saved during upload stays dirty and uploads on the next pass', async () => {
   const f = fixture(device('Before request'));

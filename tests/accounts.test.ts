@@ -159,7 +159,7 @@ test('two devices share habits and completions; stale writes and malformed data 
     assert.equal(syncDecision(state, first), 'download');
     state.cloud.dirty = true;
     assert.equal(syncDecision(state, first), 'upload');
-    assert.equal(syncDecision(state, { ...first, revision: 2 }), 'conflict');
+    assert.equal(syncDecision(state, { ...first, revision: 2 }), 'download');
 
     f.service.transaction(() => f.accounts.delete(user.id));
     assert.equal(f.accounts.data(user.id).state, null);

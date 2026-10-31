@@ -5,12 +5,15 @@ import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import type { Community } from '../domain/competitive';
 import { activeRun, money } from '../domain/model';
+import { competitionPlacement } from '../domain/competition-result';
 import { timeLeft } from '../domain/time-left';
-import { CompetitiveChart, playerColors } from './competitive-chart';
+import { CompetitiveChart } from './competitive-chart';
+import { communityPlayerColor } from '../domain/community-chart';
+import { LeagueBadge } from './league-badge';
 import { Button, Confirm, Copy, Icon, useTheme } from './ui';
 
 export function CommunityPanel({ community }: { community: Community }) {
-  const { colors, styles } = useTheme();
+  const { colors, styles, isDark } = useTheme();
   const panelStyles = createPanelStyles(colors);
   const account = useCompetitive(), { state, now, busy: saving, update } = useStore();
   const [confirm, setConfirm] = useState<'attach' | 'leave' | null>(null), [copied, setCopied] = useState(false), [copyError, setCopyError] = useState('');
@@ -43,7 +46,7 @@ export function CommunityPanel({ community }: { community: Community }) {
       const isYou = player.id === snapshot?.user.id;
       const photo = player.profilePicture;
       return <View key={player.id} style={panelStyles.player}>
-        <View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4 }}><Text style={styles.buttonText}>{!lobby && player.rank ? `${player.rank}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text>{player.title && <View style={{ borderWidth: 1, borderColor: colors.mint, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '100%' }}><Text style={[styles.small, { color: colors.mint, fontWeight: '700' }]}>{player.title}</Text></View>}{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: isYou ? colors.accent : playerColors[player.styleIndex % playerColors.length] }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
+        <View style={{ flex: 1, gap: 10 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 10 }}><Text style={styles.buttonText}>{!lobby && competitionPlacement(community, player) ? `${competitionPlacement(community, player)}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text><LeagueBadge rating={player.rating} />{player.title && <View style={{ borderWidth: 1, borderColor: colors.mint, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '100%' }}><Text style={[styles.small, { color: colors.mint, fontWeight: '700' }]}>{player.title}</Text></View>}{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: communityPlayerColor(community, player, snapshot?.user.id, colors.accent, isDark) }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
         <View style={{ alignItems: 'flex-end' }}>{isYou ? <Text style={styles.buttonText}>(you)</Text> : photo ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: photo }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }]}><Icon name="Account" /></View>}</View>
       </View>;
     })}</View>
@@ -69,7 +72,7 @@ export function CommunityPanel({ community }: { community: Community }) {
 const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   name: { color: colors.text, fontSize: 37.4, fontWeight: '800', textAlign: 'center', letterSpacing: -1, marginTop: 6 },
   playersTitle: { color: colors.text, fontSize: 30.6, fontWeight: '800', letterSpacing: -.8 },
-  player: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 68, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  player: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 84, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.divider },
   photo: { width: 44, height: 44, borderRadius: 22 },
   action: { flex: 1, alignItems: 'center', minHeight: 76, paddingHorizontal: 12 },
 });
