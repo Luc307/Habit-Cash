@@ -17,8 +17,10 @@ const revealDuration = 2100;
 const revealFrames = Array.from({ length: 31 }, (_, i) => i / 30);
 const revealCurve = revealFrames.map(Easing.out(Easing.cubic));
 
-export function CompetitionCutscene({ community, userId, effects, onFinish, children }: {
+export function CompetitionCutscene({ community, userId, effects, onFinish, children, rating, eloChanges }: {
   community: Community; userId: string; effects: CourseEffect[]; onFinish: () => Promise<boolean>; children?: ReactNode;
+  rating?: { before: number; after: number; change: number; testing: boolean };
+  eloChanges?: Record<string, number>;
 }) {
   const { colors, styles, isDark } = useTheme();
   const reduced = useReducedMotion();
@@ -84,22 +86,35 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
           </Animated.View>
         </View>
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(740)]}>
-          <Text accessibilityRole="header" style={styles.subheading}>Stock change</Text>
-          <Text style={[styles.heading, { marginTop: 0, color: impact.amount < 0 ? colors.danger : accent }]}>{impact.title}</Text>
-          {impact.before !== null && impact.after !== null && <View style={scene.stock}>
-            <View style={{ flex: 1, gap: 5 }}><Text style={styles.small}>Before effect</Text><Text style={styles.subheading}>{money(impact.before)}</Text></View>
+          <Text accessibilityRole="header" style={styles.subheading}>{rating ? 'League change' : 'Stock change'}</Text>
+          <Text style={[styles.heading, { marginTop: 0, color: (rating?.change ?? impact.amount) < 0 ? colors.danger : accent }]}>{rating ? `${rating.change > 0 ? '+' : ''}${rating.change} Elo` : impact.title}</Text>
+          {(rating || (impact.before !== null && impact.after !== null)) && <View style={scene.stock}>
+            <View style={{ flex: 1, gap: 5 }}><Text style={styles.small}>{rating ? 'Before match' : 'Before effect'}</Text><Text style={styles.subheading}>{rating ? `${rating.before} Elo` : money(impact.before!)}</Text></View>
             <Icon name="Chevron" color={colors.secondary} />
-            <View style={{ flex: 1, gap: 5, alignItems: 'flex-end' }}><Text style={styles.small}>After effect</Text><Text style={styles.subheading}>{money(impact.after)}</Text></View>
+            <View style={{ flex: 1, gap: 5, alignItems: 'flex-end' }}><Text style={styles.small}>{rating ? 'After match' : 'After effect'}</Text><Text style={styles.subheading}>{rating ? `${rating.after} Elo` : money(impact.after!)}</Text></View>
           </View>}
-          <Text style={styles.text}>{impact.detail}</Text>
+          {rating && <LeagueBadge rating={rating.after} />}
+          <Text style={styles.text}>{rating ? rating.testing ? 'Simulated match. Your saved Elo and stock are unchanged.' : 'Final Elo after the review window. Your personal stock is unchanged.' : impact.detail}</Text>
         </Animated.View>
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(980)]}>
           <Text accessibilityRole="header" style={styles.subheading}>Final standings</Text>
-          {standings.map((entry, i) => <Animated.View key={entry.id} style={[scene.standing, entrance(1060 + Math.min(i, 5) * 70, 12)]}>
-            <Text style={[styles.buttonText, { color: communityPlayerColor(community, entry, userId, colors.accent, isDark), width: 36 }]}>{competitionPlacement(community, entry) ? `${competitionPlacement(community, entry)}.` : '\u2014'}</Text>
-            <Text style={[styles.text, { flex: 1 }]}>{entry.name}{entry.id === userId ? ' (you)' : ''}{entry.left ? ' · Left' : ''}</Text><LeagueBadge rating={entry.rating} label={false} />
-            <Text style={[styles.buttonText, { fontVariant: ['tabular-nums'] }]}>{entry.progress >= 0 ? '+' : ''}{entry.progress.toFixed(2)}%</Text>
-          </Animated.View>)}
+          <View style={scene.standing}>
+            <Text style={[styles.small, scene.playerCell]}>Player</Text>
+            <Text style={[styles.small, scene.progressCell]}>Progress</Text>
+            <Text style={[styles.small, scene.rewardCell]}>{rating ? 'Elo change' : 'Reward'}</Text>
+          </View>
+          {standings.map((entry, i) => {
+            const reward = rating ? eloChanges?.[entry.id] ?? 0 : entry.left ? -10 : entry.rank === 1 ? 30 : 0;
+            const rewardColor = reward > 0 ? isDark ? '#80E0A7' : '#18743C' : reward < 0 ? colors.danger : colors.secondary;
+            return <Animated.View key={entry.id} style={[scene.standing, entrance(1060 + Math.min(i, 5) * 70, 12)]}>
+              <View style={[scene.playerCell, { gap: 6 }]}>
+                <Text style={styles.text}><Text style={{ color: communityPlayerColor(community, entry, userId, colors.accent, isDark) }}>{competitionPlacement(community, entry) ? `${competitionPlacement(community, entry)}. ` : '\u2014 '}</Text>{entry.name}{entry.id === userId ? ' (you)' : ''}{entry.left ? ' · Left' : ''}</Text>
+                <LeagueBadge rating={entry.rating} label={false} />
+              </View>
+              <Text style={[styles.buttonText, scene.progressCell]}>{entry.progress >= 0 ? '+' : ''}{entry.progress.toFixed(2)}%</Text>
+              <Text style={[styles.buttonText, scene.rewardCell, { color: rewardColor }]}>{reward > 0 ? '+' : ''}{reward}{rating ? ' Elo' : '%'}</Text>
+            </Animated.View>;
+          })}
         </Animated.View>
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(1500)]}>{children}</Animated.View>
       </ScrollView>
@@ -119,6 +134,9 @@ const scene = StyleSheet.create({
   rank: { fontSize: 88, fontWeight: '800', letterSpacing: -2.6, fontVariant: ['tabular-nums'] },
   section: { borderTopWidth: 1, paddingTop: 24, gap: 14 },
   stock: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  standing: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
+  playerCell: { flex: 1, minWidth: 0 },
+  progressCell: { flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  rewardCell: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   footer: { width: '100%', maxWidth: 624, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 14, paddingBottom: 28 },
 });

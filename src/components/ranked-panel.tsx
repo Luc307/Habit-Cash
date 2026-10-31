@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Animated, Easing, Image, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useCompetitive } from '../data/competitive';
@@ -17,6 +17,8 @@ import { RankedDevTools } from './ranked-dev-tools';
 import { rankedTestMatch, rankedTestProgress, rankedTestFinish, rankedTestUpload } from '../domain/ranked-testing';
 import { useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
+import { CompetitionCutscene } from './competition-cutscene';
+import { pendingRankedResult, rankedResultRating } from '../domain/ranked-result';
 
 async function preparePhoto(asset: ImagePickerAsset) {
   if (!asset.width || !asset.height) throw Error('This photo could not be opened. Try again.');
@@ -32,10 +34,13 @@ async function preparePhoto(asset: ImagePickerAsset) {
 }
 
 export function RankedPanel() {
-  const { styles, colors } = useTheme(), account = useCompetitive(), { state } = useStore();
+  const { styles, colors } = useTheme(), account = useCompetitive(), { state, update } = useStore();
   const ranked = useRanked();
   const [testSnapshot, setTestSnapshot] = useState<RankedSnapshot | null>(null);
   const [testPhotos, setTestPhotos] = useState<Record<string, string>>({});
+  const [testResultDismissed, setTestResultDismissed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const snapshot = testSnapshot ?? ranked.snapshot;
   const [journey, setJourney] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -54,6 +59,15 @@ export function RankedPanel() {
     return () => clearInterval(timer);
   }, [serverTime]));
   const match = snapshot?.match, me = match?.players.find(player => player.id === owner);
+  const result = pendingRankedResult(snapshot, testSnapshot ? testResultDismissed ? ['ranked:private-test'] : [] : state?.competitive?.dismissedResults);
+  const exitResult = async () => {
+    if (!result || !owner) return false;
+    if (testSnapshot) { setTestResultDismissed(true); return true; }
+    return update(s => {
+      if (s.competitive?.account !== owner) return;
+      s.competitive.dismissedResults = [...new Set([...(s.competitive.dismissedResults ?? []), `ranked:${result.id}`])];
+    });
+  };
   const disabled = ranked.busy || processing || account.offline || !account.ready;
   const objectives = state && match ? rankedObjectives(state, match, now) : [];
   const selectedObjective = objectives.find(row => row.completion?.id === selected);
@@ -138,7 +152,12 @@ export function RankedPanel() {
       {feed.slice(0, feedCount).map(evidence => <EvidencePost key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} match={match} owner={owner} disabled={disabled || !!me?.left || now >= match.reviewEndsAt} onFlag={() => { void act('/ranked/vote', { evidence: evidence.id, valid: !!evidence.flagged }); }} />)}
       {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
     </> : <FindMatchButton disabled={disabled} searching={!!snapshot.queue} onPress={() => { if (!snapshot.queue) void ranked.enableNotifications(); void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue'); }} />}
-    <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} onCreate={() => { if (owner) { setTestPhotos({}); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setDraft(null); setSelected(null); setNotice(''); }} />
+    <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setDraft(null); setSelected(null); setNotice(''); }} />
+    {focused && result && owner && <Modal visible presentationStyle="fullScreen" animationType="none" onRequestClose={() => { void exitResult(); }}>
+      <CompetitionCutscene key={result.id} community={rankedCommunity(result, result.reviewEndsAt)} userId={owner} effects={[]} rating={rankedResultRating(snapshot, owner, !!testSnapshot)} eloChanges={Object.fromEntries(result.players.map(player => [player.id, player.change ?? 0]))} onFinish={exitResult}>
+        <CompetitiveChart community={rankedCommunity(result, result.reviewEndsAt)} zone={state?.zone || 'UTC'} localUserId={owner} growthOnly />
+      </CompetitionCutscene>
+    </Modal>}
     {journey && <LeagueJourney rating={snapshot.rating} onClose={() => setJourney(false)}>
       {snapshot.history.length > 0 && <View style={{ gap: 14 }}><Divider tight /><Text style={styles.subheading}>Recent matches</Text>{snapshot.history.map(result => {
         const player = result.players.find(p => p.id === owner);
