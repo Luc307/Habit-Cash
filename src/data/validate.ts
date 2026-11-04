@@ -15,6 +15,11 @@ export function parseBackup(text: string): State {
   for (const key of ['items', 'categories', 'plans', 'runs', 'completions']) if (!Array.isArray(s[key]) || s[key].length > 100000) fail();
   if (!s.categories.length) fail();
   for (const key of ['items', 'categories', 'runs', 'completions']) if (!unique(s[key])) fail();
+  if (s.dayBoundaryFrom !== undefined && (!time(s.dayBoundaryFrom) || s.dayBoundaryFrom !== 0 && s.dayBoundaryFrom !== dayStart(dateAt(s.dayBoundaryFrom, s.zone, Infinity), s.zone, Infinity))) fail();
+  const boundaryFrom = s.dayBoundaryFrom ?? Infinity;
+  const startOf = (date: string) => dayStart(date, s.zone, boundaryFrom);
+  // An upgrade preserves the stored final midnight endpoint before the 04:00 bridge.
+  const validEnd = (date: string, end: number) => end === startOf(addDays(date, 1)) || end === boundaryFrom && end === dayStart(addDays(date, 1), s.zone, Infinity);
   const versions = (rows: any[], check: (row: any) => boolean) => Array.isArray(rows) && rows.length > 0 && rows.every((v, i) => validDate(v.from) && (!i || rows[i - 1].from < v.from) && check(v));
   for (const c of s.categories) if (!string(c.name) || c.name.trim().length > 80 || !versions(c.versions, v => AXES.includes(v.axis))) fail();
   const categoryIds = new Set(s.categories.map((c: any) => c.id));
@@ -26,11 +31,13 @@ export function parseBackup(text: string): State {
     if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || [2, 3, 4].includes(r.rules.version) && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
     if (r.daily !== undefined) {
       if (!time(r.daily.from) || r.daily.from < r.start || r.daily.from > s.lastSeen || !Array.isArray(r.daily.days) || r.daily.days.length > 100000) fail();
-      if (r.daily.curveFrom !== undefined && (!time(r.daily.curveFrom) || r.daily.curveFrom < r.daily.from || r.daily.curveFrom !== r.daily.from && r.daily.curveFrom !== dayStart(dateAt(r.daily.curveFrom, s.zone), s.zone))) fail();
+      if (r.daily.curveFrom !== undefined && (!time(r.daily.curveFrom) || r.daily.curveFrom < r.daily.from || r.daily.curveFrom !== r.daily.from && r.daily.curveFrom !== startOf(dateAt(r.daily.curveFrom, s.zone, boundaryFrom)) && r.daily.curveFrom !== boundaryFrom)) fail();
+      if (r.daily.movementFrom !== undefined && (!time(r.daily.movementFrom) || r.daily.movementFrom < r.daily.from || r.daily.movementFrom !== r.daily.from && r.daily.movementFrom !== startOf(dateAt(r.daily.movementFrom, s.zone, boundaryFrom)))) fail();
       if (r.daily.excluded !== undefined && (!Array.isArray(r.daily.excluded) || r.daily.excluded.some((id: unknown) => !s.completions.some((c: any) => c.id === id && c.run === r.id && c.at === r.daily.from)))) fail();
       const dates = new Set();
       for (const d of r.daily.days) {
-        if (!validDate(d.date) || dates.has(d.date) || d.start !== Math.max(dayStart(d.date, s.zone), r.daily.from) || d.end !== dayStart(addDays(d.date, 1), s.zone) || d.start >= d.end || d.start > s.lastSeen || !Number.isFinite(d.base) || d.base < 0 || !Array.isArray(d.revisions) || !d.revisions.length || d.revisions.length > 100000 || d.revisions[0].at !== d.start) fail();
+        if (!validDate(d.date) || dates.has(d.date) || d.start !== Math.max(startOf(d.date), r.daily.from) || !validEnd(d.date, d.end) || d.start >= d.end || d.start > s.lastSeen || !Number.isFinite(d.base) || d.base < 0 || !Array.isArray(d.revisions) || !d.revisions.length || d.revisions.length > 100000 || d.revisions[0].at !== d.start) fail();
+        if (d.settledAt !== undefined && (d.settledAt !== boundaryFrom || d.settledAt <= d.start || d.settledAt >= d.end)) fail();
         dates.add(d.date);
         for (let j = 0; j < d.revisions.length; j++) {
           const revision = d.revisions[j];
@@ -38,13 +45,13 @@ export function parseBackup(text: string): State {
         }
       }
     }
-    if (r.effects !== undefined && (!Array.isArray(r.effects) || !unique(r.effects) || r.effects.some((e: any) => !time(e.at) || e.at < r.start || ![.9, 1.3].includes(e.factor)))) fail();
+    if (r.effects !== undefined && (!Array.isArray(r.effects) || !unique(r.effects) || r.effects.some((e: any) => !time(e.at) || e.at < r.start || typeof e.factor !== 'number' || !Number.isFinite(e.factor) || e.factor < .9 || e.factor > 1.3))) fail();
     previousEnd = r.ended ?? Infinity;
   }
   const runIds = new Set(s.runs.map((r: any) => r.id));
   const seen = new Set<string>();
   for (const c of s.completions) {
-    if ((c.recordedAt !== undefined && (!time(c.recordedAt) || c.recordedAt < c.at || c.recordedAt > s.lastSeen)) || (c.rewardUnit !== undefined && c.rewardUnit !== 'percent') || (c.kind !== undefined && !['habit', 'task', 'quit'].includes(c.kind)) || (c.quitOutcome !== undefined && (c.kind !== 'quit' || !['relapse', 'milestone'].includes(c.quitOutcome) || c.rewardUnit !== 'percent' || !validPercent(c.quitOutcome === 'relapse' ? -c.reward : c.reward))) || (c.reward !== undefined && !(c.kind === 'quit' ? typeof c.reward === 'number' && Number.isFinite(c.reward) && Math.abs(c.reward) <= 100 : [5, 12, 20].includes(c.reward))) || !itemIds.has(c.item) || !validDate(c.date) || !time(c.at) || c.date !== dateAt(c.at, s.zone) || (c.undone !== null && (!time(c.undone) || c.undone < c.at || c.undone > s.lastSeen)) || (c.run !== null && !runIds.has(c.run))) fail();
+    if ((c.recordedAt !== undefined && (!time(c.recordedAt) || c.recordedAt < c.at || c.recordedAt > s.lastSeen)) || (c.rewardUnit !== undefined && c.rewardUnit !== 'percent') || (c.kind !== undefined && !['habit', 'task', 'quit'].includes(c.kind)) || (c.quitOutcome !== undefined && (c.kind !== 'quit' || !['relapse', 'milestone'].includes(c.quitOutcome) || c.rewardUnit !== 'percent' || !validPercent(c.quitOutcome === 'relapse' ? -c.reward : c.reward))) || (c.reward !== undefined && !(c.kind === 'quit' ? typeof c.reward === 'number' && Number.isFinite(c.reward) && Math.abs(c.reward) <= 100 : [5, 12, 20].includes(c.reward))) || !itemIds.has(c.item) || !validDate(c.date) || !time(c.at) || c.date !== dateAt(c.at, s.zone, boundaryFrom) || (c.undone !== null && (!time(c.undone) || c.undone < c.at || c.undone > s.lastSeen)) || (c.run !== null && !runIds.has(c.run))) fail();
     if (!c.undone) { const item = s.items.find((i: any) => i.id === c.item); const key = `${c.item}/${(c.kind ?? item.kind) === 'task' ? 'task' : c.date}/${c.quitOutcome ?? ''}`; if (seen.has(key)) fail(); seen.add(key); }
     const runIndex = s.runs.findIndex((r: any) => r.id === c.run), run = s.runs[runIndex];
     // Undo can reveal a zero before a later recorded completion. Keep that audit record with zero gain.
@@ -52,7 +59,7 @@ export function parseBackup(text: string): State {
   }
   const planDates = new Set<string>();
   for (const p of s.plans) {
-    if (!validDate(p.date) || planDates.has(p.date) || p.zone !== s.zone || !time(p.start) || !time(p.end) || p.start !== dayStart(p.date, s.zone) || p.end !== dayStart(addDays(p.date, 1), s.zone) || !Array.isArray(p.entries)) fail();
+    if (!validDate(p.date) || planDates.has(p.date) || p.zone !== s.zone || !time(p.start) || !time(p.end) || p.start !== startOf(p.date) || !validEnd(p.date, p.end) || !Array.isArray(p.entries)) fail();
     planDates.add(p.date); const ids = new Set();
     for (const e of p.entries) {
       const item = s.items.find((i: any) => i.id === e.item), version: any = item && versionAt(item.versions, p.date);
@@ -70,5 +77,5 @@ export function parseBackup(text: string): State {
   if (s.chartTheme !== undefined && !GOALS.some(goal => goal.value === s.chartTheme)) fail();
   if (s.title !== undefined && !GOALS.some(goal => goal.title === s.title)) fail();
   // Whitelist persisted user data: imported purchase/consent flags never enter the app.
-  return { ...(s.profilePicture ? { profilePicture: s.profilePicture } : {}), ...(s.title ? { title: s.title } : {}), ...(s.chartTheme !== undefined ? { chartTheme: s.chartTheme } : {}), ...(s.milestoneRewards ? { milestoneRewards: s.milestoneRewards } : {}), schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { ...(s.preferences?.appearance !== undefined ? { appearance: s.preferences.appearance } : {}), habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all', ...(s.preferences?.sounds !== undefined ? { sounds: s.preferences.sounds } : {}), ...(s.preferences?.haptics !== undefined ? { haptics: s.preferences.haptics } : {}), ...(s.preferences?.categoryColors ? { categoryColors: s.preferences.categoryColors } : {}) } };
+  return { ...(s.dayBoundaryFrom !== undefined ? { dayBoundaryFrom: s.dayBoundaryFrom } : {}), ...(s.profilePicture ? { profilePicture: s.profilePicture } : {}), ...(s.title ? { title: s.title } : {}), ...(s.chartTheme !== undefined ? { chartTheme: s.chartTheme } : {}), ...(s.milestoneRewards ? { milestoneRewards: s.milestoneRewards } : {}), schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { ...(s.preferences?.appearance !== undefined ? { appearance: s.preferences.appearance } : {}), habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all', ...(s.preferences?.sounds !== undefined ? { sounds: s.preferences.sounds } : {}), ...(s.preferences?.haptics !== undefined ? { haptics: s.preferences.haptics } : {}), ...(s.preferences?.categoryColors ? { categoryColors: s.preferences.categoryColors } : {}) } };
 }

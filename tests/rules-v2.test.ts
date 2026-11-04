@@ -61,7 +61,7 @@ test('upgrading an active legacy run preserves its value and recorded gains', ()
   const before = replay(state, START + HOUR)[run.id].value;
   upgradeRules(state, START + HOUR);
   assert.equal(replay(state, START + HOUR)[run.id].value, before);
-  assert.ok(Math.abs(replay(state, Date.parse('2026-10-18T00:00:00Z'))[run.id].value - before * .95) < 1e-9);
+  assert.ok(Math.abs(replay(state, Date.parse('2026-10-18T04:00:00Z'))[run.id].value - before * .95) < 1e-9);
   assert.equal(replay(state, START + 2 * HOUR)[run.id].gains[state.completions[0].id], 6);
   assert.equal(parseBackup(JSON.stringify(state)).runs[0].upgradedAt, START + HOUR);
 });

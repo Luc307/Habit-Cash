@@ -96,3 +96,12 @@ Rollback can select the previous release without deleting the additive ranked ta
 
 
 Single-queue update: startup adds a caption column to evidence without changing existing rows, and merges queued reading/practice players into the daily queue while keeping their timestamps. Existing active matches retain their challenge IDs and instructions. New evidence requires a 3–80 character caption. Rating values and league thresholds remain unchanged; divisions are presentation milestones within each existing league.
+
+
+## 04:00 planning day and daily intro
+
+New data uses 04:00 in the saved planning time zone for habits, tasks, streaks, Quit milestones and daily loss budgets. Travel does not change that zone. `dayBoundaryFrom: 0` enables this from the start. Missing markers identify older midnight-based data. Initialization settles that history first, then saves the next local midnight as the switch marker. That final old day remains open until 04:00; its stored budget keeps its original settlement in `settledAt`, preserving all earlier chart movements. The bridge adds no loss unless the user changes its reward budget. Later days settle at 04:00, including daylight-saving changes.
+
+`daily.movementFrom` enables stronger irregular short-term swings on the next planning day for existing runs, immediately for new runs. The daily percentage formula stays unchanged. Both calendar and movement markers survive backups, account sync and server courses. Event sync publishes the validated plan before checking early-morning completion receipts. Use updated clients on every device; older releases do not understand these markers.
+
+`introDay` is saved on the device before playback. The first opening of a planning day plays the full intro. Reopening after at least four hours away also plays it. The device keeps the last close time locally. Staying open through 04:00 does not interrupt the user with an intro. Account downloads, sign-out and backup imports preserve the local claim; it is excluded from cloud data and upload fingerprints.

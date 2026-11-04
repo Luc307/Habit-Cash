@@ -71,7 +71,7 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
           if (path === '/delete-account') { const deleted = accounts.delete(user); response.setHeader('Set-Cookie', 'competitive=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); return deleted; }
           if (path === '/result') return service.result(user, body.community);
           if (path === '/preview') return service.preview(body.code);
-          if (path === '/sync') return { receipts: service.sync(user, body.events), snapshot: service.snapshot(user) };
+          if (path === '/sync') return { receipts: service.sync(user, body.events, body.planning), snapshot: service.snapshot(user) };
           if (!['/link', '/create', '/join', '/start', '/leave'].includes(path)) throw new ApiError('Endpoint not found.', 404);
           service.command(user, path, body); return service.snapshot(user);
         });

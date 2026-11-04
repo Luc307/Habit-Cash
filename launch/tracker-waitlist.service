@@ -1,0 +1,19 @@
+[Unit]
+Description=2027 Tracker beta waitlist
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=tracker-waitlist
+StateDirectoryMode=0700
+Environment=WAITLIST_DB=/var/lib/tracker-waitlist/signups.sqlite
+ExecStart=/usr/bin/env node /opt/tracker-waitlist/server.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -30,10 +30,12 @@ export class AccountService {
     let state;
     try { state = accountData(parseBackup(JSON.stringify(input.state))); }
     catch { throw new ApiError('Account data is invalid. Your saved account data has not changed.'); }
+    if (current.state?.dayBoundaryFrom !== undefined && state.dayBoundaryFrom !== current.state.dayBoundaryFrom) throw new ApiError('Update the app on this device before syncing daily plans.', 409);
     // Older clients may omit the activation date. Keep the canonical date for
     // the same daily budget so uploads cannot rewrite the formula's history.
     for (const run of state.runs) {
       const previous = current.state?.runs.find(previous => previous.id === run.id);
+      if (run.daily && previous?.daily?.movementFrom !== undefined && previous.daily.from === run.daily.from) run.daily.movementFrom = previous.daily.movementFrom;
       if (run.daily && previous?.daily?.curveFrom !== undefined && previous.daily.from === run.daily.from) run.daily.curveFrom = previous.daily.curveFrom;
     }
     const revision = current.revision + 1;

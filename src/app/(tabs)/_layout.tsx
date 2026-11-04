@@ -33,12 +33,13 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
   if (keyboard) return null;
   return <View style={{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 38, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #285B9B24' }}>
     <GlassSurface style={{ borderRadius: 38, padding: 6, flexDirection: 'row', gap: 2 }}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, transform: [{ translateX: position }] }}><GlassSurface selected style={{ flex: 1, borderRadius: 30 }} /></Animated.View>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, borderRadius: 30, borderCurve: 'continuous', backgroundColor: colors.selected, transform: [{ translateX: position }] }} />
       {state.routes.map((route, index) => {
         const selected = index === state.index;
         const title = ['Home', 'Habits', 'Tracking', 'Community', 'Competitive'][index];
         const tint = selected ? isDark ? '#91C6FF' : colors.accent : colors.secondary;
-        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={title} accessibilityState={{ selected }} aria-selected={selected}
+        const unread = route.name === 'competitive' && ranked.snapshot?.unread;
+        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={unread ? 'Competitive, 1 unread notification' : title} accessibilityState={{ selected }} aria-selected={selected}
           onPress={() => {
             feedback('tap');
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -50,8 +51,8 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 60, borderRadius: 31, justifyContent: 'center', alignItems: 'center', gap: 5, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', opacity: pressed ? .75 : 1, overflow: 'hidden' })}>
           <Icon name={title} color={tint} size={23} />
-          {route.name === 'competitive' && ranked.snapshot?.unread && <View accessibilityLabel="1 unread competitive notification" style={{ position: 'absolute', top: 2, right: 5, width: 18, height: 18, borderRadius: 9, backgroundColor: '#C62828', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '700' }}>1</Text></View>}
-          <Text numberOfLines={1} style={{ color: tint, zIndex: 1, fontSize: width < 400 ? 10 : 12, fontWeight: '500' }}>{title}</Text>
+          {unread && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, width: 18, height: 18, borderRadius: 9, backgroundColor: '#C62828', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '700' }}>1</Text></View>}
+          <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: tint, zIndex: 1, fontSize: tabWidth < 56 ? 9 : width < 400 ? 10 : 12, fontWeight: '500' }}>{title}</Text>
         </Pressable>;
       })}
     </GlassSurface>

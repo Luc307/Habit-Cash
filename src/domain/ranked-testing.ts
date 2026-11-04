@@ -1,12 +1,26 @@
 import { DAILY_CHALLENGE, RANKED_DAY, REVIEW_WINDOW, ratingChange, type RankedSnapshot } from './ranked';
-import type { Completion } from './model';
+import { dateAt, type Completion, type State } from './model';
+
+// Replay today's objectives locally, preserving older history and future real actions.
+export function rankedTestState(state: State, match: NonNullable<RankedSnapshot['match']>, completions: Completion[]): State {
+  const date = dateAt(match.startsAt, state.zone || 'UTC', state.dayBoundaryFrom ?? Infinity);
+  return { ...state, completions: [...state.completions.filter(c => c.date !== date || (c.recordedAt ?? c.at) >= match.startsAt || c.quitOutcome !== undefined), ...completions] };
+}
+
+export function rankedTestStart(snapshot: RankedSnapshot, now: number): RankedSnapshot {
+  const next = structuredClone(snapshot), match = next.match;
+  if (match?.id === 'private-test' && match.status === 'active' && now < match.startsAt) {
+    match.startsAt = now; match.endsAt = now + RANKED_DAY; match.reviewEndsAt = match.endsAt + REVIEW_WINDOW;
+  }
+  return next;
+}
 
 export function rankedTestMatch(owner: string, rating: number, now: number): RankedSnapshot {
   return { rating, queue: null, history: [], match: { id: 'private-test', challenge: DAILY_CHALLENGE.id, status: 'active', startsAt: now, endsAt: now + RANKED_DAY, reviewEndsAt: now + RANKED_DAY + REVIEW_WINDOW, evidence: [], movements: [], players: [owner, 'test-alex', 'test-sam'].map((id, index) => ({ id, name: ['You', 'Test Alex', 'Test Sam'][index], rating, code: 'TEST', left: false, score: 0, rank: null, change: null })) } };
 }
 export function rankedTestProgress(snapshot: RankedSnapshot, user: string, at = Date.now()): RankedSnapshot {
   const next = structuredClone(snapshot), player = next.match?.players.find(player => player.id === user);
-  if (next.match?.status === 'active' && player) {
+  if (next.match?.status === 'active' && at >= next.match.startsAt && player) {
     player.score += 5;
     (next.match.movements ??= []).push({ user, at: Math.min(next.match.endsAt, Math.max(next.match.startsAt, at)), amount: 5 });
   }
@@ -14,7 +28,7 @@ export function rankedTestProgress(snapshot: RankedSnapshot, user: string, at = 
 }
 export function rankedTestUpload(snapshot: RankedSnapshot, user: string, completion: Completion, caption: string, at: number): RankedSnapshot {
   const next = structuredClone(snapshot), match = next.match, player = match?.players.find(player => player.id === user);
-  if (!match || match.id !== 'private-test' || match.status !== 'active' || !player || player.left || at >= match.endsAt) throw Error('This test round no longer accepts photos.');
+  if (!match || match.id !== 'private-test' || match.status !== 'active' || !player || player.left || at < match.startsAt || at >= match.endsAt) throw Error('This test round no longer accepts photos.');
   if (completion.undone !== null || completion.quitOutcome === 'relapse' || (completion.reward ?? 5) <= 0 || completion.at < match.startsAt || (completion.recordedAt ?? completion.at) < match.startsAt || (completion.recordedAt ?? completion.at) > at) throw Error('Complete this objective during the test round first.');
   if (match.evidence.some(e => e.user === user && e.completion === completion.id)) return next;
   const reward = completion.reward ?? 5;

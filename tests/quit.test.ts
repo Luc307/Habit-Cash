@@ -4,7 +4,7 @@ import { complete, done, emptyState, attributes, opportunities, archiveItem, sav
 import { parseBackup } from '../src/data/validate';
 import { captureCourseEvents, localRunOffer } from '../src/domain/competitive';
 import { CompetitiveService } from '../server/service';
-const START = Date.parse('2026-10-19T00:00:00Z'), DAY = 86400000;
+const START = Date.parse('2026-10-19T04:00:00Z'), DAY = 86400000;
 function setup(quitDays = 2, reward = 10, penalty = 15) {
   const state = emptyState(); state.zone = 'UTC';
   saveItem(state, { title: 'Stop smoking', kind: 'quit', category: 'body', days: [0, 1, 2, 3, 4, 5, 6], due: null, quitDays, reward, penalty }, START);
@@ -25,7 +25,7 @@ test('Quit checkbox records one daily relapse penalty; undo restores stock', () 
   assert.equal(replay(state, START)[state.runs[0].id].value, 100);
 });
 
-test('clean-day reward waits for midnight, expires the objective, and stays idempotent offline and after reload', () => {
+test('clean-day reward waits for 04:00, expires the objective, and stays idempotent offline and after reload', () => {
   const state = setup(), item = state.items[0];
   touch(state, START + 2 * DAY - 1); assert.equal(milestones(state).length, 0);
   touch(state, START + 2 * DAY); assert.equal(milestones(state).length, 1);

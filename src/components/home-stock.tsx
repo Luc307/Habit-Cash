@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, Text } from 'react-native';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { money } from '../domain/model';
 import { stockFrame, stockTransition } from '../domain/stock-transition';
 import { Chart, type Point } from './charts';
 import { useReducedMotion } from './motion';
-import { Divider, useTheme } from './ui';
+import { Icon, useTheme } from './ui';
 
 export function HomeStock({ points, value, zone, nextGoal, onOpen }: { points: Point[]; value: number; zone: string; nextGoal?: number; onOpen: () => void }) {
-  const { colors, styles } = useTheme();
+  const { colors, styles, isDark } = useTheme();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(320);
   const [frame, setFrame] = useState(() => stockFrame(points, value));
@@ -27,11 +27,20 @@ export function HomeStock({ points, value, zone, nextGoal, onOpen }: { points: P
     animation.start(({ finished }) => { if (finished) publish(target); });
     return () => { progress.removeListener(listener); animation.stop(); };
   }, [signature, reduced]);
-  return <>
-    <Text accessibilityRole="header" accessibilityLabel={money(value)} onLayout={event => setWidth(event.nativeEvent.layout.width)} adjustsFontSizeToFit numberOfLines={1} style={[styles.title, { fontWeight: '700', fontSize: Math.min(66, width / (money(value).length * .64)), marginRight: 0, letterSpacing: -2, fontVariant: ['tabular-nums'] }]}>{money(frame.value).replace('$ ', '$')}</Text>
-    <Divider />
-    <Pressable accessibilityRole="button" accessibilityLabel="Open stock goals and chart" onPress={onOpen}>
-      <Chart accent={colors.accent} points={frame.points} scale={frame} zone={zone} nowLabel goals={nextGoal === undefined ? [] : [{ value: nextGoal, title: '' }]} goalLabels={false} />
-    </Pressable>
-  </>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. Open stock goals and chart`} onPress={onOpen}
+    style={({ pressed }) => [styles.tile, {
+      padding: 16, borderWidth: 0, borderCurve: 'continuous',
+      boxShadow: isDark ? '0 8px 24px #00000040' : '0 8px 24px #162A4014',
+      backgroundColor: pressed ? colors.selected : colors.surface,
+    }]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.small}>Stock value</Text>
+        <Text onLayout={event => setWidth(event.nativeEvent.layout.width)} adjustsFontSizeToFit numberOfLines={1}
+          style={[styles.title, { fontSize: Math.min(66, width / (money(value).length * .64)), letterSpacing: -2, fontVariant: ['tabular-nums'] }]}>{money(frame.value).replace('$ ', '$')}</Text>
+      </View>
+      <Icon name="Chevron" color={colors.secondary} size={18} />
+    </View>
+    <Chart accent={colors.accent} points={frame.points} scale={frame} zone={zone} nowLabel goals={nextGoal === undefined ? [] : [{ value: nextGoal, title: '' }]} goalLabels={false} />
+  </Pressable>;
 }

@@ -41,7 +41,7 @@ export async function syncAccount(user: string, token: string | null, current: (
       s.cloud = { ...baseline, syncedAt: Date.now() };
       return;
     }
-    return { ...result.state!, preferences: { ...s.preferences, sounds: result.state!.preferences.sounds, haptics: result.state!.preferences.haptics, categoryColors: result.state!.preferences.categoryColors }, competitive: s.competitive, cloud: { account: user, revision: result.revision, dirty: false, syncedAt: Date.now() } };
+    return { ...result.state!, introDay: s.introDay, introClosedAt: s.introClosedAt, preferences: { ...s.preferences, sounds: result.state!.preferences.sounds, haptics: result.state!.preferences.haptics, categoryColors: result.state!.preferences.categoryColors }, competitive: s.competitive, cloud: { account: user, revision: result.revision, dirty: false, syncedAt: Date.now() } };
   });
   if (!saved) throw Error('Could not save synchronized data on this device. Retry.');
   return true;

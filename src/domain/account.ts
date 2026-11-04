@@ -5,7 +5,7 @@ export type AccountData = { state: State | null; revision: number };
 
 // Session data and competitive outboxes belong to this device, never the cloud copy.
 export function accountData(state: State): State {
-  const { competitive: _, cloud: __, ...data } = state;
+  const { competitive: _, cloud: __, introDay: ___, introClosedAt: ____, ...data } = state;
   return data;
 }
 export function accountFingerprint(state: State): string {

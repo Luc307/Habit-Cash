@@ -18,7 +18,7 @@ export default function Home() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [journey, setJourney] = useState(false);
   if (!state) return <Screen />;
-  const today = dateAt(now, state.zone), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
+  const today = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
   const run = activeRun(state), last = run ?? state.runs.at(-1), result = last ? results[last.id] : null;
   const pending = sortActionItems(state.items.filter(item => {
     const version = versionAt(item.versions, date), completion = done(state, item, date);

@@ -75,3 +75,8 @@ node scripts/generate-auto-loss-chart.mjs
 ```
 
 The generator uses the application's `automaticLossPercent` function directly, so the SVG's curves and example amounts match the implementation.
+
+
+### 04:00 day boundary and movement update
+
+Planning days now run from 04:00 to 04:00 in the saved planning time zone. New runs use this immediately. Existing data keeps its recorded midnight history and transitions prospectively; see OPERATIONS.md for the four-hour bridge. Short-term movement combines seeded slow swings with sharper independent shocks. Reopening and offline replay reproduce the same path, while each complete day still settles to the exact percentage above. Existing runs enable the new movement on the next planning day.

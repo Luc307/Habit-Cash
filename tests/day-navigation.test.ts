@@ -49,7 +49,7 @@ test('historical schedules and prices survive edits, archives, deletion and DST'
   deleteItem(state, item.id, now);
   const completion = toggleCompletion(state, item.id, now, date)!;
   assert.equal(completion.reward, 12);
-  assert.equal(completion.at, Date.parse('2026-10-25T22:59:59.999Z'));
+  assert.equal(completion.at, Date.parse('2026-10-26T02:59:59.999Z'));
   assert.equal(attributes(state, date).Mind.completed, 1);
   assert.equal(parseBackup(JSON.stringify(state)).completions.length, 1);
   assert.throws(() => complete(state, item.id, now, '2026-10-23'), /did not exist/);

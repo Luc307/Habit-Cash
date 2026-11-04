@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Animated, Easing, Image, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { useRanked } from '../data/ranked';
-import { CHALLENGES, type EvidencePhoto, type RankedEvidence, type RankedMatch, type RankedSnapshot } from '../domain/ranked';
+import { CHALLENGES, rankedStart, type EvidencePhoto, type RankedEvidence, type RankedMatch, type RankedSnapshot } from '../domain/ranked';
 import { rankedCommunity, rankedObjectives } from '../domain/ranked-progress';
-import { timeLeft } from '../domain/time-left';
+import { complete, done, versionAt, type Completion } from '../domain/model';
+import { categoryStyle } from '../domain/categories';
+import { CategoryIcon } from './action-card';
+import { readableColor } from './color';
 import { Button, Copy, Divider, Icon, useTheme } from './ui';
 import { LeagueBadge } from './league-badge';
 import { LeagueJourney, LeagueOverview } from './league-journey';
 import { CompetitiveChart } from './competitive-chart';
 import { RankedDevTools } from './ranked-dev-tools';
-import { rankedTestMatch, rankedTestProgress, rankedTestFinish, rankedTestUpload } from '../domain/ranked-testing';
+import { rankedTestMatch, rankedTestProgress, rankedTestFinish, rankedTestUpload, rankedTestState, rankedTestStart } from '../domain/ranked-testing';
 import { useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { CompetitionCutscene } from './competition-cutscene';
@@ -34,9 +38,11 @@ async function preparePhoto(asset: ImagePickerAsset) {
 }
 
 export function RankedPanel() {
-  const { styles, colors } = useTheme(), account = useCompetitive(), { state, update } = useStore();
+  const { styles, colors } = useTheme(), account = useCompetitive(), { state, update, act: saveObjective } = useStore();
   const ranked = useRanked();
   const [testSnapshot, setTestSnapshot] = useState<RankedSnapshot | null>(null);
+  const uploadLock = useRef(false);
+  const [testCompletions, setTestCompletions] = useState<Completion[]>([]);
   const [testPhotos, setTestPhotos] = useState<Record<string, string>>({});
   const [testResultDismissed, setTestResultDismissed] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -44,20 +50,22 @@ export function RankedPanel() {
   const snapshot = testSnapshot ?? ranked.snapshot;
   const [journey, setJourney] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ match: string; slot: number; completion?: string; caption: string; photo: string } | null>(null);
+  const [draft, setDraft] = useState<{ match: string; slot: number; completion?: string; item?: string; date?: string; caption: string; photo: string } | null>(null);
   const [processing, setProcessing] = useState(false), [notice, setNotice] = useState('');
   const [feedCount, setFeedCount] = useState(10);
   const owner = account.signedIn ? state?.competitive?.account : undefined;
   const ownerRef = useRef(owner);
   useEffect(() => { ownerRef.current = owner; }, [owner]);
   const serverTime = state?.competitive?.snapshot?.serverTime;
+  const clock = useRef({ at: 0, receivedAt: 0 });
+  useEffect(() => { clock.current = { at: serverTime ?? Date.now(), receivedAt: Date.now() }; }, [serverTime]);
   const [now, setNow] = useState(() => serverTime ?? Date.now());
   useFocusEffect(useCallback(() => {
-    const receivedAt = Date.now(), start = serverTime ?? receivedAt;
-    setNow(start);
-    const timer = setInterval(() => setNow(start + Date.now() - receivedAt), 1000);
+    const tick = () => setNow(clock.current.at + Date.now() - clock.current.receivedAt);
+    tick();
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [serverTime]));
+  }, []));
   const match = snapshot?.match, me = match?.players.find(player => player.id === owner);
   const result = pendingRankedResult(snapshot, testSnapshot ? testResultDismissed ? ['ranked:private-test'] : [] : state?.competitive?.dismissedResults);
   const exitResult = async () => {
@@ -69,15 +77,17 @@ export function RankedPanel() {
     });
   };
   const disabled = ranked.busy || processing || account.offline || !account.ready;
-  const objectives = state && match ? rankedObjectives(state, match, now) : [];
-  const selectedObjective = objectives.find(row => row.completion?.id === selected);
-  const canUpload = match?.status === 'active' && !me?.left && now < match.endsAt;
+  const objectiveState = state && testSnapshot?.match ? rankedTestState(state, testSnapshot.match, testCompletions) : state;
+  const objectives = objectiveState && match ? rankedObjectives(objectiveState, match, Math.max(now, objectiveState.lastSeen)) : [];
+  const selectedObjective = objectives.find(row => row.key === selected);
+  const lobby = !!match && now < match.startsAt;
+  const canUpload = match?.status === 'active' && !me?.left && !lobby && now < match.endsAt;
   const slot = match ? Math.max(0, ...match.evidence.filter(item => item.user === owner).map(item => item.slot)) + 1 : 1;
   const act = async (path: string, body: Record<string, unknown> = {}) => {
     if (!testSnapshot) return ranked.act(path, body);
     if (path === '/ranked/submit' && owner && typeof body.photo === 'string') {
       try {
-        const completion = state?.completions.find(c => c.id === body.completion);
+        const completion = objectiveState?.completions.find(c => c.id === body.completion);
         if (!completion) throw Error('This completion is no longer available.');
         const next = rankedTestUpload(testSnapshot, owner, completion, String(body.caption ?? ''), now);
         const evidence = next.match!.evidence.find(e => e.user === owner && e.completion === completion.id)!;
@@ -100,62 +110,98 @@ export function RankedPanel() {
       const result = await (camera ? launchCameraAsync(options) : launchImageLibraryAsync(options));
       if (result.canceled) return;
       const photo = await preparePhoto(result.assets[0]);
-      if (ownerRef.current === expected) setDraft({ match: match.id, slot, completion: selected ?? undefined, caption: selectedObjective?.item.title ?? 'Completed objective', photo });
+      if (ownerRef.current === expected) setDraft({ match: match.id, slot, completion: selectedObjective?.completion?.id, item: selectedObjective?.item.id, date: selectedObjective?.date, caption: selectedObjective?.item.title ?? 'Completed objective', photo });
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not open this photo. Try again.'); }
     finally { setProcessing(false); }
+  };
+  const uploadEvidence = async () => {
+    if (!draft || !match || !canUpload || disabled) return;
+    if (uploadLock.current) return;
+    uploadLock.current = true; setProcessing(true); setNotice('');
+    try {
+      let completion = draft.completion;
+      if (!completion && draft.item && draft.date) {
+        let saved: Completion | undefined;
+        if (testSnapshot && objectiveState) {
+          const local = structuredClone(objectiveState);
+          saved = complete(local, draft.item, now, draft.date) ?? done(local, local.items.find(item => item.id === draft.item)!, draft.date);
+          if (saved) {
+            const next = rankedTestUpload(testSnapshot, owner!, saved, draft.caption, now);
+            const evidence = next.match!.evidence.find(e => e.completion === saved!.id)!;
+            setTestPhotos(current => ({ ...current, [evidence.id]: draft.photo }));
+            setTestCompletions(current => [...current, saved!]);
+            setTestSnapshot(next); setDraft(null); setSelected(null);
+          }
+          return;
+        }
+        if (!await saveObjective((s, at) => {
+          if (at < match.startsAt || at >= match.endsAt) throw Error('This round no longer accepts photos.');
+          const item = s.items.find(item => item.id === draft.item);
+          if (!item) throw Error('Objective no longer exists.');
+          saved = complete(s, item.id, at, draft.date) ?? done(s, item, draft.date!);
+        })) { setNotice('Could not complete this objective. Try again.'); return; }
+        completion = saved?.id;
+      }
+      if (!testSnapshot && !await account.refresh()) { setNotice('Objective completed. Evidence is still waiting to upload. Retry when progress has synced.'); return; }
+      if (await act('/ranked/submit', { ...draft, completion, requestId: `photo:${draft.match}:${owner}:${completion ?? draft.slot}` })) { setDraft(null); setSelected(null); }
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Upload failed. Try again.'); }
+    finally { uploadLock.current = false; setProcessing(false); }
   };
   if (!snapshot) return <View style={{ gap: 16 }}>{ranked.error ? <><Copy>{ranked.error}</Copy><Button onPress={() => { void ranked.refresh(); }}>Retry</Button></> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}</View>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
   return <View style={{ gap: match ? 20 : 32 }}>
     {!match && <LeagueOverview rating={snapshot.rating} onPress={() => setJourney(true)} />}
-    {(ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
-    {notice ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
-    {ranked.error ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
+    {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
+    {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
+    {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
     {match ? <>
-      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.heading, { textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{timeLeft((match.status === 'review' ? match.reviewEndsAt : match.endsAt) - now)}{match.status === 'review' ? ' to flag' : ''}</Text>
+      {lobby ? <View style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Round starts in</Text>
+        <Text accessibilityLabel={`${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts`} style={[styles.heading, { fontSize: 48, textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{countdown(match.startsAt - now)}</Text>
+        <Text style={[styles.small, { textAlign: 'center' }]}>Starting {stamp(match.startsAt)}</Text>
+      </View> : <Text style={[styles.text, { textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{match.status === 'review' ? 'Flagging ends' : 'Ending'} {stamp(match.status === 'review' ? match.reviewEndsAt : match.endsAt)} · {new Intl.NumberFormat().format(Math.max(0, Math.ceil(((match.status === 'review' ? match.reviewEndsAt : match.endsAt) - now) / 3600000)))} hours left</Text>}
       <Divider tight />
-      <CompetitiveChart community={rankedCommunity(match, now)} zone={state?.zone || 'UTC'} localUserId={owner} growthOnly />
-      <Text accessibilityRole="header" style={styles.heading}>Leaderboard</Text>
+      {!lobby && <CompetitiveChart community={rankedCommunity(match, now)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />}
+      <Text accessibilityRole="header" style={styles.subheading}>{lobby ? 'Players' : 'Leaderboard'}</Text>
       <View>{match.players.map((player, index) => <View key={player.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12, borderBottomWidth: index < match.players.length - 1 ? 1 : 0, borderBottomColor: colors.divider }}>
-        <Text style={styles.buttonText}>{player.rank ?? 1 + match.players.filter(other => other.score > player.score).length}.</Text>
-        <View style={{ flex: 1, gap: 5 }}><Text style={styles.buttonText}>{player.name}{player.id === owner ? ' · You' : ''}{player.left ? ' · Left' : ''}</Text><LeagueBadge rating={player.rating} /></View>
-        <Text style={[styles.subheading, { fontVariant: ['tabular-nums'] }]}>+{player.score}%</Text>
+        <Text style={styles.buttonText}>{lobby ? index + 1 : player.rank ?? 1 + match.players.filter(other => other.score > player.score).length}.</Text>
+        <View style={{ flex: 1, gap: 5 }}><Text style={styles.buttonText}>{player.name}{player.id === owner && player.name !== 'You' ? ' · You' : ''}{player.left ? ' · Left' : ''}</Text><LeagueBadge rating={player.rating} /></View>
+        {!lobby && <Text style={[styles.subheading, { fontVariant: ['tabular-nums'] }]}>+{player.score}%</Text>}
       </View>)}</View>
-      <Text accessibilityRole="header" style={[styles.subheading, { marginTop: 24 }]}>Your objectives</Text>
-      <Copy small>Complete objectives normally. Upload a photo here to earn competition progress. Photos and objective names are shared with both opponents.</Copy>
-      {!objectives.length && <Copy small>Your completed objectives will appear here.</Copy>}
-      {objectives.map(({ item, completion }, index) => {
-        const evidence = match.evidence.find(e => e.user === owner && e.completion === completion.id);
-        return <View key={completion.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 8, borderBottomWidth: index < objectives.length - 1 ? 1 : 0, borderBottomColor: colors.divider, opacity: evidence ? .45 : 1 }}>
-          <Text style={[styles.buttonText, { flex: 1 }]}>{item.title}</Text>
-          <Text style={styles.small}>{stamp(completion.recordedAt ?? completion.at, false)}</Text>
-          {evidence ? <EvidenceImage key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} thumbnail /> : <Pressable accessibilityRole="button" accessibilityLabel={`Photo options for ${item.title}`} accessibilityState={{ disabled: disabled || !canUpload, expanded: selected === completion.id }} disabled={disabled || !canUpload} onPress={() => { setSelected(completion.id); setDraft(null); }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: canUpload ? 1 : .4 }}><Icon name="Camera" /></Pressable>}
+      {!lobby && <>
+      <Divider tight />
+      <Text accessibilityRole="header" style={styles.subheading}>Your objectives</Text>
+      <Copy small>Photos earn competition progress and share the objective name with both opponents. Uploading also completes an unchecked objective.</Copy>
+      {!objectives.length && <Copy small>Add a habit or task on the Habits page to see objectives here.</Copy>}
+      {objectives.map(({ key, date, item, completion, blocked }) => {
+        const evidence = completion && match.evidence.find(e => e.user === owner && e.completion === completion.id);
+        const version = versionAt(item.versions, date), category = categoryStyle(state?.categories.find(c => c.id === version?.category));
+        const tint = version?.color ?? state?.preferences.categoryColors?.[category.id] ?? category.color;
+        const ink = readableColor(tint, colors.surface), active = !!completion;
+        const status = blocked ?? (evidence ? evidence.status === 'rejected' ? 'Flagged · Credit removed' : 'Counts in competition' : completion ? 'Completed · Photo needed' : 'Not completed');
+        return <View key={key} style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: active ? tint : colors.divider }]}>
+          <View style={{ opacity: active ? 1 : .4 }}><CategoryIcon categoryId={version?.category ?? category.id} tint={active ? tint : colors.secondary} /></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Text style={[styles.buttonText, { color: active ? colors.text : colors.secondary }]}>{item.title}</Text>
+            <Text style={styles.small}>{(version?.kind ?? item.kind) === 'habit' ? 'Habit' : (version?.kind ?? item.kind) === 'quit' ? 'Quit milestone' : 'Task'}</Text>
+            <Text style={[styles.small, { color: evidence?.status === 'accepted' ? ink : colors.secondary }]}>{status}</Text>
+          </View>
+          <Text style={[styles.buttonText, { color: active ? ink : colors.secondary }]}>+{completion?.reward ?? version?.reward ?? 5}%</Text>
+          {evidence ? <EvidenceImage key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} thumbnail /> : <Pressable accessibilityRole="button" accessibilityLabel={`Photo options for ${item.title}, ${status}`} accessibilityState={{ disabled: disabled || !canUpload || !!blocked, expanded: selected === key }} disabled={disabled || !canUpload || !!blocked} onPress={() => { setSelected(key); setDraft(null); setNotice(''); }} style={{ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: canUpload && !blocked ? 1 : .4 }}><Icon name="Camera" color={active ? ink : colors.secondary} /></Pressable>}
         </View>;
       })}
-      {selected && canUpload && !draft && <View style={{ gap: 12 }}>
-        <Text style={styles.buttonText}>{selectedObjective?.item.title ?? 'Photo evidence'}</Text>
-        {match.challenge !== 'habits' && <Copy small>Include photo code {me?.code}-{slot}.</Copy>}
-        <View style={{ flexDirection: 'row', gap: 10 }}><Button style={{ flex: 1 }} disabled={disabled} onPress={() => { void capture(true); }}>Take photo</Button><Button style={{ flex: 1 }} disabled={disabled} onPress={() => { void capture(false); }}>Upload photo</Button></View>
-        <Button quiet disabled={disabled} onPress={() => setSelected(null)}>Cancel</Button>
-      </View>}
-      {draft?.match === match.id && <View style={{ gap: 12 }}>
-        <Image accessibilityLabel="Your evidence preview" source={{ uri: draft.photo }} style={{ width: '100%', height: 280, borderRadius: 12 }} resizeMode="contain" />
-        <Button disabled={disabled || !canUpload} onPress={async () => {
-          if (!testSnapshot && !await account.refresh()) { setNotice('Progress is still syncing. Try uploading again.'); return; }
-          if (await act('/ranked/submit', { ...draft, requestId: `photo:${draft.match}:${owner}:${draft.completion ?? draft.slot}` })) { setDraft(null); setSelected(null); }
-        }}>Upload evidence</Button>
-        <Button quiet disabled={disabled} onPress={() => setDraft(null)}>Choose another photo</Button>
-        <Button quiet disabled={disabled} onPress={() => { setDraft(null); setSelected(null); }}>Cancel</Button>
-      </View>}
-      <Text accessibilityRole="header" style={[styles.subheading, { marginTop: 24 }]}>Feed</Text>
+      {focused && selected && canUpload && <EvidenceComposer title={selectedObjective?.item.title ?? 'Photo evidence'} photo={draft?.match === match.id ? draft.photo : undefined} busy={processing || ranked.busy} disabled={disabled} error={notice || ranked.error} code={match.challenge !== 'habits' ? `${me?.code}-${slot}` : undefined} onClose={() => { setSelected(null); setDraft(null); setNotice(''); }} onCapture={camera => { void capture(camera); }} onReplace={() => setDraft(null)} onUpload={() => { void uploadEvidence(); }} />}
+      <Divider tight />
+      <Text accessibilityRole="header" style={styles.subheading}>Feed</Text>
       {!feed.length && <Copy small>Uploaded evidence appears here, newest first.</Copy>}
       {feed.slice(0, feedCount).map(evidence => <EvidencePost key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} match={match} owner={owner} disabled={disabled || !!me?.left || now >= match.reviewEndsAt} onFlag={() => { void act('/ranked/vote', { evidence: evidence.id, valid: !!evidence.flagged }); }} />)}
       {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
+      </>}
     </> : <FindMatchButton disabled={disabled} searching={!!snapshot.queue} onPress={() => { if (!snapshot.queue) void ranked.enableNotifications(); void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue'); }} />}
-    <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setDraft(null); setSelected(null); setNotice(''); }} />
+    <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
     {focused && result && owner && <Modal visible presentationStyle="fullScreen" animationType="none" onRequestClose={() => { void exitResult(); }}>
       <CompetitionCutscene key={result.id} community={rankedCommunity(result, result.reviewEndsAt)} userId={owner} effects={[]} rating={rankedResultRating(snapshot, owner, !!testSnapshot)} eloChanges={Object.fromEntries(result.players.map(player => [player.id, player.change ?? 0]))} onFinish={exitResult}>
-        <CompetitiveChart community={rankedCommunity(result, result.reviewEndsAt)} zone={state?.zone || 'UTC'} localUserId={owner} growthOnly />
+        <CompetitiveChart community={rankedCommunity(result, result.reviewEndsAt)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />
       </CompetitionCutscene>
     </Modal>}
     {journey && <LeagueJourney rating={snapshot.rating} onClose={() => setJourney(false)}>
@@ -167,7 +213,42 @@ export function RankedPanel() {
   </View>;
 }
 
-function stamp(at: number, date = true) { return new Date(at).toLocaleString('en-GB', { ...(date ? { month: 'short', day: 'numeric' } as const : {}), hour: '2-digit', minute: '2-digit' }); }
+
+function EvidenceComposer({ title, photo, busy, disabled, error, code, onClose, onCapture, onReplace, onUpload }: { title: string; photo?: string; busy: boolean; disabled: boolean; error: string; code?: string; onClose: () => void; onCapture: (camera: boolean) => void; onReplace: () => void; onUpload: () => void }) {
+  const { colors, styles } = useTheme(), reduced = useReducedMotion();
+  return <Modal visible transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={() => { if (!busy) onClose(); }}>
+    <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000088' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss photo evidence" disabled={busy} onPress={onClose} style={{ position: 'absolute', inset: 0 }} />
+      <SafeAreaView edges={['bottom', 'left', 'right']} accessibilityViewIsModal style={{ width: '100%', maxWidth: 624, maxHeight: '85%', alignSelf: 'center', backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' }}>
+        <ScrollView bounces={false} contentContainerStyle={{ padding: 20, gap: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Text accessibilityRole="header" style={[styles.subheading, { flex: 1 }]}>{title}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close photo evidence" disabled={busy} onPress={onClose} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: busy ? .4 : 1 }}><Icon name="Close" color={colors.secondary} /></Pressable>
+          </View>
+          {code && <Copy small>Include photo code {code}.</Copy>}
+          {photo ? <>
+            <Pressable accessibilityRole="button" accessibilityLabel="Change evidence photo" accessibilityHint="Choose a different photo or take a new one" disabled={busy} onPress={onReplace} style={{ gap: 8 }}>
+              <Image accessibilityLabel="Your evidence preview" source={{ uri: photo }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 12, backgroundColor: colors.background }} />
+              <Text style={[styles.small, { textAlign: 'center' }]}>Tap photo to change</Text>
+            </Pressable>
+            <Button disabled={disabled} style={{ backgroundColor: colors.accent, alignItems: 'center' }} textColor="#FFFFFF" onPress={onUpload}>{busy ? 'Uploading…' : 'Upload evidence'}</Button>
+          </> : <View style={{ flexDirection: 'row', gap: 12 }}>
+            {[{ camera: true, name: 'Camera', label: 'Take photo' }, { camera: false, name: 'Image', label: 'Photo library' }].map(option => <Pressable key={option.name} accessibilityRole="button" accessibilityLabel={option.label} disabled={disabled} onPress={() => onCapture(option.camera)} style={({ pressed }) => ({ flex: 1, minHeight: 100, borderRadius: 16, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 10, opacity: disabled ? .4 : pressed ? .65 : 1 })}><Icon name={option.name} color={colors.accent} size={26} /><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+          </View>}
+          {busy && <ActivityIndicator accessibilityLabel={photo ? 'Uploading evidence' : 'Preparing photo'} color={colors.accent} />}
+          {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.small}>{error}</Text> : null}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
+  </Modal>;
+}
+
+function countdown(milliseconds: number) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(value => new Intl.NumberFormat(undefined, { minimumIntegerDigits: 2, useGrouping: false }).format(value)).join(':');
+}
+
+function stamp(at: number, date = true) { return new Date(at).toLocaleString(undefined, { ...(date ? { month: 'short', day: 'numeric' } as const : {}), hour: 'numeric', minute: '2-digit' }); }
 
 function EvidenceImage({ evidence, preview, thumbnail = false }: { evidence: RankedEvidence; preview?: string; thumbnail?: boolean }) {
   const account = useCompetitive(), { colors, styles } = useTheme();
@@ -187,14 +268,14 @@ function EvidenceImage({ evidence, preview, thumbnail = false }: { evidence: Ran
 function EvidencePost({ evidence, preview, match, owner, disabled, onFlag }: { evidence: RankedEvidence; preview?: string; match: RankedMatch; owner?: string; disabled: boolean; onFlag: () => void }) {
   const { colors, styles } = useTheme();
   const player = match.players.find(player => player.id === evidence.user), rejected = evidence.status === 'rejected';
-  return <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: 14, padding: 14, gap: 12, backgroundColor: colors.surface }}>
+  const completed = stamp(evidence.completedAt ?? evidence.at), uploaded = stamp(evidence.at);
+  return <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: 16, padding: 16, gap: 16, backgroundColor: colors.surface }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ flex: 1, gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.buttonText}>{player?.name}{evidence.user === owner ? ' · You' : ''}</Text><Text style={styles.small}>{evidence.caption || 'Completed objective'}</Text></View>
-      <Text style={styles.small}>{stamp(evidence.at, false)}</Text>
+      <View style={{ flex: 1, gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.buttonText}>{player?.name}{evidence.user === owner && player?.name !== 'You' ? ' · You' : ''}</Text><Text style={styles.small}>{evidence.caption || 'Completed objective'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel={`${evidence.flagged ? 'Remove flag' : 'Flag evidence'}, ${evidence.flags} of 2 flags`} accessibilityState={{ disabled: disabled || evidence.user === owner, selected: evidence.flagged }} disabled={disabled || evidence.user === owner} onPress={onFlag} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 }}><Icon name="Flag" color={evidence.flagged ? colors.danger : colors.secondary} size={19} /><Text style={[styles.small, { color: evidence.flagged ? colors.danger : colors.secondary }]}>{evidence.flags}/2</Text></Pressable>
     </View>
     <EvidenceImage evidence={evidence} preview={preview} />
-    <View style={{ gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.small}>Completed {stamp(evidence.completedAt ?? evidence.at)}</Text><Text style={styles.small}>Evidence uploaded {stamp(evidence.at)}</Text><Text style={[styles.small, { color: rejected ? colors.secondary : colors.accent }]}>{rejected ? 'Flagged by both opponents · Credit removed' : `+${evidence.reward ?? 1}% competition progress`}</Text></View>
+    <View style={{ gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.small}>{completed === uploaded ? `Completed and uploaded ${uploaded}` : `Completed ${completed}\nUploaded ${uploaded}`}</Text><Text style={[styles.small, { color: rejected ? colors.secondary : colors.accent }]}>{rejected ? 'Flagged by both opponents · Credit removed' : `+${evidence.reward ?? 1}% competition progress`}</Text></View>
   </View>;
 }
 

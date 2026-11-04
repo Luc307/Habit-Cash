@@ -1,0 +1,21 @@
+# EAS uses this instead of .gitignore. Never upload deployment credentials.
+node_modules/
+.git/
+.expo/
+dist/
+web-build/
+.test-build/
+.server-build/
+ios/
+android/
+.env
+.env*.local
+competitive.sqlite*
+tracker-oracle-project.key
+tracker-oracle-project.key.pub
+*.pem
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+.audit-release.json

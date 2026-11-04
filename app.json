@@ -1,14 +1,29 @@
 {
   "expo": {
     "name": "2027-Tracker",
-    "slug": "2027-tracker",
+    "slug": "Expo",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "tracker2027",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#030F1B",
+    "ios": {
+      "bundleIdentifier": "com.lucklein.tracker2027",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.lucklein.tracker2027",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "monochromeImage": "./assets/images/monochrome-icon.png",
+        "backgroundColor": "#1463CE"
+      }
+    },
     "web": {
-      "output": "static"
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -31,7 +46,16 @@
           "cameraPermission": "Take a photo as evidence for your competitive challenge.",
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#030F1B",
+          "image": "./assets/images/splash.png",
+          "imageWidth": 200
+        }
+      ],
+      "expo-asset"
     ],
     "extra": {
       "router": {},
@@ -39,6 +63,7 @@
         "projectId": "470d15da-d363-407a-ab42-8482aa569de7"
       }
     },
-    "owner": "luk00"
+    "owner": "luk00",
+    "icon": "./assets/images/icon.png"
   }
 }

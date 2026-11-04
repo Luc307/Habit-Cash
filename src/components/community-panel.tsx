@@ -5,11 +5,12 @@ import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import type { Community } from '../domain/competitive';
 import { activeRun, money } from '../domain/model';
-import { competitionPlacement } from '../domain/competition-result';
+import { competitionImpact, competitionPlacement } from '../domain/competition-result';
 import { timeLeft } from '../domain/time-left';
 import { CompetitiveChart } from './competitive-chart';
 import { communityPlayerColor } from '../domain/community-chart';
 import { LeagueBadge } from './league-badge';
+import { readableColor } from './color';
 import { Button, Confirm, Copy, Icon, useTheme } from './ui';
 
 export function CommunityPanel({ community }: { community: Community }) {
@@ -33,27 +34,52 @@ export function CommunityPanel({ community }: { community: Community }) {
   const lobby = community.status === 'lobby', active = community.status === 'active';
   const creator = snapshot?.user.id === community.creator;
   const players = community.players.filter(player => !player.left);
+  const accent = readableColor(colors.accent, colors.surface);
+  const standings = lobby ? community.players : [...community.players].sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
   const disabled = account.busy || saving || account.offline;
   const perform = async (path: string) => { if (await account.perform(path, { community: community.id })) setConfirm(null); };
-  return <>
-    <Text accessibilityRole="header" style={panelStyles.name}>{`"${community.name}"`}</Text>
+  return <View style={panelStyles.content}>
+    <View style={panelStyles.roundHeader}>
+      <Text accessibilityRole="header" style={panelStyles.name}>{community.name}</Text>
+      <View style={panelStyles.statusRow}>
+        <View style={panelStyles.status}><View style={[panelStyles.statusDot, { backgroundColor: accent }]} /><Text style={[styles.small, { color: accent, fontWeight: '700' }]}>{lobby ? 'Lobby' : active ? 'Round in progress' : community.status === 'finished' ? 'Final results' : 'Lobby closed'}</Text></View>
+        <Text style={styles.small}>{community.duration}-day round</Text>
+      </View>
+      {active && <View style={panelStyles.countdown}>
+        <Text style={panelStyles.timer}>{timeLeft(community.endsAt! - (snapshot?.serverTime ?? now))}</Text>
+        <Text style={styles.small}>Ends {new Intl.DateTimeFormat(undefined, { timeZone: state?.zone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(community.endsAt!)}</Text>
+      </View>}
+    </View>
     {community.testing && <Copy small>Private test round · Saved stock unchanged.</Copy>}
-    <Text style={[styles.small, { fontSize: 14.3, lineHeight: 22 }]}>{lobby ? `${community.duration}-day round · Lobby phase` : active ? `${timeLeft(community.endsAt! - (snapshot?.serverTime ?? now))} · Ends ${new Intl.DateTimeFormat('en-US', { timeZone: state?.zone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(community.endsAt!)}` : community.status === 'finished' ? 'Final results' : 'Lobby closed'}</Text>
-    <View style={{ height: 1, backgroundColor: colors.divider }} />
-    {(active || community.status === 'finished') && <CompetitiveChart localUserId={snapshot?.user.id} community={community} zone={state?.zone || 'UTC'} />}
-    <Text accessibilityRole="header" style={panelStyles.playersTitle}>{lobby || community.status === 'cancelled' ? 'Players' : 'Leaderboard'}</Text>
-    <View>{community.players.map(player => {
+    {lobby && !community.testing && <View style={panelStyles.invite}>
+      <Text accessibilityRole="header" style={styles.subheading}>Invite your community</Text>
+      <Copy small>Share this code so friends can join your round.</Copy>
+      <Text selectable style={panelStyles.code}>{community.code}</Text>
+      <Button label={copied ? 'Community code copied' : 'Copy community code'} style={{ alignItems: 'center' }} onPress={() => { void copyCode(); }}>{copied ? 'Copied' : 'Copy code'}</Button>
+      <Text accessibilityLiveRegion="polite" style={[styles.small, { color: accent }]}>{copyError || (copied ? 'Code copied. Ready to share.' : 'At least two players are needed to start.')}</Text>
+    </View>}
+    {(active || community.status === 'finished') && <View style={panelStyles.chart}><CompetitiveChart localUserId={snapshot?.user.id} community={community} zone={state?.zone || 'UTC'} /></View>}
+    <View style={panelStyles.sectionHeader}><Text accessibilityRole="header" style={panelStyles.playersTitle}>{lobby || community.status === 'cancelled' ? 'Players' : 'Leaderboard'}</Text><Text style={styles.small}>{players.length} {players.length === 1 ? 'player' : 'players'}</Text></View>
+    <View style={panelStyles.roster}>{standings.map(player => {
       const isYou = player.id === snapshot?.user.id;
-      const photo = player.profilePicture;
-      return <View key={player.id} style={panelStyles.player}>
-        <View style={{ flex: 1, gap: 10 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 10 }}><Text style={styles.buttonText}>{!lobby && competitionPlacement(community, player) ? `${competitionPlacement(community, player)}. ` : ''}<Text style={{ fontSize: 18 }}>{player.name}</Text>{player.left ? ' · Left' : ''}</Text><LeagueBadge rating={player.rating} />{player.title && <View style={{ borderWidth: 1, borderColor: colors.mint, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '100%' }}><Text style={[styles.small, { color: colors.mint, fontWeight: '700' }]}>{player.title}</Text></View>}{player.id === community.creator && <Text style={[styles.small, { fontWeight: '400' }]}>[creator]</Text>}</View>{!lobby && community.status !== 'cancelled' && <Text style={[styles.small, { color: communityPlayerColor(community, player, snapshot?.user.id, colors.accent, isDark) }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>}</View>
-        <View style={{ alignItems: 'flex-end' }}>{isYou ? <Text style={styles.buttonText}>(you)</Text> : photo ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: photo }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }]}><Icon name="Account" /></View>}</View>
+      const placement = !lobby && competitionPlacement(community, player);
+      return <View key={player.id} style={[panelStyles.player, isYou && { backgroundColor: colors.surface, borderColor: colors.divider }]}>
+        {player.profilePicture ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: player.profilePicture }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, panelStyles.avatar]}><Icon name="Account" size={22} color={isYou ? accent : colors.secondary} /></View>}
+        <View style={panelStyles.playerDetails}>
+          <Text style={panelStyles.playerName}>{player.name}{isYou && <Text style={[styles.small, { color: accent }]}> · You</Text>}{player.left && <Text style={styles.small}> · Left</Text>}</Text>
+          <View style={panelStyles.playerMeta}><LeagueBadge rating={player.rating} />{player.id === community.creator && <Text style={styles.small}>Host</Text>}</View>
+          {player.title && <Text style={[styles.small, { color: colors.mint, fontWeight: '700' }]}>{player.title}</Text>}
+        </View>
+        {!lobby && community.status !== 'cancelled' && <View style={panelStyles.scoreColumn}>
+          {!!placement && <Text style={styles.small}>#{placement}</Text>}
+          <Text style={[panelStyles.score, { color: readableColor(communityPlayerColor(community, player, snapshot?.user.id, colors.accent, isDark), isYou ? colors.surface : colors.background) }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>
+        </View>}
       </View>;
     })}</View>
-    {lobby && !community.testing && <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text selectable style={[styles.text, { flex: 1, fontSize: 15 }]}>Code: {community.code}</Text><Text accessibilityLiveRegion="polite" style={[styles.small, { color: colors.mint, width: 48 }]}>{copied ? 'Copied' : ''}</Text><Button onPress={() => { void copyCode(); }}>Copy code</Button></View>{copyError ? <Copy small>{copyError}</Copy> : null}</>}
-    {community.status === 'finished' && community.players.find(player => player.id === snapshot?.user.id)?.rank === 1 && <Copy>{community.testing ? 'Test win. +30% stock bonus simulated. Your saved stock is unchanged.' : snapshot?.effects.some(effect => effect.id === `${community.id}:${snapshot.user.id}:win` && effect.amount > 0) ? 'You won. +30% stock bonus applied.' : 'You won. Your run ended before the bonus.'}</Copy>}
-    {current && (lobby || active) && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch', marginTop: 64 }}>
-      {lobby && creator && <Button label="Start round" disabled={disabled || players.length < 2} style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round{players.length < 2 && <Text style={{ fontSize: 12, fontWeight: '400' }}>{'\n'}{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Text>}</Button>}
+    {community.status === 'finished' && snapshot && <Copy>{competitionImpact(community, snapshot.user.id, snapshot.effects).title}</Copy>}
+    {current && (lobby || active) && <View style={panelStyles.actions}>
+      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} textColor={colors.background} style={{ ...panelStyles.action, backgroundColor: colors.mint }} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
+
       <View style={{ flex: 1, gap: 8 }}>
         {confirm === 'leave' ? <>
           <Text accessibilityLiveRegion="polite" style={styles.small}>{community.testing ? 'Leave this test community? Your saved stock stays unchanged.' : active ? 'Leave? Your stock loses 10%.' : creator ? 'Leave and close this lobby?' : 'Leave this community?'}</Text>
@@ -61,18 +87,37 @@ export function CommunityPanel({ community }: { community: Community }) {
             <Button quiet disabled={account.busy || saving} style={{ flex: 1, alignItems: 'center' }} onPress={() => setConfirm(null)}>Cancel</Button>
             <Button disabled={disabled} textColor={colors.danger} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => { void perform('/leave'); }}>Leave</Button>
           </View>
-        </> : <Button disabled={disabled} textColor={colors.danger} style={{ ...panelStyles.action, backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => setConfirm('leave')}>Leave community</Button>}
+        </> : <Button quiet disabled={disabled} textColor={colors.danger} style={panelStyles.action} onPress={() => setConfirm('leave')}>Leave community</Button>}
       </View>
     </View>}
     {current && snapshot?.linkedRun && run && run.id !== snapshot.linkedRun && !(binding?.localRun === run.id && binding.serverRun === snapshot.linkedRun) && <Button quiet disabled={disabled} onPress={() => setConfirm('attach')}>Use account progress on this device</Button>}
     {confirm === 'attach' && <Confirm title="Use account progress?" action="Connect this device" onCancel={() => setConfirm(null)} onConfirm={async () => { if (await update(s => { if (s.competitive?.snapshot?.linkedRun && run) s.competitive.binding = { localRun: run.id, serverRun: s.competitive.snapshot.linkedRun, from: s.competitive.snapshot.serverTime }; })) setConfirm(null); }}>Only future completions will count toward the account’s existing run. Confirmed stock: {money(snapshot?.personalValue ?? 0)}.</Confirm>}
-  </>;
+  </View>;
 }
 
 const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  name: { color: colors.text, fontSize: 37.4, fontWeight: '800', textAlign: 'center', letterSpacing: -1, marginTop: 6 },
-  playersTitle: { color: colors.text, fontSize: 30.6, fontWeight: '800', letterSpacing: -.8 },
-  player: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 84, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  content: { gap: 40 },
+  roundHeader: { gap: 26, paddingTop: 12, paddingBottom: 36, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  chart: { paddingBottom: 36, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  name: { color: colors.text, fontSize: 36, fontWeight: '800', letterSpacing: -1 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  countdown: { alignItems: 'center', gap: 14, paddingVertical: 28 },
+  timer: { color: colors.text, fontSize: 40, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  invite: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, borderRadius: 16, padding: 28, gap: 20 },
+  code: { color: colors.text, fontSize: 28, fontWeight: '700', letterSpacing: 2, paddingVertical: 14 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  playersTitle: { color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -.6 },
+  roster: { gap: 16, marginTop: -16 },
+  player: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, minHeight: 108, paddingHorizontal: 12, paddingVertical: 24, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },
+  playerDetails: { flex: 1, minWidth: 100, gap: 12 },
+  playerName: { color: colors.text, fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  playerMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
+  avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface },
+  scoreColumn: { alignItems: 'flex-end', gap: 8, marginLeft: 'auto' },
+  score: { fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   photo: { width: 44, height: 44, borderRadius: 22 },
-  action: { flex: 1, alignItems: 'center', minHeight: 76, paddingHorizontal: 12 },
+  actions: { gap: 20, paddingTop: 32, borderTopWidth: 1, borderTopColor: colors.divider },
+  action: { alignItems: 'center', minHeight: 52, paddingHorizontal: 12 },
 });
