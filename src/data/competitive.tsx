@@ -1,4 +1,4 @@
-import { accountData } from '../domain/account';
+import { accountData, preserveDeviceState } from '../domain/account';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Network from 'expo-network';
@@ -210,7 +210,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
         applyCourseEffects(s, result.effects ?? []);
         delete s.competitive; touch(s, Math.max(Date.now(), s.lastSeen), false);
       })) throw Error('Could not clear local account data. Please retry.');
-      if (!await commitAccount(s => ({ ...emptyState(), introDay: s.introDay, introClosedAt: s.introClosedAt }))) throw Error('Could not clear account data on this device. Retry signing out.');
+      if (!await commitAccount(s => preserveDeviceState(emptyState(), s))) throw Error('Could not clear account data on this device. Retry signing out.');
       setSignedIn(false); setConflict(false); setError(''); return true;
     } catch (e) { failed(e); return false; } finally { lock.current = false; setBusy(false); }
   };

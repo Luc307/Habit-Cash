@@ -10,7 +10,7 @@ import { LeagueBadge, LeagueEmblem } from './league-badge';
 import { Button, Icon, useTheme } from './ui';
 
 export function LeagueOverview({ rating, compact = false, onPress }: { rating: number; compact?: boolean; onPress: () => void }) {
-  const { colors, styles, isDark } = useTheme(), feedback = useFeedback();
+  const { colors, styles } = useTheme(), feedback = useFeedback();
   const { width, height } = useWindowDimensions();
   const rank = rankFor(rating), size = Math.max(156, Math.min(236, width - 112, height * .29));
   const circumference = 2 * Math.PI * 88;
@@ -19,11 +19,11 @@ export function LeagueOverview({ rating, compact = false, onPress }: { rating: n
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
         <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 200 200" style={{ position: 'absolute' }}>
           <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.divider} strokeWidth="10" />
-          {rank.progress > 0 && <Circle cx="100" cy="100" r="88" fill="none" stroke={isDark ? '#C6D7E9' : '#6E88A5'} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${circumference * rank.progress} ${circumference}`} transform="rotate(-90 100 100)" />}
+          {rank.progress > 0 && <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.accent} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${circumference * rank.progress} ${circumference}`} transform="rotate(-90 100 100)" />}
         </Svg>
         <LeagueEmblem rating={rating} size={size * .68} />
       </View>
-      <View style={{ alignItems: 'center', gap: 6 }}><Text style={[styles.title, { fontSize: Math.min(42, width * .105), letterSpacing: -1.2, fontVariant: ['tabular-nums'] }]}>{rating} Elo</Text><Text style={[styles.subheading, { color: colors.secondary }]}>{rank.name}</Text><Text style={styles.small}>{rank.next ? `${Math.floor(rank.progress * 100)}% to ${rank.next.name}` : 'Highest league'}</Text></View>
+      <View style={{ alignItems: 'center', gap: 6 }}><Text style={[styles.title, { fontSize: Math.min(42, width * .105), letterSpacing: -1.2, fontVariant: ['tabular-nums'] }]}>{rating} Elo</Text><Text style={[styles.subheading, { color: colors.secondary }]}>{rank.name}</Text><Text style={styles.small}>{rank.next ? `${Math.floor(rank.progress * 100)}% to ${rank.next.name}` : 'Highest league'}</Text></View><View pointerEvents="none" style={[styles.control, { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }]}><Text style={styles.small}>View leagues</Text><Icon name="Chevron" size={14} color={colors.secondary} /></View>
     </>}
   </Pressable>;
 }

@@ -12,8 +12,10 @@ import { useReducedMotion } from './motion';
 export function GoalHint({ state, now, value }: { state: State; now: number; value: number }) {
   const { colors, styles } = useTheme();
   const earned = earnedGoals(state, now), next = GOALS[earned.length];
-  const label = next ? `Next goal · $${next.value.toLocaleString()} · $${Math.max(0, next.value - value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} to go` : 'All goals complete';
-  return <Text style={[styles.small, { marginTop: -12, fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.text }]}>{label}</Text>;
+  return <Text style={[styles.small, { marginTop: -12, fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.text }]}>
+    {next ? 'Next goal' : 'All goals complete'}
+    {next && ` · $${next.value.toLocaleString()} · $${Math.max(0, next.value - value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} to go`}
+  </Text>;
 
 }
 

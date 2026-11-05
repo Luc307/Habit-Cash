@@ -1,9 +1,9 @@
 import { type Category } from './model';
 export const CATEGORIES = [
-  { id: 'strength', name: 'Strength', icon: '💪', color: '#FFB994' },
-  { id: 'intelligence', name: 'Intelligence', icon: '💡', color: '#FFE08A' },
-  { id: 'focus', name: 'Focus', icon: '📖', color: '#409BC4' },
-  { id: 'discipline', name: 'Discipline', icon: '🛡️', color: '#BEB0FF' },
+  { id: 'strength', name: 'Strength', icon: '💪', color: '#7097C6' },
+  { id: 'intelligence', name: 'Intelligence', icon: '💡', color: '#7A8FC3' },
+  { id: 'focus', name: 'Focus', icon: '📖', color: '#5F9CBD' },
+  { id: 'discipline', name: 'Discipline', icon: '🛡️', color: '#8296AD' },
 ] as const;
 export const CATEGORY_PALETTE = [
   { color: '#FFB994', name: 'Orange' }, { color: '#FFE08A', name: 'Yellow' },

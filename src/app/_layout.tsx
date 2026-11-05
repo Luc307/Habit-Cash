@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { CompetitiveProvider } from '../data/competitive';
 import { RankedProvider } from '../data/ranked';
 import { Platform, StatusBar } from 'react-native';
@@ -10,6 +11,7 @@ import { SessionIntro } from '../components/session-intro';
 import { useEffect } from 'react';
 import { MotionProvider, PageEntranceEnabled } from '../components/motion';
 import { AppStack } from '../components/app-stack';
+import { FirstUseTourProvider } from '../components/first-use-tour';
 
 function SaveFeedback({ error }: { error: string }) {
   const feedback = useFeedback();
@@ -18,6 +20,7 @@ function SaveFeedback({ error }: { error: string }) {
 }
 
 function AppExperience() {
+  const introPreview = usePathname() === '/intro-preview';
   const { state, error } = useStore();
   const { colors, isDark } = useTheme();
   useEffect(() => {
@@ -30,7 +33,9 @@ function AppExperience() {
   return <FeedbackProvider sounds={state?.preferences.sounds} haptics={state?.preferences.haptics}>
     <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
     <SaveFeedback error={error} />
-    <SessionIntro ready={!!state || !!error}><PageEntranceEnabled.Provider value={false}><AppStack /></PageEntranceEnabled.Provider></SessionIntro>
+    {introPreview
+      ? <AppStack />
+      : <SessionIntro ready={!!state || !!error}><FirstUseTourProvider><PageEntranceEnabled.Provider value={false}><AppStack /></PageEntranceEnabled.Provider></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }
 

@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, forwardRef, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useFeedback } from './feedback';
@@ -7,6 +7,7 @@ import { useStore } from '../data/store';
 import { claimDailyIntro } from '../domain/daily-intro';
 import { ENTRY, GROUND_REVEAL, IMPACT, TURN, fallProgress, flight, flightFractions, flightPath, flightTimes, groundY, pathLength, timeAtDistance } from '../domain/intro-flight';
 
+export const OpeningVisible = createContext(false);
 const SCENE_CUT = IMPACT + 260;
 const TITLE = SCENE_CUT;
 const DURATION = TITLE + 1900;
@@ -22,7 +23,7 @@ const particles = Array.from({ length: 14 }, (_, i) => {
   const distance = 90 + Math.random() * 190;
   return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, rotation: `${Math.random() * 180}deg`, length: 6 + Math.random() * 26 };
 });
-export function SessionIntro({ children, ready }: { children: ReactNode; ready: boolean }) {
+export function SessionIntro({ children, ready, preview = false }: { children: ReactNode; ready: boolean; preview?: boolean }) {
   const [opening, setOpening] = useState<'pending' | 'daily' | 'quick' | null>('pending');
   const visible = opening !== null;
   const { state, update } = useStore();
@@ -40,10 +41,37 @@ export function SessionIntro({ children, ready }: { children: ReactNode; ready: 
   const cue = useRef(feedback);
   useEffect(() => { cue.current = feedback; }, [feedback]);
   const { width, height } = useWindowDimensions();
-  const finish = useCallback(() => { cue.current('stopIntro'); setOpening(null); }, []);
+  const dismiss = useCallback(() => { cue.current('stopIntro'); setOpening(null); }, []);
+  const finish = useCallback(() => {
+    // Only completed playback consumes a long intro. Backgrounding keeps it pending.
+    if (!preview) void update(s => { delete s.introPending; });
+    dismiss();
+  }, [dismiss, update, preview]);
+  const skipInputs = useRef(0);
+  const registerInput = useCallback(() => {
+    if (opening !== 'daily' && opening !== 'quick') return;
+    skipInputs.current += 1;
+    if (skipInputs.current >= 2) finish();
+  }, [opening, finish]);
+  useEffect(() => { skipInputs.current = 0; }, [opening]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || (opening !== 'daily' && opening !== 'quick')) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.repeat) registerInput();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [opening, registerInput]);
   const checkOpening = useCallback(() => {
     if (!pendingOpen.current || !foreground.current || !current.current.ready) return;
-    if (!current.current.state) { pendingOpen.current = false; finish(); return; }
+    if (preview) {
+      if (current.current.reduced === null) return;
+      pendingOpen.current = false;
+      progress.setValue(0);
+      setOpening('daily');
+      return;
+    }
+    if (!current.current.state) { pendingOpen.current = false; dismiss(); return; }
     if (current.current.reduced === null) return;
     pendingOpen.current = false;
     const attempt = openingAttempt.current;
@@ -53,14 +81,15 @@ export function SessionIntro({ children, ready }: { children: ReactNode; ready: 
       if (foreground.current && openingAttempt.current === attempt) play = claimDailyIntro(s, Date.now());
     }).then(saved => {
       if (!mounted.current || !foreground.current || openingAttempt.current !== attempt) return;
-      if (!saved) { finish(); return; }
+      if (!saved) { dismiss(); return; }
       progress.setValue(0);
       setOpening(play ? 'daily' : 'quick');
     });
-  }, [update, progress, finish]);
+  }, [update, progress, dismiss, preview]);
   useEffect(() => { checkOpening(); }, [ready, state, reduced, checkOpening]);
   useEffect(() => {
     mounted.current = true;
+    if (preview) return () => { mounted.current = false; };
     const subscription = AppState.addEventListener('change', value => {
       const wasForeground = foreground.current;
       foreground.current = value === 'active';
@@ -69,11 +98,11 @@ export function SessionIntro({ children, ready }: { children: ReactNode; ready: 
         openingAttempt.current++;
         const closedAt = Date.now();
         if (current.current.state) void update(s => { s.introClosedAt = closedAt; });
-        finish();
+        dismiss();
       }
     });
     return () => { mounted.current = false; subscription.remove(); };
-  }, [checkOpening, finish, update]);
+  }, [checkOpening, dismiss, update, preview]);
   useEffect(() => {
     let active = true;
     void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduced(value); }).catch(() => { if (active) setReduced(true); });
@@ -128,13 +157,13 @@ export function SessionIntro({ children, ready }: { children: ReactNode; ready: 
     const arrival = Math.max(0, (point.length / pathLength - .72) / .28);
     return height * .28 + (ground - height * .28) * arrival ** 2 - point.y * unit;
   });
-  const ink = isDark ? '#FFFFFF' : '#000000';
-  const paper = isDark ? '#000000' : '#FFFFFF';
+  const ink = colors.text;
+  const paper = isDark ? colors.background : colors.surface;
   const quickPath = `M${-width * .12} ${height * .76}L${width * .15} ${height * .66}L${width * .32} ${height * .7}L${width * .57} ${height * .48}L${width * .73} ${height * .52}L${width * 1.12} ${height * .22}`;
   return <View style={{ flex: 1, backgroundColor: paper }}>
-    <View testID="opening-content" style={{ flex: 1, opacity: opening === 'pending' ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}>{children}</View>
+    <View testID="opening-content" style={{ flex: 1, opacity: opening === 'pending' ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}><OpeningVisible.Provider value={visible}>{children}</OpeningVisible.Provider></View>
     {opening === 'pending' && <View testID="opening-cover" style={[styles.overlay, { backgroundColor: paper }]}><StatusBar hidden /></View>}
-    {opening === 'quick' && <Animated.View testID="quick-opening" accessibilityViewIsModal style={[styles.overlay, {
+    {opening === 'quick' && <Animated.View testID="quick-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, {
       backgroundColor: paper, opacity: interpolate([0, 1100, QUICK_DURATION], [1, 1, 0]),
     }]}>
       <StatusBar hidden />
@@ -144,25 +173,25 @@ export function SessionIntro({ children, ready }: { children: ReactNode; ready: 
         <Svg width={width} height={height}>
           <Defs>
             <LinearGradient id="opening-wash" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={ink} stopOpacity={.14} />
-              <Stop offset="1" stopColor={ink} stopOpacity={0} />
+              <Stop offset="0" stopColor={colors.accent} stopOpacity={isDark ? .2 : .12} />
+              <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
             </LinearGradient>
           </Defs>
           <Path d={`${quickPath}L${width * 1.12} ${height}H${-width * .12}Z`} fill="url(#opening-wash)" />
-          <Path d={quickPath} fill="none" stroke={ink} strokeOpacity={.24} strokeWidth={1.5} />
-          <Path d={quickPath} transform={`translate(0 ${height * .08})`} fill="none" stroke={ink} strokeOpacity={.06} strokeWidth={1} />
-          <Path d={quickPath} transform={`translate(0 ${-height * .08})`} fill="none" stroke={ink} strokeOpacity={.06} strokeWidth={1} />
-          {[{ x: .15, y: .66 }, { x: .57, y: .48 }, { x: .73, y: .52 }].map((point, i) => <Circle key={i} cx={width * point.x} cy={height * point.y} r={2.5} fill={paper} stroke={ink} strokeOpacity={.35} strokeWidth={1} />)}
+          <Path d={quickPath} fill="none" stroke={colors.accent} strokeOpacity={isDark ? .65 : .5} strokeWidth={1.5} />
+          <Path d={quickPath} transform={`translate(0 ${height * .08})`} fill="none" stroke={colors.highlight} strokeOpacity={isDark ? .2 : .12} strokeWidth={1} />
+          <Path d={quickPath} transform={`translate(0 ${-height * .08})`} fill="none" stroke={colors.highlight} strokeOpacity={isDark ? .2 : .12} strokeWidth={1} />
+          {[{ x: .15, y: .66 }, { x: .57, y: .48 }, { x: .73, y: .52 }].map((point, i) => <Circle key={i} cx={width * point.x} cy={height * point.y} r={2.5} fill={paper} stroke={colors.highlight} strokeOpacity={.85} strokeWidth={1} />)}
         </Svg>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.titleFrame, {
         opacity: interpolate([0, 300, 1100, QUICK_DURATION], [0, 1, 1, 0]),
         transform: [{ translateY: reduced ? 0 : interpolate([0, 400, QUICK_DURATION], [8, 0, 0]) }],
       }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: isDark ? '#FFFFFF' : '#000000', fontSize: Math.min(96, width * .14), lineHeight: Math.min(96, width * .14) * 1.06 }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>Safe yourself!</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(96, width * .14), lineHeight: Math.min(96, width * .14) * 1.06 }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>Safe yourself!</Text>
       </Animated.View>
     </Animated.View>}
-    {opening === 'daily' && <Animated.View testID="full-opening" accessibilityViewIsModal style={[styles.overlay, { backgroundColor: colors.background, opacity: interpolate([DURATION - 300, DURATION], [1, 0]) }]}>
+    {opening === 'daily' && <Animated.View testID="full-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, { backgroundColor: paper, opacity: interpolate([DURATION - 300, DURATION], [1, 0]) }]}>
       <StatusBar hidden />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: interpolate([SCENE_CUT - 1, SCENE_CUT], [.45, 0]) }]}>
         <Svg width={width} height={height}><Path d={gridPath} stroke={colors.grid} strokeWidth={1} fill="none" /></Svg>
@@ -180,19 +209,19 @@ export function SessionIntro({ children, ready }: { children: ReactNode; ready: 
         </Animated.View>
         <Animated.View style={{ position: 'absolute', top: 0, left: 0, width: 3700 * unit, height: (groundY + 100) * unit, transform: [{ translateX: interpolate(cameraTimes, cameraX) }, { translateY: interpolate(cameraTimes, cameraY) }] }}>
           <Svg width={3700 * unit} height={(groundY + 100) * unit} viewBox={`0 0 3700 ${groundY + 100}`}>
-            <AnimatedPath d={flightPath} fill="none" stroke={colors.text} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[pathLength, pathLength]} strokeDashoffset={untraced} />
+            <AnimatedPath d={flightPath} fill="none" stroke={colors.accent} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[pathLength, pathLength]} strokeDashoffset={untraced} />
           </Svg>
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: interpolate([GROUND_REVEAL, IMPACT - 25], [0, 1]) }]}>
           <Svg width={3700 * unit} height={(groundY + 100) * unit} viewBox={`0 0 3700 ${groundY + 100}`}>
-            <Path d={`M0 ${groundY}H3700`} fill="none" stroke={colors.text} strokeWidth={1} />
+            <Path d={`M0 ${groundY}H3700`} fill="none" stroke={colors.highlight} strokeWidth={1} />
           </Svg>
           </Animated.View>
         </Animated.View>
-        <Animated.View style={{ position: 'absolute', left: impactX - 40, top: ground - 20, width: 80, height: 22, backgroundColor: colors.text, opacity: interpolate([IMPACT - 1, IMPACT, IMPACT + 45, IMPACT + 46], [0, 1, 1, 0]), transform: [{ scaleX: interpolate([IMPACT, IMPACT + 45], [.2, 2.8]) }] }} />
-        {particles.map((particle, i) => <Animated.View key={i} style={{ position: 'absolute', left: impactX, top: ground - 4, height: i % 4 === 0 ? 5 : 2, width: particle.length, backgroundColor: colors.text, opacity: interpolate([IMPACT - 1, IMPACT, IMPACT + 330 + i * 8, IMPACT + 331 + i * 8], [0, 1, 1, 0]), transform: [{ translateX: interpolate([IMPACT, IMPACT + 500], [0, particle.x]) }, { translateY: interpolate([IMPACT, IMPACT + 240, IMPACT + 500], [0, particle.y, particle.y + 55]) }, { rotate: particle.rotation }] }} />)}
+        <Animated.View style={{ position: 'absolute', left: impactX - 40, top: ground - 20, width: 80, height: 22, backgroundColor: colors.highlight, opacity: interpolate([IMPACT - 1, IMPACT, IMPACT + 45, IMPACT + 46], [0, 1, 1, 0]), transform: [{ scaleX: interpolate([IMPACT, IMPACT + 45], [.2, 2.8]) }] }} />
+        {particles.map((particle, i) => <Animated.View key={i} style={{ position: 'absolute', left: impactX, top: ground - 4, height: i % 4 === 0 ? 5 : 2, width: particle.length, backgroundColor: colors.highlight, opacity: interpolate([IMPACT - 1, IMPACT, IMPACT + 330 + i * 8, IMPACT + 331 + i * 8], [0, 1, 1, 0]), transform: [{ translateX: interpolate([IMPACT, IMPACT + 500], [0, particle.x]) }, { translateY: interpolate([IMPACT, IMPACT + 240, IMPACT + 500], [0, particle.y, particle.y + 55]) }, { rotate: particle.rotation }] }} />)}
       </Animated.View>}
       <Animated.View pointerEvents="none" style={[styles.titleFrame, { opacity: interpolate([0, TITLE - 1, TITLE, TITLE + 1120, TITLE + 1530], [0, 0, 1, 1, 0]) }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text, fontSize: Math.min(72, width * .105) }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={1}>Safe yourself!</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(72, width * .105) }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={1}>Safe yourself!</Text>
       </Animated.View>
     </Animated.View>}
   </View>;

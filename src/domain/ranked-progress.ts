@@ -1,9 +1,9 @@
 import type { Community } from './competitive';
-import { dateAt, done, planFor, versionAt, type State, type Item, type Completion } from './model';
+import { boundaryFor, dateAt, done, planFor, versionAt, type State, type Item, type Completion } from './model';
 import type { RankedMatch } from './ranked';
 
 export function rankedObjectives(state: State, match: RankedMatch, now: number) {
-  const date = dateAt(Math.min(now, match.endsAt - 1), state.zone || 'UTC', state.dayBoundaryFrom ?? Infinity);
+  const date = dateAt(Math.min(now, match.endsAt - 1), state.zone || 'UTC', boundaryFor(state));
   const planned = new Set(planFor(state, date).entries.map(entry => entry.item));
   return state.items.flatMap<{ key: string; date: string; item: Item; completion?: Completion; blocked?: string }>(item => {
     const completions = state.completions.filter(c => c.item === item.id && !c.undone && c.quitOutcome !== 'relapse' && (c.recordedAt ?? c.at) >= match.startsAt && (c.recordedAt ?? c.at) <= now && c.at >= match.startsAt && c.at <= now && c.at < match.endsAt && (c.reward ?? 5) > 0);

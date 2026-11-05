@@ -79,8 +79,8 @@ test('match notices persist until acknowledged; push jobs retry and exclude ackn
     assert.equal(f.service.ranked.snapshot(b).unread, true);
   } finally { f.service.db.close(); }
 });
-async function fixture(count = 4) {
-  let now = Date.UTC(2026, 9, 30, 12);
+async function fixture(count = 4, at = Date.UTC(2026, 9, 30, 12)) {
+  let now = at;
   const service = new CompetitiveService(':memory:', () => now);
   const sessions = await Promise.all(Array.from({ length: count }, (_, index) => service.authenticate({ username: `ranked_${index}`, password: 'testing-password' }, true)));
   const users = sessions.map(session => session.user.id);
@@ -106,7 +106,7 @@ test('three-player matchmaking is idempotent, separate from Community and expire
     const match = f.service.ranked.snapshot(a).match!;
     assert.equal(match.players.length, 3);
     assert.equal(match.challenge, 'habits');
-    assert.equal(new Date(match.startsAt).toISOString(), '2026-10-31T03:00:00.000Z');
+    assert.equal(new Date(match.startsAt).toISOString(), '2026-10-30T23:00:00.000Z');
     assert.throws(() => f.submit(a, match.id), /not started/);
     assert.equal(match.endsAt - match.startsAt, RANKED_DAY);
     assert.equal(match.reviewEndsAt - match.endsAt, REVIEW_WINDOW);
@@ -119,6 +119,26 @@ test('three-player matchmaking is idempotent, separate from Community and expire
     f.command(d, '/ranked/cancel');
     assert.equal(f.service.ranked.snapshot(d).queue, null);
   } finally { f.service.db.close(); }
+});
+
+test('ranked rounds end at the following Berlin midnight across 23-hour and 25-hour days', async () => {
+  for (const [now, start, end, hours] of [
+    ['2026-03-28T12:00:00Z', '2026-03-28T23:00:00.000Z', '2026-03-29T22:00:00.000Z', 23],
+    ['2026-10-24T12:00:00Z', '2026-10-24T22:00:00.000Z', '2026-10-25T23:00:00.000Z', 25],
+  ] as const) {
+    const f = await fixture(3, Date.parse(now));
+    try {
+      const match = f.start();
+      assert.equal(new Date(match.startsAt).toISOString(), start);
+      assert.equal(new Date(match.endsAt).toISOString(), end);
+      assert.equal((match.endsAt - match.startsAt) / 3600000, hours);
+      assert.equal(match.reviewEndsAt - match.endsAt, REVIEW_WINDOW);
+      f.advance(match.endsAt - f.now() - 1);
+      assert.equal(f.service.ranked.snapshot(f.users[0]).match!.status, 'active');
+      f.advance(1);
+      assert.notEqual(f.service.ranked.snapshot(f.users[0]).match!.status, 'active');
+    } finally { f.service.db.close(); }
+  }
 });
 
 test('photos require membership, valid slots, fresh bytes and server deadlines; private views omit image data', async () => {

@@ -3,12 +3,12 @@ import type { Community, Player } from './competitive';
 
 // Membership order is stable; communities support at most 20 players.
 export const playerColors = [
-  '#80FFE8', '#FFCD80', '#AFBFFF', '#FFA4C4', '#FFFFFF',
-  '#93E572', '#75CFFF', '#FF9470', '#DD9DFF', '#F5EA68',
-  '#48DAB5', '#E9B5F5', '#B8D58C', '#FF748E', '#AACFE0',
-  '#D9BE91', '#91A8FF', '#FFC5A8', '#C3F5C9', '#E5DCFF',
+  '#A9BBD4', '#80A9DE', '#9FC7DA', '#C4CBE4', '#7692BA',
+  '#8CC9E9', '#B9CEF0', '#7CA7BA', '#A8B1DA', '#D3E4F3',
+  '#8DB0C4', '#9FB8E8', '#A9C8D2', '#889AC8', '#B1C1CA',
+  '#6E99CE', '#C4D6E2', '#829DAD', '#A5BDE6', '#DCE7F7',
 ];
-export const playerLineStyle = (index: number) => [undefined, '1 6', '8 5'][index % 3];
+export const playerLineStyle = (index: number) => ['2 5', '8 5', '12 4 2 4', '5 4', '14 6'][index % 5];
 export function communityPercent(value: number) {
   const rounded = Number(value.toFixed(2));
   return `${rounded > 0 ? '+' : ''}${rounded}%`;
@@ -21,14 +21,8 @@ export const communityAxisLabel = (value: number, absolute: boolean) => absolute
 // Keep the local result color; reserve the other colors for distinct opponent lines.
 export function communityPlayerColor(community: Community, player: Pick<Player, 'id' | 'rank' | 'left' | 'styleIndex'>, localUserId: string | undefined, accent: string, isDark: boolean) {
   if (player.id === localUserId) {
-    if (community.status === 'finished' && !player.left && player.rank === 1) return isDark ? '#FFD980' : '#94600B';
+    if (community.status === 'finished' && !player.left && player.rank === 1) return isDark ? '#C1DEFF' : '#21569C';
     return accent;
-  }
-  if (community.status === 'finished') {
-    const opponents = community.players.filter(entry => entry.id !== localUserId).sort((a, b) => a.styleIndex - b.styleIndex);
-    // Skip the amber swatch so an opponent cannot look like the local gold winner.
-    const palette = community.players.some(entry => entry.id === localUserId) ? playerColors.filter((_, index) => index !== 1) : playerColors;
-    return palette[Math.max(0, opponents.findIndex(entry => entry.id === player.id)) % palette.length];
   }
   return playerColors[player.styleIndex % playerColors.length];
 }

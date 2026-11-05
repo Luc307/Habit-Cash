@@ -5,6 +5,7 @@ import { Button, Copy, Heading, Screen, useTheme } from '../components/ui';
 import { ShareControls } from '../components/share-controls';
 import { shareSvg } from '../components/share-card';
 import { useStore } from '../data/store';
+import { earnedGoals, GOALS } from '../domain/goals';
 import { chartPoints } from '../domain/model';
 import { shareImage } from '../data/files';
 export default function Share() {
@@ -12,7 +13,8 @@ export default function Share() {
   const { state, now, act } = useStore(); const view = useRef<View>(null); const [error, setError] = useState(''), [saving, setSaving] = useState(false);
   if (!state) return <Screen back title="Share" />;
   const p = state.preferences, run = state.runs.find(r => r.id === p.run) ?? state.runs.at(-1);
-  const svg = run ? shareSvg(chartPoints(state, run, now, p.days), p.zero, run.zone, colors) : '';
+  const goal = GOALS[earnedGoals(state, now).length]?.value;
+  const svg = run ? shareSvg(chartPoints(state, run, now, p.days), p.zero, run.zone, colors, goal) : '';
   return <Screen back title="Share"><Copy>Only the stock chart and date range leave this device. No habit titles.</Copy>
     {state.runs.length > 1 && <><Heading>Choose run</Heading>{[...state.runs].reverse().map((r, i) => <Button key={r.id} selected={r.id === run?.id} onPress={() => { void act(s => { s.preferences.run = r.id; }); }}>{r.ended === null ? 'Active run' : `Past run ${state.runs.length - i}`} · {new Date(r.start).toLocaleDateString()}</Button>)}</>}
     <ShareControls />

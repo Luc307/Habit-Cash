@@ -30,8 +30,8 @@ test('community chart fits every player, including departed players, with unique
   assert.equal(chart.series.length, 20);
   for (const player of chart.series) assert.ok(Math.abs(player.mapped.at(-1)!.x - 280 * .9) < 1e-9);
   assert.equal(new Set(community.players.map(player => playerColors[player.styleIndex])).size, 20);
-  assert.equal(new Set(community.players.map(player => playerLineStyle(player.styleIndex))).size, 3);
-  assert.equal(playerLineStyle(0), playerLineStyle(3));
+  assert.equal(new Set(community.players.map(player => playerLineStyle(player.styleIndex))).size, 5);
+  assert.equal(playerLineStyle(0), playerLineStyle(5));
   for (const player of chart.series) {
     assert.ok(player.path.includes('C'));
     for (const point of player.mapped) {
@@ -122,10 +122,10 @@ test('small starting changes and tied prices keep distinct whole-number axis lab
   const you = community.players[0], other = community.players[1];
   assert.equal(communityPlayerColor(community, you, 'you', '#blue', true), '#blue');
   community.status = 'finished';
-  assert.equal(communityPlayerColor(community, you, 'you', '#blue', true), '#FFD980');
-  assert.equal(communityPlayerColor(community, other, 'you', '#blue', true), playerColors[0]);
-  assert.notEqual(communityPlayerColor(community, other, 'you', '#blue', false), '#94600B');
-  assert.equal(communityPlayerColor(community, you, 'you', '#blue', false), '#94600B');
+  assert.equal(communityPlayerColor(community, you, 'you', '#blue', true), '#C1DEFF');
+  assert.equal(communityPlayerColor(community, other, 'you', '#blue', true), playerColors[other.styleIndex]);
+  assert.notEqual(communityPlayerColor(community, other, 'you', '#blue', false), '#21569C');
+  assert.equal(communityPlayerColor(community, you, 'you', '#blue', false), '#21569C');
   assert.equal(communityPlayerColor(community, { ...you, left: true, rank: 2 }, 'you', '#blue', true), '#blue');
 });
 
@@ -136,6 +136,6 @@ test('all twenty finished chart lines stay distinct even when every player ties 
   for (const local of players) for (const isDark of [true, false]) {
     const colors = players.map(player => communityPlayerColor(community, player, local.id, '#2C89FF', isDark));
     assert.equal(new Set(colors).size, 20);
-    assert.equal(colors[local.styleIndex], isDark ? '#FFD980' : '#94600B');
+    assert.equal(colors[local.styleIndex], isDark ? '#C1DEFF' : '#21569C');
   }
 });

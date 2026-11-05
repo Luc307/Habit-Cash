@@ -1,9 +1,9 @@
 import { DAILY_CHALLENGE, RANKED_DAY, REVIEW_WINDOW, ratingChange, type RankedSnapshot } from './ranked';
-import { dateAt, type Completion, type State } from './model';
+import { boundaryFor, dateAt, type Completion, type State } from './model';
 
 // Replay today's objectives locally, preserving older history and future real actions.
 export function rankedTestState(state: State, match: NonNullable<RankedSnapshot['match']>, completions: Completion[]): State {
-  const date = dateAt(match.startsAt, state.zone || 'UTC', state.dayBoundaryFrom ?? Infinity);
+  const date = dateAt(match.startsAt, state.zone || 'UTC', boundaryFor(state));
   return { ...state, completions: [...state.completions.filter(c => c.date !== date || (c.recordedAt ?? c.at) >= match.startsAt || c.quitOutcome !== undefined), ...completions] };
 }
 

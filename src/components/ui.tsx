@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useId, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, Image, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useStore } from '../data/store';
@@ -9,20 +9,50 @@ import { useFeedback } from './feedback';
 
 import { useTheme } from './theme';
 import { GlassSurface } from './glass-surface';
-import { usePageEntrance } from './motion';
+import { usePageEntrance, useReducedMotion } from './motion';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export { colors, styles, useTheme } from './theme';
 export function Copy({ children, small = false }: { children: ReactNode; small?: boolean }) { const { styles } = useTheme(); return <Text style={small ? styles.small : styles.text}>{children}</Text>; }
 export function Heading({ children }: { children: ReactNode }) { const { styles } = useTheme(); return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Divider({ tight = false }: { tight?: boolean }) { const { styles } = useTheme(); return <View style={[styles.divider, tight && { marginVertical: 0 }]} />; }
-export function Button({ children, onPress, selected, disabled, quiet = false, label, style, textColor }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; label?: string; style?: ViewStyle; textColor?: string }) { const { colors, styles } = useTheme();
+export function Button({ children, onPress, selected, disabled, quiet = false, label, style, textColor }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; label?: string; style?: ViewStyle; textColor?: string }) { const { colors, styles, isDark } = useTheme();
   const feedback = useFeedback();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} aria-pressed={selected} accessibilityState={{ disabled: !!disabled, ...(selected !== undefined ? { selected } : {}) }} disabled={disabled} onPress={() => { feedback('tap'); onPress(); }}
-    style={[styles.button, quiet && { backgroundColor: 'transparent', borderColor: 'transparent', paddingHorizontal: 0 }, selected && { borderColor: colors.mint }, !quiet && !style?.backgroundColor && { borderColor: 'transparent' }, { opacity: disabled ? .45 : 1 }, style]}>
-    {({ pressed }) => <>
-      {!quiet && !style?.backgroundColor && <View pointerEvents="none" style={StyleSheet.absoluteFill}><GlassSurface interactive selected={selected} style={{ flex: 1, borderRadius: 16, borderWidth: 0 }} /></View>}
-      <Text style={[styles.buttonText, { zIndex: 1, opacity: pressed ? .65 : 1 }, selected && { color: colors.mint }, textColor ? { color: textColor } : undefined]}>{children}</Text>
-    </>}
-  </Pressable>;
+  const reduced = useReducedMotion();
+  const [pressed, setPressed] = useState(false);
+  const [pressure] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (disabled || reduced) { pressure.stopAnimation(); pressure.setValue(0); }
+    return () => pressure.stopAnimation();
+  }, [disabled, reduced, pressure]);
+  const press = (down: boolean) => {
+    setPressed(down);
+    pressure.stopAnimation();
+    if (reduced) { pressure.setValue(0); return; }
+    Animated.spring(pressure, {
+      toValue: down ? 1 : 0, stiffness: down ? 420 : 300, damping: 28, mass: .7,
+      overshootClamping: true, useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
+  const glass = !quiet && !style?.backgroundColor && !(selected && !isDark);
+  return <AnimatedPressable accessibilityRole="button" accessibilityLabel={label} aria-pressed={selected} accessibilityState={{ disabled: !!disabled, ...(selected !== undefined ? { selected } : {}) }} disabled={disabled}
+    onPressIn={() => press(true)} onPressOut={() => press(false)} onPress={() => { feedback('tap'); onPress(); }}
+    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12 }, style,
+      {
+        backgroundColor: style?.backgroundColor ?? (selected ? colors.selected : glass ? 'transparent' : colors.controlSurface),
+        borderWidth: 1,
+        borderColor: colors.controlBorder,
+        boxShadow: pressed ? isDark ? '0 1px 2px #00000026' : '0 1px 2px #1827410D' : colors.controlShadow,
+        opacity: disabled ? .45 : 1,
+      },
+      { transform: [
+        { scale: pressure.interpolate({ inputRange: [0, 1], outputRange: [1, .98] }) },
+        { translateY: pressure.interpolate({ inputRange: [0, 1], outputRange: [0, !isDark && !quiet ? 1 : 0] }) },
+      ] },
+    ]}>
+    {glass && <View pointerEvents="none" style={StyleSheet.absoluteFill}><GlassSurface interactive selected={selected} style={{ flex: 1, borderRadius: 15, borderWidth: 0 }} /></View>}
+    <Text style={[styles.buttonText, { zIndex: 1, opacity: pressed ? .75 : 1 }, selected && { color: isDark ? colors.mint : colors.text }, textColor ? { color: textColor } : undefined]}>{children}</Text>
+  </AnimatedPressable>;
 }
 export function Field({ label, labelStyle, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle }) { const { colors, styles } = useTheme(); return <View style={{ gap: 8 }}><Text style={[styles.text, labelStyle]}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor={colors.secondary} selectionColor={colors.mint} style={styles.input} {...props} /></View>; }
 export function Back() { return <Button quiet onPress={() => router.canGoBack() ? router.back() : router.replace('/')} label="Go back">Back</Button>; }
@@ -34,9 +64,9 @@ export function Screen({ children, title, back = false, fill = false, showAccoun
   const [titleWidth, setTitleWidth] = useState(320);
   const backdrop = useId().replace(/:/g, '');
   return <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 390 900" preserveAspectRatio="none"><Defs><RadialGradient id={backdrop} cx="400" cy="220" r="240" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={isDark ? '#1055B2' : '#A9C8EC'} stopOpacity={isDark ? '.26' : '.36'} /><Stop offset="1" stopColor={isDark ? '#1055B2' : '#A9C8EC'} stopOpacity="0" /></RadialGradient></Defs><Rect width="390" height="900" fill={`url(#${backdrop})`} /></Svg>
+    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 390 900" preserveAspectRatio="none"><Defs><RadialGradient id={`${backdrop}-warm`} cx="12" cy="120" r="235" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={isDark ? colors.highlight : colors.accent} stopOpacity=".30" /><Stop offset="1" stopColor={isDark ? colors.highlight : colors.accent} stopOpacity="0" /></RadialGradient><RadialGradient id={backdrop} cx="400" cy={isDark ? "220" : "850"} r={isDark ? "240" : "380"} gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={colors.accent} stopOpacity={isDark ? '.16' : '.30'} /><Stop offset="1" stopColor={colors.accent} stopOpacity="0" /></RadialGradient></Defs><Rect width="390" height="900" fill={`url(#${backdrop}-warm)`} /><Rect width="390" height="900" fill={`url(#${backdrop})`} /></Svg>
     <Animated.ScrollView style={[{ flex: 1, minHeight: 0 }, entrance]} nestedScrollEnabled showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, fill && { flexGrow: 1 }, back && { paddingTop: 24 }, !back && state?.profilePicture && account.signedIn && { paddingTop: 82 }]}>
-    {showAccount && <Pressable accessibilityRole="button" accessibilityLabel={needsAttention ? 'Account needs your attention' : 'Open your account'} accessibilityHint={needsAttention ? 'Open your account to check sign-in and sync status.' : undefined} onPress={() => router.push('/account')} style={({ pressed }) => ({ position: 'absolute', top: 18, right: 24, borderRadius: 28, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider, zIndex: 2, width: account.signedIn && state?.profilePicture ? 64 : 48, height: account.signedIn && state?.profilePicture ? 64 : 48, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', opacity: pressed ? .65 : 1 })}><View pointerEvents="none" style={StyleSheet.absoluteFill}><GlassSurface style={{ flex: 1, borderWidth: 0 }} /></View>{account.signedIn && state?.profilePicture ? <Image accessibilityLabel="Your profile picture" source={{ uri: state.profilePicture }} style={{ width: 64, height: 64, borderRadius: 32 }} /> : <Icon name="Account" />}{needsAttention && <View pointerEvents="none" style={{ position: 'absolute', right: 2, top: 2, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.background, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.background, fontSize: 11, fontWeight: '800', lineHeight: 14 }}>!</Text></View>}</Pressable>}
+    {showAccount && <Pressable accessibilityRole="button" accessibilityLabel={needsAttention ? 'Account needs your attention' : 'Open your account'} accessibilityHint={needsAttention ? 'Open your account to check sign-in and sync status.' : undefined} onPress={() => router.push('/account')} style={({ pressed }) => ({ position: 'absolute', top: 18, right: 24, borderRadius: 28, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.controlBorder, boxShadow: colors.controlShadow, zIndex: 2, width: account.signedIn && state?.profilePicture ? 64 : 48, height: account.signedIn && state?.profilePicture ? 64 : 48, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', opacity: pressed ? .65 : 1 })}><View pointerEvents="none" style={StyleSheet.absoluteFill}><GlassSurface style={{ flex: 1, borderWidth: 0 }} /></View>{account.signedIn && state?.profilePicture ? <Image accessibilityLabel="Your profile picture" source={{ uri: state.profilePicture }} style={{ width: 64, height: 64, borderRadius: 32 }} /> : <Icon name="Account" />}{needsAttention && <View pointerEvents="none" style={{ position: 'absolute', right: 2, top: 2, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.background, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.background, fontSize: 11, fontWeight: '800', lineHeight: 14 }}>!</Text></View>}</Pressable>}
     {back ? <><View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingRight: showAccount ? (account.signedIn && state?.profilePicture ? 80 : 60) : 0, minHeight: showAccount ? 58 : undefined }}>{title && <Text accessibilityRole="header" style={[styles.title, { flex: 1, fontSize: 42, letterSpacing: -1.4 }]}>{title}</Text>}<Back /></View><Divider /></> : title && <Text onLayout={e => setTitleWidth(e.nativeEvent.layout.width)} accessibilityRole="header" style={[styles.title, { fontSize: Math.min(54, Math.max(28, (titleWidth - (showAccount ? 44 : 0)) / (Math.max(8, title.length) * .59))), paddingRight: showAccount ? 44 : 0 }]}>{title}</Text>}
     {error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{error}</Copy><View style={styles.row}><Button onPress={retry}>Retry</Button><Button quiet onPress={clearError}>Dismiss</Button></View></View> : null}
     {!state ? <View style={{ gap: 15 }}><ActivityIndicator color={colors.mint} /><Copy>Opening your data…</Copy></View> : children}

@@ -78,7 +78,7 @@ export function CommunityPanel({ community }: { community: Community }) {
     })}</View>
     {community.status === 'finished' && snapshot && <Copy>{competitionImpact(community, snapshot.user.id, snapshot.effects).title}</Copy>}
     {current && (lobby || active) && <View style={panelStyles.actions}>
-      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} textColor={colors.background} style={{ ...panelStyles.action, backgroundColor: colors.mint }} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
+      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} textColor={colors.background} style={{ ...panelStyles.action, backgroundColor: community.testing ? colors.highlight : colors.mint }} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
 
       <View style={{ flex: 1, gap: 8 }}>
         {confirm === 'leave' ? <>
@@ -104,9 +104,9 @@ const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => Sty
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   countdown: { alignItems: 'center', gap: 14, paddingVertical: 28 },
-  timer: { color: colors.text, fontSize: 40, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  timer: { color: colors.highlight, fontSize: 40, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
   invite: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, borderRadius: 16, padding: 28, gap: 20 },
-  code: { color: colors.text, fontSize: 28, fontWeight: '700', letterSpacing: 2, paddingVertical: 14 },
+  code: { color: colors.highlight, fontSize: 28, fontWeight: '700', letterSpacing: 2, paddingVertical: 14 },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   playersTitle: { color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -.6 },
   roster: { gap: 16, marginTop: -16 },

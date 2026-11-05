@@ -5,7 +5,7 @@ import { parseBackup } from '../src/data/validate';
 import { CompetitiveService } from '../server/service';
 import { AccountService } from '../server/accounts';
 
-const START = Date.parse('2026-10-21T04:00:00Z'), DAY = 86400000;
+const START = Date.parse('2026-10-21T00:00:00Z'), DAY = 86400000;
 function setup(zone = 'UTC', start = START) {
   const state = emptyState(); state.zone = zone;
   for (let i = 0; i < 6; i++) saveItem(state, { title: `Habit ${i}`, kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, reward: 5 }, start);
@@ -76,7 +76,7 @@ test('edits and deletion reverse unearned budgets without erasing earned rewards
   assert.deepEqual(replay(parseBackup(JSON.stringify(state)), START + DAY), replay(state, START + DAY));
 });
 
-test('04:00 resets the baseline and offline catch-up matches daily visits', () => {
+test('midnight resets the baseline and offline catch-up matches daily visits', () => {
   const online = setup(), offline = structuredClone(online);
   for (let day = 1; day <= 4; day++) touch(online, START + DAY * day);
   touch(offline, START + DAY * 4);
@@ -100,8 +100,8 @@ test('tasks completed yesterday disappear from the next budget; low-potential an
   close(price(low, START + DAY * 2), 95);
 });
 
-test('daily settlement follows local 04:00 through 23-hour and 25-hour DST days', () => {
-  for (const [date, next, hours] of [['2026-03-28', '2026-03-29', 23], ['2026-10-24', '2026-10-25', 25]] as const) {
+test('daily settlement follows local midnight through 23-hour and 25-hour DST days', () => {
+  for (const [date, next, hours] of [['2026-03-29', '2026-03-30', 23], ['2026-10-25', '2026-10-26', 25]] as const) {
     const start = dayStart(date, 'Europe/Berlin');
     const end = dayStart(next, 'Europe/Berlin');
     assert.equal((end - start) / 3600000, hours);
@@ -223,7 +223,7 @@ test('backdated task completion and undo correct later stored reward opportuniti
   close(price(backdated, backdated.lastSeen), price(neverCompleted, neverCompleted.lastSeen));
 });
 
-test('linking on a later day keeps the 04:00 budget rather than the midday balance', async () => {
+test('linking on a later day keeps the midnight budget rather than the midday balance', async () => {
   let now = START;
   const service = new CompetitiveService(':memory:', () => now), accounts = new AccountService(service);
   try {

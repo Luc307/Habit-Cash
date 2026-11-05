@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './service';
 import type { State } from '../src/domain/model';
-import { DAILY_CHALLENGE, PHOTO_RETENTION, RANKED_DAY, RANKED_TARGET, REVIEW_WINDOW, rankedStart, ratingChange, type EvidencePhoto, type EvidenceStatus, type RankedMatch, type RankedSnapshot } from '../src/domain/ranked';
+import { DAILY_CHALLENGE, PHOTO_RETENTION, RANKED_TARGET, REVIEW_WINDOW, rankedStart, ratingChange, type EvidencePhoto, type EvidenceStatus, type RankedMatch, type RankedSnapshot } from '../src/domain/ranked';
 
 type MatchRow = { id: string; challenge: string; status: RankedMatch['status']; starts: number; ends: number; review_ends: number };
 type MemberRow = { user: string; rating: number; code: string; left: number; rank: number | null; change: number | null };
@@ -197,7 +197,8 @@ export class RankedService {
       queue.sort((a, b) => Math.abs(a.rating - first.rating) - Math.abs(b.rating - first.rating) || a.joined - b.joined);
       const members = [first, ...queue.splice(0, 2)], id = randomUUID();
       const starts = rankedStart(now);
-      this.db.prepare("INSERT INTO ranked_matches VALUES(?,?,'active',?,?,?)").run(id, challenge.id, starts, starts + RANKED_DAY, starts + RANKED_DAY + REVIEW_WINDOW);
+      const ends = rankedStart(starts);
+      this.db.prepare("INSERT INTO ranked_matches VALUES(?,?,'active',?,?,?)").run(id, challenge.id, starts, ends, ends + REVIEW_WINDOW);
       for (const member of members) {
         this.db.prepare('INSERT INTO ranked_members(match,user,rating,code) VALUES(?,?,?,?)').run(id, member.user, member.rating, randomBytes(3).toString('hex').toUpperCase());
         this.db.prepare('DELETE FROM ranked_queue WHERE user=?').run(member.user);

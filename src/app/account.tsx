@@ -68,9 +68,9 @@ export default function Account() {
       <View style={accountStyles.profileRow}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
           <Text accessibilityRole="header" style={[styles.heading, { flexShrink: 1, marginTop: 0 }]}>{user?.username ?? user?.name ?? 'Your account'}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit account name" accessibilityState={{ expanded: editingName, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setNameDraft(user?.username ?? user?.name ?? ''); setNameError(''); setEditingName(!editingName); setPhotoOptions(false); }} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .45 : pressed ? .65 : 1 })}><Icon name="Edit" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit account name" accessibilityState={{ expanded: editingName, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setNameDraft(user?.username ?? user?.name ?? ''); setNameError(''); setEditingName(!editingName); setPhotoOptions(false); }} style={({ pressed }) => [styles.control, { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Icon name="Edit" /></Pressable>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={state?.profilePicture ? 'Change or remove profile picture' : 'Upload profile picture'} accessibilityState={{ expanded: photoOptions, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setPhotoOptions(!photoOptions); }} style={({ pressed }) => [accountStyles.photo, { opacity: disabled ? .45 : pressed ? .65 : 1 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={state?.profilePicture ? 'Change or remove profile picture' : 'Upload profile picture'} accessibilityState={{ expanded: photoOptions, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setPhotoOptions(!photoOptions); }} style={({ pressed }) => [styles.control, accountStyles.photo, { opacity: disabled ? .45 : pressed ? .65 : 1 }]}>
           {processingPhoto ? <ActivityIndicator color={colors.mint} /> : state?.profilePicture ? <Image accessibilityLabel="Your profile picture" source={{ uri: state.profilePicture }} style={accountStyles.photoImage} /> : <Icon name="Account" />}
         </Pressable>
       </View>
@@ -121,7 +121,7 @@ export default function Account() {
         <Copy>Password</Copy>
         <View>
           <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoComplete="current-password" autoCapitalize="none" autoCorrect={false} maxLength={50} editable={!account.busy} returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor={colors.mint} style={[styles.input, accountStyles.passwordInput]} />
-          <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} accessibilityState={{ disabled: account.busy }} disabled={account.busy} onPress={() => { feedback('tap'); setVisible(value => !value); }} style={({ pressed }) => [accountStyles.passwordToggle, { opacity: account.busy ? .45 : pressed ? .65 : 1 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} accessibilityState={{ disabled: account.busy }} disabled={account.busy} onPress={() => { feedback('tap'); setVisible(value => !value); }} style={({ pressed }) => [styles.control, accountStyles.passwordToggle, { opacity: account.busy ? .45 : pressed ? .65 : 1 }]}>
             <Svg width={22} height={22} viewBox="0 0 24 24" aria-hidden={true}>
               <Path d="M2 12C6 4 18 4 22 12C18 20 6 20 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12" fill="none" stroke={colors.text} strokeWidth={1.7} strokeLinejoin="round" />
               {!visible && <Path d="M12 2V22" stroke={colors.text} strokeWidth={1.7} strokeLinecap="round" />}
@@ -154,7 +154,7 @@ const createAccountStyles = (colors: ReturnType<typeof useTheme>['colors']) => S
   accessInfo: { marginTop: 8, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.divider, gap: 10 },
   subtle: { color: colors.secondary },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.controlBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photoImage: { width: 64, height: 64 },
   summaryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   sync: { width: 106, textAlign: 'right' },

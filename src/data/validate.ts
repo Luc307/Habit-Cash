@@ -1,6 +1,6 @@
 import { validProfilePicture } from '../domain/profile-picture';
 import { CATEGORIES, AVAILABLE_CATEGORY_COLORS } from '../domain/categories';
-import { AXES, validPercent, dateAt, dayStart, addDays, validDate, versionAt, type State } from '../domain/model';
+import { AXES, boundaryFor, validPercent, dateAt, dayStart, addDays, validDate, versionAt, type State } from '../domain/model';
 import { earnedGoals, GOALS } from '../domain/goals';
 
 export function parseBackup(text: string): State {
@@ -16,10 +16,11 @@ export function parseBackup(text: string): State {
   if (!s.categories.length) fail();
   for (const key of ['items', 'categories', 'runs', 'completions']) if (!unique(s[key])) fail();
   if (s.dayBoundaryFrom !== undefined && (!time(s.dayBoundaryFrom) || s.dayBoundaryFrom !== 0 && s.dayBoundaryFrom !== dayStart(dateAt(s.dayBoundaryFrom, s.zone, Infinity), s.zone, Infinity))) fail();
-  const boundaryFrom = s.dayBoundaryFrom ?? Infinity;
+  if (s.midnightFrom !== undefined && (!time(s.midnightFrom) || s.midnightFrom !== 0 && s.midnightFrom !== dayStart(dateAt(s.midnightFrom, s.zone, Infinity), s.zone, Infinity))) fail();
+  const boundaryFrom = boundaryFor(s);
   const startOf = (date: string) => dayStart(date, s.zone, boundaryFrom);
   // An upgrade preserves the stored final midnight endpoint before the 04:00 bridge.
-  const validEnd = (date: string, end: number) => end === startOf(addDays(date, 1)) || end === boundaryFrom && end === dayStart(addDays(date, 1), s.zone, Infinity);
+  const validEnd = (date: string, end: number) => end === startOf(addDays(date, 1)) || end === s.dayBoundaryFrom && end === dayStart(addDays(date, 1), s.zone, Infinity);
   const versions = (rows: any[], check: (row: any) => boolean) => Array.isArray(rows) && rows.length > 0 && rows.every((v, i) => validDate(v.from) && (!i || rows[i - 1].from < v.from) && check(v));
   for (const c of s.categories) if (!string(c.name) || c.name.trim().length > 80 || !versions(c.versions, v => AXES.includes(v.axis))) fail();
   const categoryIds = new Set(s.categories.map((c: any) => c.id));
@@ -31,16 +32,17 @@ export function parseBackup(text: string): State {
     if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || [2, 3, 4].includes(r.rules.version) && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
     if (r.daily !== undefined) {
       if (!time(r.daily.from) || r.daily.from < r.start || r.daily.from > s.lastSeen || !Array.isArray(r.daily.days) || r.daily.days.length > 100000) fail();
-      if (r.daily.curveFrom !== undefined && (!time(r.daily.curveFrom) || r.daily.curveFrom < r.daily.from || r.daily.curveFrom !== r.daily.from && r.daily.curveFrom !== startOf(dateAt(r.daily.curveFrom, s.zone, boundaryFrom)) && r.daily.curveFrom !== boundaryFrom)) fail();
+      if (r.daily.curveFrom !== undefined && (!time(r.daily.curveFrom) || r.daily.curveFrom < r.daily.from || r.daily.curveFrom !== r.daily.from && r.daily.curveFrom !== startOf(dateAt(r.daily.curveFrom, s.zone, boundaryFrom)) && r.daily.curveFrom !== s.dayBoundaryFrom)) fail();
       if (r.daily.movementFrom !== undefined && (!time(r.daily.movementFrom) || r.daily.movementFrom < r.daily.from || r.daily.movementFrom !== r.daily.from && r.daily.movementFrom !== startOf(dateAt(r.daily.movementFrom, s.zone, boundaryFrom)))) fail();
       if (r.daily.excluded !== undefined && (!Array.isArray(r.daily.excluded) || r.daily.excluded.some((id: unknown) => !s.completions.some((c: any) => c.id === id && c.run === r.id && c.at === r.daily.from)))) fail();
       const dates = new Set();
       for (const d of r.daily.days) {
         if (!validDate(d.date) || dates.has(d.date) || d.start !== Math.max(startOf(d.date), r.daily.from) || !validEnd(d.date, d.end) || d.start >= d.end || d.start > s.lastSeen || !Number.isFinite(d.base) || d.base < 0 || !Array.isArray(d.revisions) || !d.revisions.length || d.revisions.length > 100000 || d.revisions[0].at !== d.start) fail();
-        if (d.settledAt !== undefined && (d.settledAt !== boundaryFrom || d.settledAt <= d.start || d.settledAt >= d.end)) fail();
+        if (d.settledAt !== undefined && (d.settledAt !== s.dayBoundaryFrom || d.settledAt <= d.start || d.settledAt >= d.end)) fail();
         dates.add(d.date);
         for (let j = 0; j < d.revisions.length; j++) {
           const revision = d.revisions[j];
+          if (revision.until !== undefined && (s.midnightFrom === undefined || d.end !== s.midnightFrom || revision.until !== dayStart(addDays(d.date, 1), s.zone, s.dayBoundaryFrom ?? Infinity) || revision.until <= d.end)) fail();
           if (!time(revision.at) || revision.at < d.start || revision.at >= d.end || revision.at > s.lastSeen || j > 0 && revision.at < d.revisions[j - 1].at || !Array.isArray(revision.rewards) || new Set(revision.rewards.map((e: any) => e.item)).size !== revision.rewards.length || revision.rewards.some((e: any) => !itemIds.has(e.item) || ![5, 12, 20].includes(e.percent))) fail();
         }
       }
@@ -77,5 +79,5 @@ export function parseBackup(text: string): State {
   if (s.chartTheme !== undefined && !GOALS.some(goal => goal.value === s.chartTheme)) fail();
   if (s.title !== undefined && !GOALS.some(goal => goal.title === s.title)) fail();
   // Whitelist persisted user data: imported purchase/consent flags never enter the app.
-  return { ...(s.dayBoundaryFrom !== undefined ? { dayBoundaryFrom: s.dayBoundaryFrom } : {}), ...(s.profilePicture ? { profilePicture: s.profilePicture } : {}), ...(s.title ? { title: s.title } : {}), ...(s.chartTheme !== undefined ? { chartTheme: s.chartTheme } : {}), ...(s.milestoneRewards ? { milestoneRewards: s.milestoneRewards } : {}), schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { ...(s.preferences?.appearance !== undefined ? { appearance: s.preferences.appearance } : {}), habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all', ...(s.preferences?.sounds !== undefined ? { sounds: s.preferences.sounds } : {}), ...(s.preferences?.haptics !== undefined ? { haptics: s.preferences.haptics } : {}), ...(s.preferences?.categoryColors ? { categoryColors: s.preferences.categoryColors } : {}) } };
+  return { ...(s.dayBoundaryFrom !== undefined ? { dayBoundaryFrom: s.dayBoundaryFrom } : {}), ...(s.midnightFrom !== undefined ? { midnightFrom: s.midnightFrom } : {}), ...(s.profilePicture ? { profilePicture: s.profilePicture } : {}), ...(s.title ? { title: s.title } : {}), ...(s.chartTheme !== undefined ? { chartTheme: s.chartTheme } : {}), ...(s.milestoneRewards ? { milestoneRewards: s.milestoneRewards } : {}), schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { ...(s.preferences?.appearance !== undefined ? { appearance: s.preferences.appearance } : {}), habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all', ...(s.preferences?.sounds !== undefined ? { sounds: s.preferences.sounds } : {}), ...(s.preferences?.haptics !== undefined ? { haptics: s.preferences.haptics } : {}), ...(s.preferences?.categoryColors ? { categoryColors: s.preferences.categoryColors } : {}) } };
 }

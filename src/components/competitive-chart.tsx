@@ -66,7 +66,7 @@ function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false
         })}
         <Line x1={left} x2={left} y1={top} y2={bottom} stroke={colors.divider} />
         {series.map(player => {
-          const color = playerColor(player), dash = playerLineStyle(player.styleIndex);
+          const color = playerColor(player), dash = player.id === localUserId ? undefined : playerLineStyle(player.styleIndex);
           const tip = activeSelection ? chartCurvePoint(player.mapped, cursorX) : player.mapped.at(-1)!;
           return <G key={player.id} accessibilityLabel={`${player.name}: ${absolute ? money(player.value) : communityPercent(player.index - 100)}`}>
             <G fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash}>

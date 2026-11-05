@@ -1,11 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBackup } from '../src/data/validate';
-import { accountFingerprint } from '../src/domain/account';
+import { accountData, accountFingerprint, preserveDeviceState } from '../src/domain/account';
 import { restoreState, storedState } from '../src/data/persistence';
 import { complete, emptyState, replay, saveItem, startRun, touch } from '../src/domain/model';
 
 const START = Date.parse('2026-10-17T12:00:00Z');
+
+test('sign-out and backup replacement retain completion without importing it from another device', () => {
+  const local = { ...populatedState(), tourCompleted: true };
+  const signedOut = preserveDeviceState(emptyState(), local);
+  assert.equal(signedOut.tourCompleted, true);
+  assert.equal(signedOut.items.length, 0);
+  assert.equal(preserveDeviceState(populatedState(), local).tourCompleted, true);
+  assert.notEqual(preserveDeviceState(local, emptyState()).tourCompleted, true);
+  assert.equal(local.items.length, 1);
+});
+
+test('tour completion stays on this device across reload and never enters account or backup data', () => {
+  const state = populatedState();
+  const before = accountFingerprint(state);
+  Object.assign(state, { tourCompleted: true });
+  assert.equal(restoreState(JSON.parse(JSON.stringify(storedState(state)))).tourCompleted, true);
+  assert.equal('tourCompleted' in accountData(state), false);
+  assert.equal(accountFingerprint(state), before);
+  assert.equal('tourCompleted' in parseBackup(JSON.stringify(state)), false);
+});
 function populatedState() {
   const state = emptyState(); state.zone = 'UTC';
   saveItem(state, { title: 'Read offline', kind: 'task', category: 'mind', days: [], due: null, color: '#80FFE8' }, START);

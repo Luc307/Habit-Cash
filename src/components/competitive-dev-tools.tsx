@@ -17,7 +17,7 @@ export function CompetitiveDevTools() {
   const testing = account.signedIn && community?.testing;
   const pending = local?.outbox.length ?? 0, rejected = local?.rejected.length ?? 0;
   return <View style={{ borderTopWidth: 1, borderColor: colors.divider }}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Developer tools" accessibilityState={{ expanded }} onPress={() => { feedback('tap'); setExpanded(value => !value); }} style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? .65 : 1 })}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Developer tools" accessibilityState={{ expanded }} onPress={() => { feedback('tap'); setExpanded(value => !value); }} style={({ pressed }) => [styles.control, { minHeight: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? .65 : 1 }]}>
       <Text style={[styles.small, { flex: 1, fontWeight: '500' }]}>Developer tools</Text>
       <View style={{ transform: [{ rotate: expanded ? '90deg' : '0deg' }] }}><Icon name="Chevron" size={14} color={colors.secondary} /></View>
     </Pressable>

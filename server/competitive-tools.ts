@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError, CompetitiveService } from './service';
-import { activeRun, dateAt, emptyState, startRun, touch } from '../src/domain/model';
+import { boundaryFor, activeRun, dateAt, emptyState, startRun, touch } from '../src/domain/model';
 
 function testCourse(at: number) {
   const state = emptyState(); state.zone = 'UTC'; startRun(state, at);
@@ -36,7 +36,7 @@ export function competitiveTestAction(service: CompetitiveService, user: string,
     const member = round.members.find(member => member.user === input.target && member.left === null);
     if (!member?.course || !member.run) throw new ApiError('Choose an active player in this test round.');
     const completion = randomUUID();
-    member.course.completions.push({ id: completion, item: completion, kind: 'task', reward: 20, rewardUnit: 'percent', run: member.run, at: now, date: dateAt(now, member.course.zone, member.course.dayBoundaryFrom ?? Infinity), undone: null });
+    member.course.completions.push({ id: completion, item: completion, kind: 'task', reward: 20, rewardUnit: 'percent', run: member.run, at: now, date: dateAt(now, member.course.zone, boundaryFor(member.course)), undone: null });
     touch(member.course, now, false);
   } else if (input.action === 'finish') {
     if (round.status !== 'active') throw new ApiError('Start the test round before finishing it.');

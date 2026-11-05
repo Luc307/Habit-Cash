@@ -4,27 +4,25 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useFeedback } from './feedback';
 import { useStore } from '../data/store';
-import { dateAt, done, quitCleanDays, planFor, toggleCompletion, versionAt, type Item } from '../domain/model';
+import { boundaryFor, dateAt, done, quitCleanDays, planFor, toggleCompletion, versionAt, type Item } from '../domain/model';
 import { categoryStyle } from '../domain/categories';
 import { Icon, useTheme } from './ui';
 
-export function CategoryIcon({ categoryId, tint }: { categoryId: string; tint?: string }) {
+export function CategoryIcon({ categoryId }: { categoryId?: string }) {
   const { state } = useStore();
   const category = categoryStyle(state?.categories.find(c => c.id === categoryId));
-  const color = tint ?? state?.preferences.categoryColors?.[category.id] ?? category.color;
-  return <View accessibilityLabel={category.name} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: `${color}25`, borderWidth: 1, borderColor: `${color}28`, boxShadow: 'inset 0 1px 4px #9AC7FF25', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 25, lineHeight: 32 }}>{category.icon}</Text></View>;
+  const color = category.color;
+  return <View accessibilityLabel={category.name} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: `${color}25`, borderWidth: 1, borderColor: `${color}28`, boxShadow: 'inset 0 1px 4px #9AC7FF25', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, lineHeight: 32 }}>{category.icon}</Text></View>;
 }
 
 export function ActionCard({ item, categoryId, date, onComplete }: { item: Item; categoryId?: string; date?: string; onComplete?: () => void }) {
   const { state, now, busy, act } = useStore();
-  const { colors, styles } = useTheme();
+  const { colors, styles, isDark } = useTheme();
   const feedback = useFeedback();
   if (!state) return null;
-  const today = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity), selectedDate = date ?? today, version = versionAt(item.versions, selectedDate) ?? item.versions.at(-1)!;
+  const today = dateAt(now, state.zone, boundaryFor(state)), selectedDate = date ?? today, version = versionAt(item.versions, selectedDate) ?? item.versions.at(-1)!;
   const kind = version.kind ?? item.kind, readOnly = selectedDate > today;
-  const category = categoryStyle(state.categories.find(c => c.id === (categoryId ?? version.category)));
-  const tint = version.color ?? state.preferences.categoryColors?.[category.id] ?? category.color;
-  const ink = readableColor(tint, colors.surface);
+  const ink = readableColor(colors.accent, colors.surface);
   const checked = !!done(state, item, selectedDate);
   const relapse = kind === 'quit';
   const cleanDays = relapse ? quitCleanDays(state, item, selectedDate) : 0;
@@ -33,9 +31,13 @@ export function ActionCard({ item, categoryId, date, onComplete }: { item: Item;
   const bonus = kind === 'habit' && run ? habitBoost(state.milestoneRewards, run.id, completion?.at ?? now) : 0;
   const amount = relapse ? version.penalty ?? 5 : version.reward ?? 5;
   const disabled = busy || readOnly || (!checked && (version.archived || (kind === 'habit' && !planFor(state, selectedDate).entries.some(e => e.item === item.id))));
-  return <View style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: tint, opacity: 1 }]}>
-    <CategoryIcon categoryId={categoryId ?? version.category} tint={tint} />
-    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center', gap: 4, opacity: pressed ? .65 : 1 })}>
+  return <View style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+    <CategoryIcon categoryId={categoryId ?? version.category} />
+    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({
+      flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10,
+      backgroundColor: isDark ? 'rgba(136,172,255,0.04)' : 'rgba(24,39,65,0.025)',
+      justifyContent: 'center', gap: 4, opacity: pressed ? .65 : 1,
+    })}>
       <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{item.title}</Text>
       <Text style={styles.small}>{kind === 'quit' ? `Quit · ${cleanDays} clean days · +${version.reward ?? 5}% after ${version.quitDays ?? 7} clean days` : kind === 'habit' ? 'Habit' : 'Task'}</Text>
     </Pressable>

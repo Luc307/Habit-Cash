@@ -3,9 +3,14 @@ import type { State } from './model';
 export type AccountSync = { account: string; revision: number; dirty: boolean; syncedAt: number };
 export type AccountData = { state: State | null; revision: number };
 
+/** Replacing account content must not import or erase this device's introductions. */
+export function preserveDeviceState(incoming: State, local: State): State {
+  return { ...incoming, introDay: local.introDay, introClosedAt: local.introClosedAt, introPending: local.introPending, tourCompleted: local.tourCompleted };
+}
+
 // Session data and competitive outboxes belong to this device, never the cloud copy.
 export function accountData(state: State): State {
-  const { competitive: _, cloud: __, introDay: ___, introClosedAt: ____, ...data } = state;
+  const { competitive: _, cloud: __, introDay: ___, introClosedAt: ____, introPending: _____, tourCompleted: ______, ...data } = state;
   return data;
 }
 export function accountFingerprint(state: State): string {

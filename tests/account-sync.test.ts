@@ -24,6 +24,17 @@ function fixture(initial = device(), cloud: AccountData = { revision: 0, state: 
   const commit = async (change: (s: State) => void | State) => { const draft = structuredClone(local); local = change(draft) ?? draft; return true; };
   return { local: () => local, remote: () => remote, mutate: (change: (s: State) => void) => change(local), during: (change: () => void) => { duringRequest = change; }, sync: (choice?: 'device' | 'account') => syncAccount('user-a', null, () => local, commit, choice, request) };
 }
+
+test('account replacement preserves local tour completion and cannot import another device completion', async () => {
+  const local = Object.assign(device(), { tourCompleted: true });
+  const completed = fixture(local, { revision: 2, state: device('Cloud habit') });
+  await completed.sync();
+  assert.equal(completed.local().tourCompleted, true);
+  const remote = Object.assign(device('Other device'), { tourCompleted: true });
+  const fresh = fixture(device(), { revision: 2, state: remote });
+  await fresh.sync();
+  assert.notEqual((fresh.local() as unknown as Record<string, unknown>).tourCompleted, true);
+});
 test('new account adopts device data; clean second device restores account data and ownership', async () => {
   const first = fixture(device('Read'));
   assert.equal(await first.sync(), true);

@@ -6,7 +6,7 @@ import { parseBackup } from '../src/data/validate';
 import { CompetitiveService } from '../server/service';
 import { AccountService } from '../server/accounts';
 
-const START = Date.parse('2026-10-21T04:00:00Z'), DAY = 86400000;
+const START = Date.parse('2026-10-21T00:00:00Z'), DAY = 86400000;
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 function setup(start = START, zone = 'UTC') {
   const state = emptyState(); state.zone = zone;
@@ -63,7 +63,7 @@ test('edits preserve earlier movements, undo removes gains, and offline daily ca
   assert.deepEqual(result(offline, offline.lastSeen), result(online, online.lastSeen));
 });
 
-test('existing runs keep offline history and today unchanged, then activate once at the next local 04:00', () => {
+test('existing runs keep offline history and today unchanged, then activate once at the next local midnight', () => {
   for (const zone of ['UTC', 'Europe/Berlin']) {
     const state = setup(START, zone), run = state.runs[0]; delete run.daily!.curveFrom;
     const now = START + DAY * 2 + DAY / 2;

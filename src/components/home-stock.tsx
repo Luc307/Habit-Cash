@@ -29,15 +29,15 @@ export function HomeStock({ points, value, zone, nextGoal, onOpen }: { points: P
   }, [signature, reduced]);
   return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. Open stock goals and chart`} onPress={onOpen}
     style={({ pressed }) => [styles.tile, {
-      padding: 16, borderWidth: 0, borderCurve: 'continuous',
-      boxShadow: isDark ? '0 8px 24px #00000040' : '0 8px 24px #162A4014',
+      padding: 16, borderWidth: 1, borderColor: colors.controlBorder, borderCurve: 'continuous',
+      boxShadow: isDark ? '0 8px 24px #00000040' : '0 8px 24px #18274114',
       backgroundColor: pressed ? colors.selected : colors.surface,
     }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ flex: 1 }}>
         <Text style={styles.small}>Stock value</Text>
         <Text onLayout={event => setWidth(event.nativeEvent.layout.width)} adjustsFontSizeToFit numberOfLines={1}
-          style={[styles.title, { fontSize: Math.min(66, width / (money(value).length * .64)), letterSpacing: -2, fontVariant: ['tabular-nums'] }]}>{money(frame.value).replace('$ ', '$')}</Text>
+          style={[styles.title, { color: colors.highlight, fontSize: Math.min(66, width / (money(value).length * .64)), letterSpacing: -2, fontVariant: ['tabular-nums'] }]}>{money(frame.value).replace('$ ', '$')}</Text>
       </View>
       <Icon name="Chevron" color={colors.secondary} size={18} />
     </View>

@@ -9,7 +9,9 @@ export type TabController = Pick<ReturnType<typeof useTabsWithChildren>, 'state'
 export function SwipePager({ state, width, scrollX }: TabController & { width: number; scrollX: Animated.Value }) {
   const reduced = useReducedMotion();
   useEffect(() => {
-    const animation = Animated.timing(scrollX, { toValue: state.index * width, duration: reduced ? 0 : 180, useNativeDriver: Platform.OS !== 'web' });
+    const animation = reduced
+      ? Animated.timing(scrollX, { toValue: state.index * width, duration: 0, useNativeDriver: Platform.OS !== 'web' })
+      : Animated.spring(scrollX, { toValue: state.index * width, stiffness: 320, damping: 30, mass: .8, overshootClamping: true, useNativeDriver: Platform.OS !== 'web' });
     animation.start();
     return () => animation.stop();
   }, [state.index, width, scrollX, reduced]);

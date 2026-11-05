@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Copy, Divider, Icon, Screen, useTheme } from '../../components/ui';
+import { Text, View } from 'react-native';
+import { Button, Copy, Divider, Screen, useTheme } from '../../components/ui';
 import { CommunityPanel } from '../../components/community-panel';
 import { CommunityEntry } from '../../components/community-entry';
 import { CompetitiveDevTools } from '../../components/competitive-dev-tools';
@@ -8,7 +8,7 @@ import { useCompetitive } from '../../data/competitive';
 import { useStore } from '../../data/store';
 
 export default function Communities() {
-  const { styles } = useTheme();
+  const { colors, styles } = useTheme();
   const account = useCompetitive();
   const { state, update } = useStore();
   const local = state?.competitive, snapshot = local?.snapshot;
@@ -20,10 +20,8 @@ export default function Communities() {
   };
   if (!account.signedIn) return <Screen title="Community" fill><Divider />
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, paddingVertical: 32 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open your account" onPress={() => router.push('/account')} style={({ pressed }) => ({ width: 144, height: 144, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })}>
-        <Icon name="Account" size={66} />
-      </Pressable>
       <Text style={[styles.text, { textAlign: 'center', maxWidth: 320 }]}>Log into your account or create one to join a community.</Text>
+      <Button style={{ backgroundColor: colors.highlight, borderColor: colors.highlight }} textColor={colors.background} onPress={() => router.push('/account')}>Sign in to join</Button>
     </View>
     <CompetitiveDevTools />
   </Screen>;

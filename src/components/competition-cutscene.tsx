@@ -105,7 +105,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
           </View>
           {standings.map((entry, i) => {
             const reward = rating ? eloChanges?.[entry.id] ?? 0 : communityStandingPercent(entry);
-            const rewardColor = reward > 0 ? isDark ? '#80E0A7' : '#18743C' : reward < 0 ? colors.danger : colors.secondary;
+            const rewardColor = reward > 0 ? colors.accent : reward < 0 ? colors.danger : colors.secondary;
             return <Animated.View key={entry.id} style={[scene.standing, entrance(1060 + Math.min(i, 5) * 70, 12)]}>
               <View style={[scene.playerCell, { gap: 6 }]}>
                 <Text style={styles.text}><Text style={{ color: communityPlayerColor(community, entry, userId, colors.accent, isDark) }}>{competitionPlacement(community, entry) ? `${competitionPlacement(community, entry)}. ` : '\u2014 '}</Text>{entry.name}{entry.id === userId ? ' (you)' : ''}{entry.left ? ' · Left' : ''}</Text>
@@ -119,7 +119,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(1500)]}>{children}</Animated.View>
       </ScrollView>
       <View style={[scene.footer, { backgroundColor: colors.background }]}>
-        <Button disabled={leaving} onPress={finish} style={{ backgroundColor: colors.accent, alignItems: 'center' }} textColor="#FFFFFF">Exit</Button>
+        <Button disabled={leaving} onPress={finish} style={{ backgroundColor: colors.accent, alignItems: 'center' }} textColor={colors.background}>Exit</Button>
       </View>
     </SafeAreaView>
   </Animated.View>;

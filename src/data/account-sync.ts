@@ -1,4 +1,4 @@
-import { accountData, accountFingerprint, syncDecision, type AccountData } from '../domain/account';
+import { accountData, accountFingerprint, preserveDeviceState, syncDecision, type AccountData } from '../domain/account';
 import { emptyState, type State } from '../domain/model';
 import { competitiveRequest, NetworkError } from './competitive-api';
 
@@ -41,7 +41,7 @@ export async function syncAccount(user: string, token: string | null, current: (
       s.cloud = { ...baseline, syncedAt: Date.now() };
       return;
     }
-    return { ...result.state!, introDay: s.introDay, introClosedAt: s.introClosedAt, preferences: { ...s.preferences, sounds: result.state!.preferences.sounds, haptics: result.state!.preferences.haptics, categoryColors: result.state!.preferences.categoryColors }, competitive: s.competitive, cloud: { account: user, revision: result.revision, dirty: false, syncedAt: Date.now() } };
+    return { ...preserveDeviceState(result.state!, s), preferences: { ...s.preferences, sounds: result.state!.preferences.sounds, haptics: result.state!.preferences.haptics, categoryColors: result.state!.preferences.categoryColors }, competitive: s.competitive, cloud: { account: user, revision: result.revision, dirty: false, syncedAt: Date.now() } };
   });
   if (!saved) throw Error('Could not save synchronized data on this device. Retry.');
   return true;

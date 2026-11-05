@@ -3,7 +3,7 @@ import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'no
 import { promisify } from 'node:util';
 import { normalizeUsername, validUsername } from '../src/domain/username';
 import { validProfilePicture } from '../src/domain/profile-picture';
-import { activeRun, dateAt, emptyState, replay, RULES, startRun, touch, validDate, validPercent, type State } from '../src/domain/model';
+import { boundaryFor, activeRun, dateAt, emptyState, replay, RULES, startRun, touch, validDate, validPercent, type State } from '../src/domain/model';
 import { communityPlacementPercent, rawCompetitiveState, sampleCoursePoints } from '../src/domain/competitive';
 import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
@@ -134,6 +134,7 @@ export class CompetitiveService {
       if (!run || run.ended !== null) return;
       const curveFrom = run.daily?.curveFrom ?? origin.daily!.curveFrom;
       state.dayBoundaryFrom = source.dayBoundaryFrom;
+      state.midnightFrom = source.midnightFrom;
       delete state.milestoneRewards;
       state.items = structuredClone(source.items); state.categories = structuredClone(source.categories); state.plans = [];
       run.rules.version = 4; run.daily = structuredClone(origin.daily!);
@@ -142,7 +143,7 @@ export class CompetitiveService {
         const rawRun = rawCompetitiveState(source).runs.find(candidate => candidate.id === origin.id)!;
         run.daily = structuredClone(rawRun.daily!);
       }
-      if (curveFrom !== undefined) run.daily.curveFrom = curveFrom;
+      if (curveFrom !== undefined) run.daily.curveFrom = Math.min(curveFrom, source.midnightFrom || Infinity);
       // Already completed tasks must not become fresh opportunities after linking.
       for (const c of source.completions) if (c.at < run.start && !state.completions.some(existing => existing.id === c.id)) state.completions.push({ ...c, run: c.run === origin.id ? run.id : null });
       state.lastSeen = Math.max(state.lastSeen, this.clock());
@@ -292,7 +293,7 @@ export class CompetitiveService {
       if (typeof event.completion !== 'string' || event.completion.length > 100 || typeof event.item !== 'string' || event.item.length > 100 || !['habit', 'task', 'quit'].includes(event.kind) || !validDate(event.date) || !(event.kind === 'quit' ? typeof event.reward === 'number' && validPercent(Math.abs(event.reward)) && (event.quitOutcome === undefined || ['relapse', 'milestone'].includes(event.quitOutcome)) && (event.quitOutcome !== 'relapse' || event.reward <= 0) && (event.quitOutcome !== 'milestone' || event.reward >= 0) : event.quitOutcome === undefined && [5, 12, 20].includes(event.reward))) return 'Invalid action details.';
       const run = state.runs.find(r => r.id === event.run);
       if (!run || event.at < run.start || event.run !== personal.linkedRun) return 'This event predates the connected run.';
-      if (event.type === 'complete' && dateAt(event.at, state.zone, state.dayBoundaryFrom ?? Infinity) !== event.date) return 'Completion date does not match its timestamp.';
+      if (event.type === 'complete' && dateAt(event.at, state.zone, boundaryFor(state)) !== event.date) return 'Completion date does not match its timestamp.';
       const existing = state.completions.find(c => c.id === event.completion);
       const key = `${event.item}/${event.kind === 'task' ? 'task' : event.date}${event.quitOutcome ? '/' + event.quitOutcome : ''}`;
       if (event.type === 'complete') {
@@ -318,6 +319,8 @@ export class CompetitiveService {
       catch { throw new ApiError('Invalid daily plan.'); }
       const canonical = this.personal(user).state.dayBoundaryFrom;
       if (canonical !== undefined && canonical !== source.dayBoundaryFrom && canonical !== 0) throw new ApiError('Refresh account data before syncing daily plans.', 409);
+      const midnight = this.personal(user).state.midnightFrom;
+      if (midnight !== undefined && midnight !== source.midnightFrom && midnight !== 0) throw new ApiError('Refresh account data before syncing daily plans.', 409);
       this.syncDailyPlanning(user, source);
     }
     const receipts: { id: string; error: string | null }[] = [];

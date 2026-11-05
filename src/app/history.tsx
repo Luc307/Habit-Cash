@@ -3,14 +3,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, Confirm, Copy, Divider, Heading, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
-import { addDays, dateAt, done, money, planFor, replay, undo, versionAt } from '../domain/model';
+import { boundaryFor, addDays, dateAt, done, money, planFor, replay, undo, versionAt } from '../domain/model';
 const signedMoney = (value: number) => `${value < 0 ? '−' : '+'}${money(Math.abs(value))}`;
 export default function History() {
   const { styles } = useTheme();
   const { state, now, busy, act } = useStore();
   const [offset, setOffset] = useState(0), [confirm, setConfirm] = useState<string | null>(null);
   if (!state) return <Screen back title="History" />;
-  const today = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity), date = addDays(today, -offset), plan = planFor(state, date), results = replay(state, now);
+  const today = dateAt(now, state.zone, boundaryFor(state)), date = addDays(today, -offset), plan = planFor(state, date), results = replay(state, now);
   const gains = Object.assign({}, ...Object.values(results).map(r => r.gains)) as Record<string, number>;
   const events = state.completions.filter(c => c.date === date).sort((a, b) => b.at - a.at);
   const dayLoss = state.runs.reduce((sum, run) => {

@@ -1,37 +1,59 @@
 import { useId } from 'react';
 import { Text, View } from 'react-native';
-import Svg, { Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { LEAGUES, leagueFor, rankFor } from '../domain/ranked';
 import { useTheme } from './theme';
 
-const PALETTES = [
-  ['#FFE3BA', '#FCA35D', '#A64C20', '#341A13'],
-  ['#EDF9FF', '#A9DEFA', '#477DA4', '#132D47'],
-  ['#FFF4CB', '#F2CC6E', '#AB7727', '#3A2B16'],
-  ['#E0FFFA', '#9FE4D8', '#3C929A', '#133840'],
-  ['#F4ECFF', '#C6BBFF', '#7E6CC2', '#27204C'],
-];
+const CRESTS = [
+  { jewel: 'M80 65L96 75L91 96L80 106L69 96L64 75Z', metal: '#D9A27C', mid: '#A06346', deep: '#4C2A25' },
+  { jewel: 'M80 60L98 69V89L80 108L62 89V69Z', metal: '#C3D1DE', mid: '#788FA9', deep: '#344660' },
+  { jewel: 'M80 55L101 68L97 94L80 112L63 94L59 68Z', metal: '#E9CA88', mid: '#B18744', deep: '#5A3D23' },
+  { jewel: 'M69 57H91L102 72L97 95L80 112L63 95L58 72Z', metal: '#A3C5EF', mid: '#517FB9', deep: '#23395F' },
+  { jewel: 'M80 50L104 74L80 114L56 74Z', metal: '#C2E0FF', mid: '#628FF0', deep: '#233F79' },
+] as const;
+
+const WING = 'M10 22C25 41 39 45 53 57C66 68 72 83 80 105L80 127C64 115 52 106 41 94C25 76 17 51 10 22Z';
 
 export function LeagueEmblem({ rating = 0, size = 48 }: { rating?: number; size?: number }) {
-  const id = useId().replace(/:/g, ''), { isDark } = useTheme();
-  const palette = PALETTES[LEAGUES.findIndex(league => league.name === leagueFor(rating).name)];
-  return <Svg width={size} height={size} viewBox="0 0 160 160" accessible={false}>
+  const id = `league-${useId().replace(/[^a-z0-9-]/gi, '')}`;
+  const { jewel, metal, mid, deep } = CRESTS[LEAGUES.indexOf(leagueFor(rating))];
+  const face = `url(#${id}-face)`;
+  return <Svg width={size} height={size} viewBox="0 0 160 150" accessible={false}>
     <Defs>
-      <LinearGradient id={`${id}metal`} x1="24" y1="30" x2="98" y2="135" gradientUnits="userSpaceOnUse"><Stop stopColor={palette[0]} /><Stop offset=".32" stopColor={palette[1]} /><Stop offset=".63" stopColor={palette[2]} /><Stop offset="1" stopColor={palette[3]} /></LinearGradient>
-      <LinearGradient id={`${id}edge`} x1="80" y1="18" x2="80" y2="143" gradientUnits="userSpaceOnUse"><Stop stopColor={palette[0]} /><Stop offset=".5" stopColor={palette[1]} /><Stop offset="1" stopColor={palette[2]} /></LinearGradient>
-      <RadialGradient id={`${id}glow`} cx=".5" cy=".56" r=".48"><Stop stopColor={palette[1]} stopOpacity={isDark ? '.16' : '.09'} /><Stop offset="1" stopColor={palette[1]} stopOpacity="0" /></RadialGradient>
+      <LinearGradient id={`${id}-face`} x1="0%" y1="0%" x2="90%" y2="90%">
+        <Stop stopColor="#FFF8EE" />
+        <Stop offset=".29" stopColor={metal} />
+        <Stop offset=".63" stopColor={mid} />
+        <Stop offset="1" stopColor={deep} />
+      </LinearGradient>
+      <LinearGradient id={`${id}-ridge`} x1="0%" y1="0%" x2="75%" y2="100%">
+        <Stop stopColor="#FFF8EE" />
+        <Stop offset=".62" stopColor={metal} />
+        <Stop offset="1" stopColor={mid} />
+      </LinearGradient>
+      <RadialGradient id={`${id}-shadow`}>
+        <Stop stopColor="#060D19" stopOpacity=".28" />
+        <Stop offset="1" stopColor="#060D19" stopOpacity="0" />
+      </RadialGradient>
+      <ClipPath id={`${id}-jewel`}><Path d={jewel} /></ClipPath>
     </Defs>
-    <Rect width="160" height="160" fill={`url(#${id}glow)`} />
+    <Ellipse cx={80} cy={131} rx={48} ry={10} fill={`url(#${id}-shadow)`} />
     {[false, true].map(mirror => <G key={String(mirror)} transform={mirror ? 'translate(160 0) scale(-1 1)' : undefined}>
-      <Path d="M15 23C26 42 47 49 61 65L80 118V144L49 111L32 77C23 61 18 43 15 23Z" fill={`url(#${id}metal)`} stroke={`url(#${id}edge)`} strokeWidth="1.5" />
-      <Path d="M15 23L37 60L59 74L80 125L56 92L32 73Z" fill={palette[3]} opacity=".76" />
-      <Path d="M16 25L37 57L59 70L80 120" fill="none" stroke={palette[0]} strokeWidth="1.5" strokeLinecap="round" />
-      <Path d="M27 70L48 90L62 97L77 128L48 107L35 90Z" fill={palette[3]} stroke={palette[2]} strokeWidth="1" />
-      <Path d="M38 97L55 113L76 135L56 125L45 113Z" fill={`url(#${id}metal)`} stroke={palette[2]} strokeWidth=".8" />
-      <Path d="M23 48L34 63L52 77" fill="none" stroke={palette[1]} strokeWidth=".9" />
-      <Path d="M49 111L80 144L80 137L60 116" fill="none" stroke={palette[1]} strokeWidth="1" />
+      <Path d={WING} transform="translate(0 5)" fill={deep} />
+      <Path d={WING} fill={face} stroke={mid} strokeWidth={1.4} strokeLinejoin="round" />
+      <Path d="M10 22C27 45 44 50 57 63C67 74 74 92 80 105L75 112C64 91 55 79 43 71C28 59 20 43 10 22Z" fill={`url(#${id}-ridge)`} />
+      <Path d="M21 53C34 72 50 75 63 90L78 115L80 127C66 116 51 104 41 94C30 81 25 67 21 53Z" fill={deep} opacity=".44" />
+      <Path d="M28 70C40 85 53 88 64 101L78 122C61 112 49 103 40 93Z" fill={face} stroke={mid} strokeWidth={.8} />
+      <Path d="M15 31C27 48 39 53 49 61M32 76C43 87 55 94 63 105" fill="none" stroke="#FFF8EE" strokeOpacity=".65" strokeWidth={1.3} strokeLinecap="round" />
     </G>)}
-    <Path d="M80 116L86 130L80 140L74 130Z" fill={palette[1]} opacity=".85" />
+    <Path d={jewel} transform="translate(0 5)" fill={deep} />
+    <Path d={jewel} fill={face} />
+    <G clipPath={`url(#${id}-jewel)`}>
+      <Path d="M80 47L108 74H80L57 70Z" fill="#FFF8EE" opacity=".6" />
+      <Path d="M80 74H108L80 116Z" fill={deep} opacity=".52" />
+      <Path d="M80 53V74L64 87L80 111" fill="none" stroke="#FFF8EE" strokeOpacity=".55" strokeWidth={1.3} />
+    </G>
+    <Path d={jewel} fill="none" stroke={metal} strokeWidth={1.6} strokeLinejoin="round" />
   </Svg>;
 }
 

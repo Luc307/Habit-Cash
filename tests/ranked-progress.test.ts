@@ -17,12 +17,14 @@ test('competitive objectives contain only completed positive work from this roun
   assert.deepEqual(rankedObjectives(state, match, 2000).map(row => row.item.id), ['checked', 'pending']);
 });
 
-test('next-day lobby start stays at 04:00 Berlin through both daylight-saving changes', () => {
+test('next-day lobby start stays at midnight Berlin through both daylight-saving changes', () => {
   for (const [now, expected] of [
-    ['2026-03-28T12:00:00Z', '2026-03-29T02:00:00.000Z'],
-    ['2026-10-24T12:00:00Z', '2026-10-25T03:00:00.000Z'],
-    ['2026-11-01T00:30:00Z', '2026-11-01T03:00:00.000Z'],
-    ['2026-07-01T23:30:00Z', '2026-07-02T02:00:00.000Z'],
+    ['2026-03-28T12:00:00Z', '2026-03-28T23:00:00.000Z'],
+    ['2026-03-29T12:00:00Z', '2026-03-29T22:00:00.000Z'],
+    ['2026-10-24T12:00:00Z', '2026-10-24T22:00:00.000Z'],
+    ['2026-10-25T12:00:00Z', '2026-10-25T23:00:00.000Z'],
+    ['2026-11-01T00:30:00Z', '2026-11-01T23:00:00.000Z'],
+    ['2026-07-01T23:30:00Z', '2026-07-02T22:00:00.000Z'],
   ]) assert.equal(new Date(rankedStart(Date.parse(now))).toISOString(), expected);
 });
 

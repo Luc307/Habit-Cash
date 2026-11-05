@@ -10,14 +10,14 @@ import { accountData, accountFingerprint } from '../src/domain/account';
 const hour = 3600000;
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
 
-test('planning date, schedule and completions change at 04:00, including DST and half-hour zones', () => {
+test('planning date, schedule and completions change at midnight, including DST and half-hour zones', () => {
   for (const zone of ['UTC', 'Europe/Berlin', 'Asia/Kolkata', 'America/New_York']) {
     for (const date of ['2026-03-29', '2026-10-25', '2026-11-02']) {
       const boundary = dayStart(date, zone);
       assert.equal(dateAt(boundary - 1, zone), addDays(date, -1));
       assert.equal(dateAt(boundary, zone), date);
       const localHour = new Intl.DateTimeFormat('en', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }).format(boundary);
-      assert.equal(Number(localHour), 4);
+      assert.equal(Number(localHour), 0);
       const state = emptyState(); state.zone = zone;
       saveItem(state, { title: 'Daily', kind: 'habit', category: 'mind', due: null, days: [0,1,2,3,4,5,6] }, boundary - hour);
       startRun(state, boundary - hour);
@@ -30,32 +30,6 @@ test('planning date, schedule and completions change at 04:00, including DST and
       assert.deepEqual(replay(parseBackup(JSON.stringify(state)), boundary), replay(state, boundary));
     }
   }
-});
-
-test('legacy upgrade preserves history and bridges midnight to 04:00 once, including new bridge work', () => {
-  const start = Date.parse('2026-11-01T00:00:00Z'), now = start + 20 * hour;
-  const state = emptyState(); state.zone = 'UTC'; delete state.dayBoundaryFrom;
-  saveItem(state, { title: 'Daily', kind: 'habit', category: 'mind', due: null, days: [0,1,2,3,4,5,6], reward: 20 }, start);
-  startRun(state, start); delete state.runs[0].daily!.movementFrom;
-  const run = state.runs[0], old = structuredClone(state);
-  initializeTracking(state, now);
-  assert.equal(state.dayBoundaryFrom, start + 24 * hour);
-  assert.equal(run.daily!.movementFrom, start + 28 * hour);
-  assert.deepEqual(replay(state, now), replay(old, now));
-  const marker = state.dayBoundaryFrom;
-  const midnightValue = replay(state, marker)[run.id].value;
-  touch(state, marker + hour);
-  close(replay(state, marker + hour)[run.id].value, midnightValue);
-  assert.equal(dateAt(marker + hour, state.zone, marker), '2026-11-01');
-  saveItem(state, { title: 'Bridge task', kind: 'task', category: 'mind', due: null, days: [], reward: 20 }, marker + hour);
-  complete(state, state.items[0].id, marker + 2 * hour);
-  assert.equal(state.completions.at(-1)!.date, '2026-11-01');
-  touch(state, marker + 4 * hour);
-  assert.equal(state.runs[0].daily!.days.at(-1)!.date, '2026-11-02');
-  assert.deepEqual(replay(parseBackup(JSON.stringify(state)), state.lastSeen), replay(state, state.lastSeen));
-  initializeTracking(state, state.lastSeen);
-  assert.equal(state.dayBoundaryFrom, marker);
-  assert.deepEqual(replay(state, now), replay(old, now));
 });
 
 test('new movement is reproducible, more varied than the old jitter, and settles exactly', () => {
@@ -74,10 +48,11 @@ test('new movement is reproducible, more varied than the old jitter, and settles
 
 test('intro marker stays device-local and does not trigger account uploads', () => {
   const state = emptyState(), before = accountFingerprint(state);
-  state.introDay = '2026-11-01'; state.introClosedAt = 2;
+  state.introDay = '2026-11-01'; state.introClosedAt = 2; state.introPending = true;
   assert.equal(accountFingerprint(state), before);
   assert.equal(accountData(state).introDay, undefined);
   assert.equal(accountData(state).introClosedAt, undefined);
+  assert.equal(accountData(state).introPending, undefined);
 });
 
 test('offline upgrade sends its calendar before early-morning completion receipts', async () => {
@@ -102,7 +77,7 @@ test('offline upgrade sends its calendar before early-morning completion receipt
     assert.equal(receipts.length, 1); assert.equal(receipts[0].error, null);
     const personal = service.personal(account.user.id).state;
     assert.equal(personal.dayBoundaryFrom, state.dayBoundaryFrom);
-    assert.equal(personal.completions.at(-1)!.date, '2026-11-01');
+    assert.equal(personal.completions.at(-1)!.date, '2026-11-02');
     close(replay(personal, now)[run.id].value, replay(state, now)[run.id].value);
   } finally { service.db.close(); }
 });

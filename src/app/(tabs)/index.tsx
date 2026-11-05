@@ -7,9 +7,9 @@ import { ActionCard } from '../../components/action-card';
 import { HomeStock } from '../../components/home-stock';
 import { useFeedback } from '../../components/feedback';
 import { useStore } from '../../data/store';
-import { activeRun, addDays, chartPoints, dateAt, done, dueAt, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
+import { boundaryFor, activeRun, addDays, chartPoints, dateAt, done, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
 import { GoalHint, GoalJourney } from '../../components/goal-journey';
-import { sortActionItems } from '../../domain/item-order';
+import { homeItems } from '../../domain/home-items';
 
 export default function Home() {
   const { styles } = useTheme();
@@ -17,27 +17,19 @@ export default function Home() {
   const feedback = useFeedback();
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [journey, setJourney] = useState(false);
-  if (!state) return <Screen />;
-  const today = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
+  if (!state) return <Screen showAccount={false} />;
+  const today = dateAt(now, state.zone, boundaryFor(state)), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
   const run = activeRun(state), last = run ?? state.runs.at(-1), result = last ? results[last.id] : null;
-  const pending = sortActionItems(state.items.filter(item => {
-    const version = versionAt(item.versions, date), completion = done(state, item, date);
-    if (!version || (item.deleted && date >= today)) return false;
-    if ((version.kind ?? item.kind) === 'quit') return !version.archived || completion?.date === date;
-    if ((version.kind ?? item.kind) !== 'task') return plan.entries.some(e => e.item === item.id) || completion?.date === date;
-    if (completion) return completion.date === date;
-    const due = dueAt(item, date);
-    return !version.archived && (due ? due <= date : date <= today);
-  }), state, now, date);
+  const pending = homeItems(state, now, date);
   const moveDay = (step: number) => { const next = addDays(date, step); setSelectedDate(next === today ? null : next); feedback('tap'); };
   const check = async (itemId: string) => {
     const item = state.items.find(i => i.id === itemId)!;
     const relapse = (versionAt(item.versions, date)?.kind ?? item.kind) === 'quit' && !done(state, item, date);
     if (await act((s, at) => { toggleCompletion(s, itemId, at, date); })) feedback(relapse ? 'tap' : 'success');
   };
-  if (!last || !result) return <Screen />;
+  if (!last || !result) return <Screen showAccount={false} />;
   const stockPoints = chartPoints(state, last, now, 1.5);
-  return <Screen>
+  return <Screen showAccount={false}>
     <HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} />
     <GoalHint state={state} now={now} value={result.value} />
     <GoalJourney visible={journey} state={state} now={now} value={result.value} points={result.points} zero={false} zone={last.zone} onClose={() => setJourney(false)} />
@@ -49,7 +41,7 @@ export default function Home() {
         <Pressable accessibilityRole="button" accessibilityLabel="Next day" style={({ pressed }) => ({ zIndex: 1, width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .65 : 1 })} onPress={() => moveDay(1)}><Icon name="Chevron" /></Pressable>
       </GlassSurface>
     </View>
-    {date !== today && <Button quiet onPress={() => setSelectedDate(null)}>Back to today</Button>}
+    {date !== today && <Button quiet style={{ alignSelf: 'flex-start', marginLeft: 20, paddingHorizontal: 20 }} onPress={() => setSelectedDate(null)}>Back to today</Button>}
     <View style={{ gap: 12 }}>{pending.map(item => <ActionCard key={item.id} item={item} date={date} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => { void check(item.id); }} />)}</View>
   </Screen>;
 }
