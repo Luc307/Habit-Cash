@@ -1,4 +1,4 @@
-import { chartCurvePoint, chartScale, chartTickLabel, smoothChartPath, smoothChartPoints } from './chart-scale';
+import { chartCurvePoint, chartScale, chartTickLabel, smoothChartPath, smoothChartPoints, stockChartPoints } from './chart-scale';
 import type { Community, Player } from './competitive';
 
 // Membership order is stable; communities support at most 20 players.
@@ -48,7 +48,7 @@ export function communityChart(community: Community, width: number, absolute = f
   const latest = latestAt;
   const end = start + (latest - start) / .9;
   const series = players.map(player => {
-    const mapped = smoothChartPoints(player.points.map(point => ({
+    const mapped = smoothChartPoints(stockChartPoints(player.points).map(point => ({
       ...point,
       x: left + (point.at - start) / (end - start) * (right - left),
       y: bottom - ((absolute ? point.value : point.index - 100) - min) / (max - min) * (bottom - top),

@@ -2,6 +2,7 @@ import { ApiError, CompetitiveService } from './service';
 import { accountData, type AccountData } from '../src/domain/account';
 import { parseBackup } from '../src/data/validate';
 import { normalizeUsername, validUsername } from '../src/domain/username';
+import { prepareJpeg } from './jpeg';
 
 export class AccountService {
   constructor(readonly service: CompetitiveService) {
@@ -30,6 +31,7 @@ export class AccountService {
     let state;
     try { state = accountData(parseBackup(JSON.stringify(input.state))); }
     catch { throw new ApiError('Account data is invalid. Your saved account data has not changed.'); }
+    if (state.profilePicture) state.profilePicture = prepareJpeg(state.profilePicture, 200000, 512);
     if (current.state?.dayBoundaryFrom !== undefined && state.dayBoundaryFrom !== current.state.dayBoundaryFrom) throw new ApiError('Update the app on this device before syncing daily plans.', 409);
     if (current.state?.midnightFrom !== undefined && state.midnightFrom !== current.state.midnightFrom) throw new ApiError('Update the app on this device before syncing daily plans.', 409);
     // Older clients may omit the activation date. Keep the canonical date for

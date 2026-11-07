@@ -34,6 +34,7 @@ export function parseBackup(text: string): State {
       if (!time(r.daily.from) || r.daily.from < r.start || r.daily.from > s.lastSeen || !Array.isArray(r.daily.days) || r.daily.days.length > 100000) fail();
       if (r.daily.curveFrom !== undefined && (!time(r.daily.curveFrom) || r.daily.curveFrom < r.daily.from || r.daily.curveFrom !== r.daily.from && r.daily.curveFrom !== startOf(dateAt(r.daily.curveFrom, s.zone, boundaryFrom)) && r.daily.curveFrom !== s.dayBoundaryFrom)) fail();
       if (r.daily.movementFrom !== undefined && (!time(r.daily.movementFrom) || r.daily.movementFrom < r.daily.from || r.daily.movementFrom !== r.daily.from && r.daily.movementFrom !== startOf(dateAt(r.daily.movementFrom, s.zone, boundaryFrom)))) fail();
+      if (r.daily.smoothFrom !== undefined && (!time(r.daily.smoothFrom) || r.daily.smoothFrom < r.daily.from || r.daily.smoothFrom > s.lastSeen)) fail();
       if (r.daily.excluded !== undefined && (!Array.isArray(r.daily.excluded) || r.daily.excluded.some((id: unknown) => !s.completions.some((c: any) => c.id === id && c.run === r.id && c.at === r.daily.from)))) fail();
       const dates = new Set();
       for (const d of r.daily.days) {

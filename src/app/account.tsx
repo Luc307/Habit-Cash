@@ -64,6 +64,7 @@ export default function Account() {
     {!account.ready && <ActivityIndicator color={colors.mint} />}
     {account.signedIn && account.error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{account.error}</Copy><Copy small>Synchronization retries automatically when connected.</Copy></View> : null}
     {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View> : null}
+    <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
     {account.signedIn ? <>
       <View style={accountStyles.profileRow}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
@@ -134,7 +135,7 @@ export default function Account() {
         {accessError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.small, accountStyles.accessError]}>{accessError}</Text> : null}
       </View>
       <View style={accountStyles.accessInfo}>
-        <Text style={[styles.small, accountStyles.subtle]}>New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores and a password with 5–50 characters. There is no password recovery.</Text>
+        <Text style={[styles.small, accountStyles.subtle]}>New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores. New passwords need 12–50 characters; existing passwords still work. There is no password recovery.</Text>
         <Text style={[styles.small, accountStyles.subtle]}>Your account syncs habits, tasks, titles and progress to our server. Server backups may keep deleted account data for up to 30 days. Other devices keep offline data until it is removed there.</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
         <Button quiet onPress={() => router.push('/privacy')}>Privacy policy</Button>

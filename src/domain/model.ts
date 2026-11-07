@@ -10,9 +10,9 @@ export type RunRules = { version: number; initial: number; hourly: number; gain:
 export const RULES: RunRules = { version: 4, initial: 100, hourly: .01, gain: 5, cap: 0 };
 export type DailyRevision = { at: number; until?: number; rewards: { item: string; percent: number }[] };
 export type DailyBudget = { date: string; start: number; end: number; settledAt?: number; base: number; revisions: DailyRevision[] };
-export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; daily?: { from: number; curveFrom?: number; movementFrom?: number; days: DailyBudget[]; excluded?: string[] }; ended: number | null; effects?: { id: string; at: number; factor: number }[] };
+export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; daily?: { from: number; curveFrom?: number; movementFrom?: number; smoothFrom?: number; days: DailyBudget[]; excluded?: string[] }; ended: number | null; effects?: { id: string; at: number; factor: number }[] };
 export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task' | 'quit'; reward?: number; rewardUnit?: 'percent'; quitOutcome?: 'relapse' | 'milestone'; recordedAt?: number };
-export type State = { tourCompleted?: boolean; dayBoundaryFrom?: number; midnightFrom?: number; introDay?: string; introClosedAt?: number; introPending?: boolean; profilePicture?: string; title?: string; chartTheme?: number; milestoneRewards?: MilestoneClaim[]; cloud?: import('./account').AccountSync; competitive?: CompetitiveLocal; schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { appearance?: 'light' | 'dark'; habit: string | null; run: string | null; days: 1 | 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; quits?: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
+export type State = { introFunding?: 'ads' | 'one-time'; tourCompleted?: boolean; dayBoundaryFrom?: number; midnightFrom?: number; introDay?: string; introClosedAt?: number; introPending?: boolean; profilePicture?: string; title?: string; chartTheme?: number; milestoneRewards?: MilestoneClaim[]; cloud?: import('./account').AccountSync; competitive?: CompetitiveLocal; schema: 1; lastSeen: number; zone: string; onboarded: boolean; categories: Category[]; items: Item[]; plans: Plan[]; runs: Run[]; completions: Completion[]; preferences: { appearance?: 'light' | 'dark'; habit: string | null; run: string | null; days: 1 | 7 | 30 | 90; zero: boolean; habits: boolean; tasks: boolean; quits?: boolean; category: string; categoryColors?: Record<string, string>; sounds?: boolean; haptics?: boolean } };
 export const id = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 export function emptyState(): State {
   return { dayBoundaryFrom: 0, midnightFrom: 0, schema: 1, lastSeen: 0, zone: '', onboarded: false, categories: ['Mind', 'Body', 'Craft', 'Life'].map((axis, i) => ({ id: axis.toLowerCase(), name: ['Intelligence', 'Strength', 'Focus', 'Discipline'][i], versions: [{ from: '0001-01-01', axis: axis as Axis }] })), items: [], plans: [], runs: [], completions: [], preferences: { habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all' } };
@@ -132,44 +132,29 @@ function budgetFor(state: State, run: Run, date: string, base: number): DailyBud
   // follow replay, including corrections to earlier completions and effects.
   return stored ? { ...stored, base: start === run.daily!.from || stored.start <= run.start && run.start < stored.end ? stored.base : base, revisions: stored.revisions.map(revision => ({ ...revision, rewards: rewardsFor(revision) })) } : { date, start, end, base, revisions: [{ at: start, rewards: dailyRewards(state, run, date, start) }] };
 }
-// Seeded ten-minute movements cancel exactly at each segment's endpoint.
-function legacyDailyMovement(seed: string, fraction: number, duration: number) {
-  const count = Math.max(2, Math.ceil(duration / 600000));
-  const position = Math.max(0, Math.min(1, fraction)) * count;
-  const node = (index: number) => {
-    if (index <= 0 || index >= count) return index <= 0 ? 0 : 1;
-    let hash = 2166136261;
-    for (const char of `${seed}/${index}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-    hash = Math.imul(hash ^ hash >>> 16, 0x85ebca6b);
-    hash = Math.imul(hash ^ hash >>> 13, 0xc2b2ae35);
-    hash ^= hash >>> 16;
-    return index / count + (((hash >>> 0) / 4294967295) - .5) * Math.min(.04, 4 / count);
-  };
-  const index = Math.floor(position);
-  return node(index) + (node(index + 1) - node(index)) * (position - index);
-}
-// Independent slow swings and short shocks prevent a repeating sawtooth pattern.
-// Seeded nodes keep offline replay identical; both endpoints settle exactly.
+// Correlated hour-scale swings replace independent ten-minute shocks.
+// The envelope vanishes at both ends, keeping the exact daily budget.
 export function dailyMovement(seed: string, fraction: number, duration: number) {
-  const count = Math.max(2, Math.ceil(duration / 600000));
-  const random = (index: number, layer: string) => {
-    let hash = 2166136261;
-    for (const char of `${seed}/${layer}/${index}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-    hash = Math.imul(hash ^ hash >>> 16, 0x85ebca6b);
-    hash = Math.imul(hash ^ hash >>> 13, 0xc2b2ae35);
-    return ((hash ^ hash >>> 16) >>> 0) / 4294967295 - .5;
+  const f = Math.max(0, Math.min(1, fraction));
+  if (f === 0 || f === 1) return f;
+  const wave = (interval: number, layer: string) => {
+    const position = f * Math.max(2, duration / interval), index = Math.floor(position), t = position - index;
+    const random = (node: number) => {
+      let hash = 2166136261;
+      for (const char of `${seed}/${layer}/${node}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+      hash = Math.imul(hash ^ hash >>> 16, 0x85ebca6b);
+      hash = Math.imul(hash ^ hash >>> 13, 0xc2b2ae35);
+      return ((hash ^ hash >>> 16) >>> 0) / 4294967295 - .5;
+    };
+    const eased = t * t * t * (t * (t * 6 - 15) + 10);
+    return random(index) * (1 - eased) + random(index + 1) * eased;
   };
-  const node = (index: number) => {
-    if (index <= 0 || index >= count) return index <= 0 ? 0 : 1;
-    const f = index / count, slow = f * 9, block = Math.floor(slow);
-    const drift = random(block, 'drift') * (1 - slow + block) + random(block + 1, 'drift') * (slow - block);
-    return f + Math.sin(Math.PI * f) * (drift * .15 + random(index, 'shock') * .065);
-  };
-  const position = Math.max(0, Math.min(1, fraction)) * count, index = Math.floor(position);
-  return node(index) + (node(index + 1) - node(index)) * (position - index);
+  const phase = wave(12 * 3600000, 'phase') * Math.PI * 2;
+  const cycles = Math.max(.5, duration / (4 * 3600000));
+  const swing = Math.sin(f * Math.PI * 2 * cycles + phase) * .045;
+  return f + Math.sin(Math.PI * f) * (wave(3 * 3600000, 'drift') * .1 + wave(90 * 60000, 'swing') * .02 + swing);
 }
 function dailyLoss(day: DailyBudget, run: Run, to: number) {
-  const movement = day.start >= (run.daily?.movementFrom ?? Infinity) ? dailyMovement : legacyDailyMovement;
   let applied = 0;
   for (let i = 0; i < day.revisions.length; i++) {
     const revision = day.revisions[i];
@@ -180,7 +165,7 @@ function dailyLoss(day: DailyBudget, run: Run, to: number) {
     const percent = day.start >= (run.daily?.curveFrom ?? Infinity) ? automaticLossPercent(rewards) : Math.max(5, rewards - 15);
     const target = day.base * percent / 100;
     // Each edit reschedules only what remains. Earlier points stay unchanged.
-    if (target !== applied) applied += (target - applied) * movement(`${run.id}/${day.date}/${revision.at}`, (Math.min(to, end) - revision.at) / (horizon - revision.at), horizon - revision.at);
+    if (target !== applied) applied += (target - applied) * dailyMovement(`${run.id}/${day.date}/${revision.at}`, (Math.min(to, end) - revision.at) / (horizon - revision.at), horizon - revision.at);
     if (to <= end) break;
   }
   return applied;
@@ -316,7 +301,7 @@ export function startRun(state: State, clock: number) {
   const now = touch(state, clock);
   if (activeRun(state)) throw Error('A run is already active.');
   // Keep the original planning zone: travel never creates overlapping daily budgets.
-  state.runs.push({ id: id(), start: now, zone: state.zone, rules: { ...RULES }, daily: { from: now, curveFrom: now, movementFrom: now, days: [] }, ended: null });
+  state.runs.push({ id: id(), start: now, zone: state.zone, rules: { ...RULES }, daily: { from: now, curveFrom: now, movementFrom: now, smoothFrom: now, days: [] }, ended: null });
   syncDailyBudgets(state, now);
   state.onboarded = true;
 }

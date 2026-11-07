@@ -9,8 +9,10 @@ const execFileAsync = promisify(execFile);
 const directory = process.env.COMPETITIVE_BACKUP_DIR ?? '/var/lib/tracker/backups';
 const databasePath = process.env.COMPETITIVE_DB ?? '/var/lib/tracker/competitive.sqlite';
 const statusPath = process.env.COMPETITIVE_BACKUP_STATUS ?? join(directory, 'last-success');
+const prefixName = process.env.BACKUP_PREFIX ?? 'competitive';
+if (!['competitive', 'waitlist'].includes(prefixName)) throw new Error('Invalid backup prefix.');
 await mkdir(directory, { recursive: true, mode: 0o700 });
-const filename = `competitive-${new Date().toISOString().replaceAll(/[:.]/g, '-')}.sqlite`;
+const filename = `${prefixName}-${new Date().toISOString().replaceAll(/[:.]/g, '-')}.sqlite`;
 const path = join(directory, filename);
 const database = new DatabaseSync(databasePath, { readOnly: true });
 try {
@@ -22,16 +24,22 @@ const snapshot = new DatabaseSync(path);
 try {
   // A standalone backup should not need WAL sidecar files when copied elsewhere.
   snapshot.exec('PRAGMA journal_mode=DELETE');
-  if (snapshot.prepare('PRAGMA quick_check').get().quick_check !== 'ok') {
+  if (snapshot.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' || snapshot.prepare('PRAGMA foreign_key_check').all().length) {
     throw new Error('Backup integrity check failed. Existing backups are preserved.');
   }
 } finally {
   snapshot.close();
 }
 const files = (await readdir(directory))
-  .filter(file => /^competitive-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sqlite$/.test(file))
+  .filter(file => new RegExp(`^${prefixName}-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z\\.sqlite$`).test(file))
   .sort().reverse();
-for (const file of files.slice(7)) await unlink(join(directory, file));
+// Enforce age as well as count, including after a long interruption in backups.
+const cutoffLocal = Date.now() - 7 * 86400000;
+function timestamp(file) {
+  const stamp = file.match(/(?:competitive|waitlist)-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.sqlite$/);
+  return stamp ? Date.parse(`${stamp[1]}T${stamp[2]}:${stamp[3]}:${stamp[4]}.${stamp[5]}Z`) : Infinity;
+}
+for (const [index, file] of files.entries()) if (index >= 7 || timestamp(file) < cutoffLocal) await unlink(join(directory, file));
 
 const namespace = process.env.OCI_BACKUP_NAMESPACE;
 const bucket = process.env.OCI_BACKUP_BUCKET;
@@ -41,7 +49,7 @@ if ([namespace, bucket, region].some(Boolean) && ![namespace, bucket, region].ev
 }
 if (namespace && bucket && region) {
   const auth = ['--auth', 'instance_principal', '--region', region];
-  const prefix = 'tracker/';
+  const prefix = prefixName === 'competitive' ? 'tracker/' : 'waitlist/';
   const { stdout: bucketOutput } = await execFileAsync('oci', ['os', 'bucket', 'get', '--namespace', namespace, '--bucket-name', bucket, ...auth], { timeout: 120000 });
   const bucketData = JSON.parse(bucketOutput).data;
   const publicAccess = bucketData['public-access-type'] ?? bucketData.publicAccessType;
@@ -49,12 +57,10 @@ if (namespace && bucket && region) {
   if (bucketData.versioning !== 'Disabled') throw new Error('OCI backup bucket versioning must be disabled for 30-day deletion.');
   await execFileAsync('oci', ['os', 'object', 'put', '--namespace', namespace, '--bucket-name', bucket, '--name', `${prefix}${filename}`, '--file', path, '--force', ...auth], { timeout: 120000 });
   const { stdout } = await execFileAsync('oci', ['os', 'object', 'list', '--namespace', namespace, '--bucket-name', bucket, '--prefix', prefix, '--all', ...auth], { timeout: 120000, maxBuffer: 4_000_000 });
-  const objects = JSON.parse(stdout).data.filter(object => /^tracker\/competitive-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sqlite$/.test(object.name));
+  const objects = (JSON.parse(stdout).data ?? []).filter(object => object.name.startsWith(`${prefix}${prefixName}-`) && Number.isFinite(timestamp(object.name)));
   const cutoff = Date.now() - 30 * 86400000;
   for (const object of objects) {
-    const stamp = object.name.match(/competitive-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.sqlite$/);
-    if (!stamp) continue;
-    const created = Date.parse(`${stamp[1]}T${stamp[2]}:${stamp[3]}:${stamp[4]}.${stamp[5]}Z`);
+    const created = timestamp(object.name);
     if (created < cutoff) await execFileAsync('oci', ['os', 'object', 'delete', '--namespace', namespace, '--bucket-name', bucket, '--name', object.name, '--force', ...auth], { timeout: 120000 });
   }
   console.log(`Local backup verified and uploaded to OCI: ${filename}`);

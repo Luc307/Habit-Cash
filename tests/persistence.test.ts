@@ -8,12 +8,17 @@ import { complete, emptyState, replay, saveItem, startRun, touch } from '../src/
 const START = Date.parse('2026-10-17T12:00:00Z');
 
 test('sign-out and backup replacement retain completion without importing it from another device', () => {
-  const local = { ...populatedState(), tourCompleted: true };
+  const local = { ...populatedState(), tourCompleted: true, introFunding: 'one-time' as const };
   const signedOut = preserveDeviceState(emptyState(), local);
   assert.equal(signedOut.tourCompleted, true);
+  assert.equal(signedOut.introFunding, 'one-time');
   assert.equal(signedOut.items.length, 0);
   assert.equal(preserveDeviceState(populatedState(), local).tourCompleted, true);
   assert.notEqual(preserveDeviceState(local, emptyState()).tourCompleted, true);
+  assert.equal(preserveDeviceState(local, emptyState()).introFunding, undefined);
+  assert.equal('introFunding' in accountData(local), false);
+  assert.equal('introFunding' in parseBackup(JSON.stringify(local)), false);
+  assert.equal(restoreState(storedState(local)).introFunding, 'one-time');
   assert.equal(local.items.length, 1);
 });
 

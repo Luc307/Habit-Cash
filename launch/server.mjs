@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statfsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -8,7 +8,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS signups (
   email TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL,
   referred_by TEXT, source TEXT, joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 )`);
-const insert = db.prepare('INSERT INTO signups(email, code, referred_by, source) VALUES (?, ?, (SELECT code FROM signups WHERE code = ?), ?) ON CONFLICT(email) DO NOTHING');
+if (!db.prepare('PRAGMA table_info(signups)').all().some(column => column.name === 'consent')) db.exec('ALTER TABLE signups ADD COLUMN consent TEXT');
+const expire = () => db.prepare("DELETE FROM signups WHERE joined_at < datetime('now','-90 days')").run();
+expire(); setInterval(expire, 3600_000).unref();
+const insert = db.prepare("INSERT INTO signups(email, code, referred_by, source, consent) VALUES (?, ?, (SELECT code FROM signups WHERE code = ?), ?, '2026-11-06') ON CONFLICT(email) DO NOTHING");
 const files = new Map([
   ['/launch/', ['index.html', 'text/html; charset=utf-8']],
   ['/launch/privacy.html', ['privacy.html', 'text/html; charset=utf-8']],
@@ -22,6 +25,20 @@ createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'no-referrer');
   response.setHeader('Cache-Control', 'no-store');
+  if (request.method === 'GET' && path === '/launch/healthz') {
+    try {
+      db.prepare('SELECT 1').get();
+      if (process.env.WAITLIST_BACKUP_STATUS) {
+        const last = Date.parse(readFileSync(process.env.WAITLIST_BACKUP_STATUS, 'utf8'));
+        if (!Number.isFinite(last) || Date.now() - last > 26 * 3600_000) throw Error();
+      }
+      if (process.env.WAITLIST_DB) {
+        const disk = statfsSync(process.env.WAITLIST_DB);
+        if (disk.bavail * disk.bsize < 512 * 1024 * 1024 || disk.bavail / disk.blocks < .1) throw Error();
+      }
+      return response.writeHead(200, {'Content-Type':'application/json'}).end('{"status":"ok"}');
+    } catch { return response.writeHead(503).end('{"status":"degraded"}'); }
+  }
   if (request.method === 'GET' || request.method === 'HEAD') {
     const file = files.get(path);
     if (!file) return response.writeHead(404).end();
@@ -39,7 +56,8 @@ createServer(async (request, response) => {
       body += chunk;
       if (body.length > 4096) return response.writeHead(413).end();
     }
-    const {email, ref, source} = JSON.parse(body);
+    const {email, ref, source, consent} = JSON.parse(body);
+    if (consent !== true) return response.writeHead(400).end();
     const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (address.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(address)) {
       return response.writeHead(400).end();

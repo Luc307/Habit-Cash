@@ -110,7 +110,7 @@ test('server plans and account uploads preserve the curve, including milestone-f
   let now = START;
   const service = new CompetitiveService(':memory:', () => now), accounts = new AccountService(service);
   try {
-    const account = await accounts.register({ username: 'curve_account', password: 'password' });
+    const account = await accounts.register({ username: 'curve_account', password: 'test-password' });
     const state = setup(), run = state.runs[0];
     accounts.save(account.user.id, { revision: 0, state });
     service.link(account.user.id, { run: run.id, zone: 'UTC', value: 100, completed: [] });

@@ -7,8 +7,8 @@ import { emptyState, initializeTracking, saveItem } from '../src/domain/model';
 import { CompetitiveService } from '../server/service';
 import { AccountService } from '../server/accounts';
 
-// JPEG signature fixture; these checks validate storage, not image decoding.
-const picture = 'data:image/jpeg;base64,/9j/2Q==';
+import { jpegFixture } from './jpeg-fixture';
+const picture = jpegFixture();
 test('profile pictures survive backup validation; remote URLs, SVGs, malformed and oversized data are rejected', () => {
   const state = emptyState(); initializeTracking(state, Date.now());
   const original = accountFingerprint(state);
@@ -33,7 +33,7 @@ test('upload, change and removal persist across sessions without changing habits
     const state = emptyState(); initializeTracking(state, Date.now()); state.profilePicture = picture;
     service.transaction(() => accounts.save(first.user.id, { revision: 0, state }));
     assert.equal(accounts.data(service.user(second.token)).state!.profilePicture, picture);
-    state.profilePicture = 'data:image/jpeg;base64,/9j/AAAA2Q==';
+    state.profilePicture = jpegFixture(1);
     service.transaction(() => accounts.save(first.user.id, { revision: 1, state }));
     assert.equal(accounts.data(second.user.id).state!.profilePicture, state.profilePicture);
     assert.equal(accounts.data(other.user.id).state, null);

@@ -45,6 +45,9 @@ competitive.sqlite*
 .env
 dist-competitive/
 
-# Oracle deployment keys intentionally tracked in this private repository.
-!/tracker-oracle-project.key
-!/tracker-oracle-project.key.pub
+# Deployment credentials must stay outside the repository.
+*.key
+/tracker-oracle-project.key.pub
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

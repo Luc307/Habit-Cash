@@ -1,9 +1,8 @@
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Text, View, type ViewStyle, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
-import { sampleCoursePoints } from '../domain/competitive';
 import { chartViewportMatches, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../domain/chart-explore';
-import { chartCurvePoint, chartScale, chartTickLabel, smoothChartPath, smoothChartPoints, timeTicks } from '../domain/chart-scale';
+import { chartCurvePoint, chartScale, chartTickLabel, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../domain/chart-scale';
 import { type ChartViewport } from '../domain/chart-motion';
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
@@ -18,7 +17,7 @@ export function chartGeometry(points: Point[], width: number, zero: boolean, vie
   const latest = points.at(-1)?.at ?? 0;
   const start = viewport?.start ?? Math.min(points[0]?.at ?? 0, latest - 60000);
   const end = viewport?.end ?? start + (latest - start) * (right - left) / (width * .9 - left);
-  const mapped = points.map(p => ({ ...p, x: start === end ? (left + right) / 2 : left + (p.at - start) / (end - start) * (right - left), y: bottom - (p.value - min) / (max - min) * (bottom - top) }));
+  const mapped = stockChartPoints(points).map(p => ({ ...p, x: start === end ? (left + right) / 2 : left + (p.at - start) / (end - start) * (right - left), y: bottom - (p.value - min) / (max - min) * (bottom - top) }));
   const path = smoothChartPath(mapped);
   return { height, left, right, top, bottom, min, max, start, end, mapped, path, ticks };
 }
@@ -40,7 +39,7 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const surface = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
   const gesture = useRef<{ x: number; y: number; distance: number; count: number; viewport: ChartViewport } | null>(null);
   const plotId = `plot-${useId().replace(/:/g, '')}`;
-  const base = chartGeometry(exploring ? sampleCoursePoints(points, 1000) : points, width, zero);
+  const base = chartGeometry(points, width, zero);
   const high = points.reduce((max, point) => Math.max(max, point.value), 0);
   const nextGoal = goals.find(goal => goal.value > high);
   const overview = { start: base.start, end: Math.max(base.end, base.start + 60000), min: base.min, max: zoomable ? Math.max(base.max, (nextGoal?.value ?? 0) * 1.08) : base.max };
@@ -63,9 +62,10 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const { time: timeMatches, scale: scaleMatches } = chartViewportMatches(view, cameraPreset ?? overview);
   useEffect(() => { onViewportMatchChange?.({ time: timeMatches, scale: scaleMatches }); }, [onViewportMatchChange, timeMatches, scaleMatches]);
   const moveCamera = (next: ChartViewport) => { if (!cameraPreset) setCameraPreset(overview); setCamera(next); };
-  const visiblePoints = exploring ? history.filter((point, i) => (point.at >= view.start && point.at <= view.end) || (point.at < view.start && (history[i + 1]?.at ?? Infinity) >= view.start) || (point.at > view.end && (history[i - 1]?.at ?? -Infinity) <= view.end)) : points;
+  const course = exploring ? stockChartPoints(history) : points;
+  const visiblePoints = exploring ? course.filter((point, i) => (point.at >= view.start && point.at <= view.end) || (point.at < view.start && (course[i + 2]?.at ?? Infinity) >= view.start) || (point.at > view.end && (course[i - 2]?.at ?? -Infinity) <= view.end)) : points;
   const plotScale = scale;
-  const g = chartGeometry(exploring ? sampleCoursePoints(visiblePoints, 1000) : points, width, zero, exploring ? view : undefined, plotScale);
+  const g = chartGeometry(exploring ? visiblePoints : points, width, zero, exploring ? view : undefined, plotScale);
   useEffect(() => {
     if (!navigating || Platform.OS !== 'web' || !points.length) return;
     const node = surface.current as unknown as HTMLElement;

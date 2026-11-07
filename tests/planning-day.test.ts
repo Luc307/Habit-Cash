@@ -32,7 +32,7 @@ test('planning date, schedule and completions change at midnight, including DST 
   }
 });
 
-test('new movement is reproducible, more varied than the old jitter, and settles exactly', () => {
+test('automatic movement has gentle coherent swings and settles exactly', () => {
   const duration = 24 * hour;
   for (const seed of ['run-a/day-one', 'run-a/day-two', 'run-b/day-one']) {
     const samples = Array.from({ length: 145 }, (_, i) => dailyMovement(seed, i / 144, duration));
@@ -40,10 +40,53 @@ test('new movement is reproducible, more varied than the old jitter, and settles
     assert.deepEqual(samples, Array.from({ length: 145 }, (_, i) => dailyMovement(seed, i / 144, duration)));
     const changes = samples.slice(1).map((p, i) => p - samples[i]);
     assert.ok(changes.some(v => v < 0));
-    assert.ok(Math.max(...changes) - Math.min(...changes) > .03);
+    const turns = changes.slice(1).filter((v, i) => v * changes[i] < 0).length;
+    assert.ok(turns <= 24, `${turns} direction changes create excessive jitter`);
+    assert.ok(Math.max(...changes.slice(1).map((v, i) => Math.abs(v - changes[i]))) < .006);
     assert.ok(samples.every(Number.isFinite));
   }
   assert.notEqual(dailyMovement('run-a/day-one', .5, duration), dailyMovement('run-a/day-two', .5, duration));
+});
+
+test('existing history uses smoother movement regardless of old activation markers', () => {
+  const start = Date.parse('2026-11-06T00:00:00Z'), now = start + 12 * hour;
+  const state = emptyState(); state.zone = 'UTC';
+  saveItem(state, { title: 'Daily', kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, reward: 20 }, start);
+  startRun(state, start);
+  delete (state.runs[0].daily as { smoothFrom?: number }).smoothFrom;
+  touch(state, now);
+  const run = state.runs[0];
+  const expected = 100 - 5 * dailyMovement(`${run.id}/2026-11-06/${start}`, .5, 24 * hour);
+  for (const marker of [undefined, start, now]) {
+    run.daily!.smoothFrom = marker;
+    close(replay(state, now)[run.id].value, expected);
+    delete run.daily!.movementFrom;
+    close(replay(state, now)[run.id].value, expected);
+  }
+  const before = replay(state, now)[state.runs[0].id];
+  initializeTracking(state, now);
+  assert.deepEqual(replay(state, now)[state.runs[0].id], before);
+  const saved = JSON.stringify(state); initializeTracking(state, now); assert.equal(JSON.stringify(state), saved);
+  complete(state, state.items[0].id, now + hour);
+  const after = replay(state, now + 2 * hour)[state.runs[0].id];
+  assert.deepEqual(after.points.filter(p => p.at < now), before.points.filter(p => p.at < now));
+  close(replay(state, start + 24 * hour)[state.runs[0].id].value, 115);
+  assert.deepEqual(replay(parseBackup(JSON.stringify(state)), now + 2 * hour), replay(state, now + 2 * hour));
+});
+
+test('checking off a habit preserves every earlier point in the smoother course', () => {
+  const start = Date.parse('2026-11-06T00:00:00Z'), state = emptyState(); state.zone = 'UTC';
+  saveItem(state, { title: 'Daily', kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, reward: 20 }, start);
+  startRun(state, start); state.runs[0].id = 'gentle-market';
+  const run = state.runs[0], full = replay(state, start + 24 * hour)[run.id].points;
+  const dip = full.find((p, i) => i > 0 && i < full.length - 1 && p.value < full[i - 1].value && p.value < full[i + 1].value)!;
+  assert.ok(dip, 'the course must have a natural local dip');
+  const at = dip.at + 5 * 60000, before = replay(state, at)[run.id];
+  complete(state, state.items[0].id, at);
+  const after = replay(state, at + hour)[run.id];
+  assert.deepEqual(after.points.filter(p => p.at < at), before.points.filter(p => p.at < at));
+  assert.ok(after.points.some(p => p.at === dip.at && p.value === dip.value));
+  close(replay(state, start + 24 * hour)[run.id].value, 115);
 });
 
 test('intro marker stays device-local and does not trigger account uploads', () => {

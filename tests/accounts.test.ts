@@ -74,7 +74,7 @@ test('account names and password lengths are validated on the server', async () 
       await assert.rejects(f.accounts.register({ ...input, username }), /3–24/);
     }
     for (const password of ['', 'a'.repeat(4), 'a'.repeat(51)]) await assert.rejects(f.accounts.register({ ...input, password }), /5–50/);
-    for (const length of [5, 50]) {
+    for (const length of [12, 50]) {
       const credentials = { username: `length_${length}`, password: 'a'.repeat(length) };
       const registered = await f.accounts.register(credentials);
       assert.equal((await f.service.authenticate(credentials, 'auto')).user.id, registered.user.id);

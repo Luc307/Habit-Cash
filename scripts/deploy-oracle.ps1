@@ -1,7 +1,7 @@
 param(
   [string]$Server = '130.61.72.172',
   [string]$Domain = 'tracker.130-61-72-172.sslip.io',
-  [string]$IdentityFile = (Join-Path $PSScriptRoot '..\tracker-oracle-project.key')
+  [string]$IdentityFile = $(if ($env:TRACKER_SSH_KEY) { $env:TRACKER_SSH_KEY } else { Join-Path $env:USERPROFILE '.ssh\tracker-oracle-2026-11' })
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -28,12 +28,11 @@ try {
   npm.cmd run server:build
   if ($LASTEXITCODE -ne 0) { throw 'Server compilation failed.' }
   $env:EXPO_PUBLIC_COMPETITIVE_API_URL = "https://$Domain/api"
-  npx.cmd expo export --platform web
+  npx.cmd expo export --platform web --output-dir (Join-Path $stage 'web')
   if ($LASTEXITCODE -ne 0) { throw 'Production web export failed.' }
   New-Item -ItemType Directory -Force (Join-Path $stage 'app\server'),(Join-Path $stage 'app\src'),(Join-Path $stage 'web'),(Join-Path $stage 'deploy') | Out-Null
   Copy-Item (Join-Path $root '.server-build\server\*') (Join-Path $stage 'app\server') -Recurse -Force
   Copy-Item (Join-Path $root '.server-build\src\*') (Join-Path $stage 'app\src') -Recurse -Force
-  Copy-Item (Join-Path $root 'dist\*') (Join-Path $stage 'web') -Recurse -Force
   Copy-Item (Join-Path $root 'server\deploy\*') (Join-Path $stage 'deploy') -Recurse -Force
   & $tar -czf $archive -C $stage .
   if ($LASTEXITCODE -ne 0) { throw 'Release archive creation failed.' }

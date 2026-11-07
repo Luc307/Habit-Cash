@@ -11,7 +11,7 @@ export function SupportLink({ subject = '2027 Tracker support' }: { subject?: st
 
 export function LegalDocument({ title, sections, children }: { title: string; sections: { title: string; text: string }[]; children?: React.ReactNode }) {
   return <Screen title={title} back showAccount={false}>
-    <Copy small>2027 Tracker · Luc Klein · Updated November 1, 2026</Copy>
+    <Copy small>2027 Tracker · Luc Klein · Updated November 5, 2026</Copy>
     {sections.map(section => <View key={section.title} style={{ gap: 10, marginTop: 16 }}><Heading>{section.title}</Heading><Copy>{section.text}</Copy></View>)}
     {children}
   </Screen>;

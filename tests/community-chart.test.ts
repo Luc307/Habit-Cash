@@ -4,7 +4,7 @@ import { communityChart, communityAxisLabel, communityPlayerColor, inspectCommun
 import { chartCurvePoint, smoothChartPath, smoothChartPoints, timeTicks } from '../src/domain/chart-scale';
 import type { Community } from '../src/domain/competitive';
 
-test('inspection follows the visible smooth ramp instead of the raw vertical jump', () => {
+test('inspection preserves prices before a recorded completion jump', () => {
   const points = [{ x: 0, y: 100, at: 0, value: 100 }, { x: 70, y: 100, at: 70, value: 100 }, { x: 70, y: 20, at: 70, value: 120 }, { x: 100, y: 30, at: 100, value: 118 }];
   const anchors = smoothChartPoints(points), path = smoothChartPath(points);
   assert.ok(!path.includes('L'));
@@ -12,8 +12,8 @@ test('inspection follows the visible smooth ramp instead of the raw vertical jum
   assert.ok(path.startsWith('M0,100'));
   const midpoint = chartCurvePoint(anchors, 48);
   assert.equal(midpoint.x, 48);
-  assert.equal(midpoint.y, 60);
-  assert.equal(midpoint.value, 110);
+  assert.equal(midpoint.y, 100);
+  assert.equal(midpoint.value, 100);
   assert.equal(midpoint.at, 48);
   assert.equal(chartCurvePoint(anchors, -10), anchors[0]);
   assert.equal(chartCurvePoint(anchors, 200), anchors.at(-1));

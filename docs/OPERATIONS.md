@@ -13,16 +13,9 @@ The current hostname uses an external IP-based DNS service. Replace it with an o
 
 ## Deploy
 
-Uses `tracker-oracle-project.key` in the project root. Its public key is `tracker-oracle-project.key.pub`. Both files are intentionally tracked in this private repository. The server host key must already be trusted in your user `known_hosts` file. Use `-IdentityFile` to override the private key path.
+Deployment credentials stay outside Git. The default key is `%USERPROFILE%\.ssh\tracker-oracle-2026-11`; override with `TRACKER_SSH_KEY` or `-IdentityFile`. The old tracked key was revoked after replacement SSH and sudo access were verified. Its historical copies no longer grant server access. Keep the replacement readable only by your Windows account. Server host keys must already be trusted in `known_hosts`; never disable host verification.
 
-On a new Windows checkout, restrict the private key's file permissions before using OpenSSH:
-
-```powershell
-icacls.exe .\tracker-oracle-project.key /inheritance:r
-icacls.exe .\tracker-oracle-project.key /grant:r "$(whoami):R"
-```
-
-Git includes source code, assets, configuration templates, lockfiles, deployment scripts, and this key pair. Dependencies and generated builds are recreated with `npm ci` and the build commands below. Copy `.env.example` to `.env.local` for local settings. SQLite databases and their sidecars remain local runtime data; use the backup and restore process below when moving saved server data.
+Git includes source, assets, templates and lockfiles, never deployment credentials or runtime databases. Copy `.env.example` to `.env.local` for local settings. See [security and privacy operations](SECURITY-PRIVACY.md) for moderation, alerts, OCI recovery and remaining launch decisions.
 
 ```powershell
 npm.cmd run lint
@@ -74,7 +67,7 @@ To restore: stop `tracker-api`; preserve the current database and its `-wal`/`-s
 
 ## Local development
 
-Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with `npm run server`, and start Expo in a second terminal with `npm start`. Use `.env.example` as the public client URL template; keep local environment files out of Git. Only the Oracle deployment key pair described above is intentionally included.
+Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with `npm run server`, and start Expo in a second terminal with `npm start`. Use `.env.example` as the public client URL template; keep local environment files out of Git. Never add private keys or local environment files to Git.
 
 
 ## Balanced loss curve rollout
@@ -86,9 +79,9 @@ Before activation, reverting the release preserves the existing daily calculatio
 
 ## Ranked matches and evidence
 
-Ranked tables are additive and live in the existing private SQLite database, covered by the same backup and restore process. Existing Community data is unchanged. The API finalizes play, review deadlines and photo retention every 15 seconds and before authenticated reads and writes. Photos are stored privately in SQLite, never in the public web directory or account sync snapshots. Each account can upload at most three JPEG photos per match, each below the 1.5 MB encoded request limit. Images expire seven days after the scheduled review deadline; duplicate hashes remain. Account deletion removes that account's evidence and votes and cancels unfinished ranked matches.
+Ranked tables are additive and live in the existing private SQLite database, covered by the same backup and restore process. Existing Community data is unchanged. The API finalizes play, review deadlines and photo retention every 15 seconds and before authenticated reads and writes. Photos are stored privately in SQLite, never in the public web directory or account sync snapshots. Current habits matches accept one JPEG per qualifying completion rather than three challenge slots. Each image remains below the 1.5 MB encoded request limit. Legacy challenge matches retain their three-slot rule. Images expire seven days after the scheduled review deadline; duplicate hashes remain. Account deletion removes that account's evidence and votes and cancels unfinished ranked matches.
 
-A completed match unlocks independent reviews. Participants cannot claim reviews from their own match. Claims last ten minutes. Unresolved flags cancel matches after the 12-hour review window without rating changes; no manual reviewer configuration is required. Watch cancellation rates during the pilot before expanding ranked play. Exact duplicate detection and a visible handwritten photo code are deterrents, not proof of authenticity.
+For current habits matches, only opponents set scoring flags; both flags remove credit and either reversal restores it until the review deadline. Legacy challenge matches retain independent reviews after a completed match, ten-minute claims, and cancellation for unresolved disputes after twelve hours. Safety reports and operator moderation are separate from both scoring systems; see SECURITY-PRIVACY.md. Watch cancellation rates during the pilot before expanding ranked play. Exact duplicate detection and a visible handwritten photo code are deterrents, not proof of authenticity.
 
 The camera permission change requires a new native development/release build. A web deployment does not update an already-installed native binary. Native camera and recovery checks still require physical iOS/Android devices.
 
@@ -104,4 +97,4 @@ New data uses 00:00 in the saved planning time zone for habits, tasks, streaks, 
 
 `daily.movementFrom` enables stronger irregular short-term swings on the next planning day for existing runs, immediately for new runs. The daily percentage formula stays unchanged. Both calendar and movement markers survive backups, account sync and server courses. Event sync publishes the validated plan before checking early-morning completion receipts. Use updated clients on every device; older releases do not understand these markers.
 
-`introDay` is saved on the device before playback. The first opening of a planning day plays the full intro. Reopening after at least four hours away also plays it. The device keeps the last close time locally. Staying open through midnight does not interrupt the user with an intro. Account downloads, sign-out and backup imports preserve the local claim; it is excluded from cloud data and upload fingerprints.
+`introDay` is saved on the device before playback. First-use scenes and funding preferences are separate device-only state; see PRODUCT.md for the current introduction behavior. The first opening of a planning day plays the full intro. Reopening after at least four hours away also plays it. The device keeps the last close time locally. Staying open through midnight does not interrupt the user with an intro. Account downloads, sign-out and backup imports preserve the local claim; it is excluded from cloud data and upload fingerprints.

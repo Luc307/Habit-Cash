@@ -90,7 +90,7 @@ npx.cmd expo export --platform web
 
 
 
-Run `scripts/deploy-oracle.ps1` after the checks pass. It builds an immutable release, backs up the server database, switches releases atomically, and checks the live API. It uses `tracker-oracle-project.key` in the project root and requires a trusted SSH host key. The private key and `tracker-oracle-project.key.pub` are intentionally tracked in this private repository.
+Run `scripts/deploy-oracle.ps1` after the checks pass. It builds an immutable release, backs up the server database, switches releases atomically, and checks the live API. It uses the protected key outside the repository at `%USERPROFILE%\.ssh\tracker-oracle-2026-11` (or `TRACKER_SSH_KEY` / `-IdentityFile`) and requires a trusted SSH host key. The former tracked key has been revoked. Never commit deployment credentials.
 
 
 

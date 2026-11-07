@@ -16,7 +16,7 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch('signup', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({email: form.email.value, ref, source: new URLSearchParams(location.search).get('utm_source')}),
+      body: JSON.stringify({email: form.email.value, ref, source: new URLSearchParams(location.search).get('utm_source'), consent: form.consent.checked}),
     });
     if (!response.ok) throw new Error();
     const {code} = await response.json();

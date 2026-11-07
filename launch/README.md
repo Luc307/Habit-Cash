@@ -43,3 +43,8 @@ ORDER BY b.joined_at;
 ```
 
 Beta delivery is manual. Respond to removal requests by deleting the matching signup and clearing its code from other rows' `referred_by`. Close the waitlist and remove old contact records when the pilot no longer needs them. Move to an owned domain before broad promotion; keep this path redirecting to the new domain so existing invite links still work.
+
+
+## Consent and recovery update
+
+New signups require explicit invitation-email consent, stored with notice version 2026-11-06. Old rows with NULL consent are excluded from mailing until reconfirmed. Verify address ownership before sending invitations. Active records expire after 90 days; private backups use the separate waitlist job and have a 30-day off-server expiry target. Recovery must also replay subsequent email deletion/withdrawal requests. See [security and privacy operations](../docs/SECURITY-PRIVACY.md). Never include addresses in deployment logs or chat.

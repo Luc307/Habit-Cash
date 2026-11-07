@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './service';
+import { blocked } from './safety';
+import { prepareJpeg } from './jpeg';
 import type { State } from '../src/domain/model';
 import { DAILY_CHALLENGE, PHOTO_RETENTION, RANKED_TARGET, REVIEW_WINDOW, rankedStart, ratingChange, type EvidencePhoto, type EvidenceStatus, type RankedMatch, type RankedSnapshot } from '../src/domain/ranked';
 
@@ -20,6 +22,7 @@ export class RankedService {
       CREATE TABLE IF NOT EXISTS ranked_votes(evidence TEXT NOT NULL REFERENCES ranked_evidence(id) ON DELETE CASCADE, user TEXT NOT NULL, valid INTEGER NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(evidence,user));
       CREATE INDEX IF NOT EXISTS ranked_member_user ON ranked_members(user);
       CREATE INDEX IF NOT EXISTS ranked_evidence_match ON ranked_evidence(match);
+      CREATE INDEX IF NOT EXISTS ranked_evidence_user ON ranked_evidence(user,at);
       CREATE TABLE IF NOT EXISTS ranked_movements(match TEXT NOT NULL REFERENCES ranked_matches(id), user TEXT NOT NULL, at INTEGER NOT NULL, amount REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS ranked_notices(user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, match TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user,match));
       CREATE TABLE IF NOT EXISTS ranked_push_tokens(token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE);
@@ -61,13 +64,13 @@ export class RankedService {
     return {
       id: match.id, challenge: match.challenge, status: match.status, startsAt: match.starts, endsAt: match.ends, reviewEndsAt: match.review_ends,
       players: this.members(match.id).map(member => ({
-        id: member.user, name: (this.db.prepare('SELECT name FROM accounts WHERE id=?').get(member.user) as { name: string } | undefined)?.name ?? 'Deleted account',
+        id: member.user, name: blocked(this.db, user, member.user) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(member.user) ? 'Blocked player' : (this.db.prepare('SELECT name FROM accounts WHERE id=?').get(member.user) as { name: string } | undefined)?.name ?? 'Deleted account',
         rating: this.rating(member.user), code: member.code, left: !!member.left,
         score: member.left ? 0 : evidence.filter(item => item.user === member.user && item.status === 'accepted').reduce((sum, item) => sum + item.reward, 0),
         rank: member.rank, change: member.change,
       })).sort((a, b) => (a.rank ?? 4) - (b.rank ?? 4) || b.score - a.score),
       movements: this.db.prepare('SELECT user,at,amount FROM ranked_movements WHERE match=? ORDER BY rowid').all(match.id) as { user: string; at: number; amount: number }[],
-      evidence: evidence.map(item => ({ id: item.id, user: item.user, slot: item.slot, at: item.at, completedAt: item.completed_at ?? item.at, completion: item.completion ?? undefined, reward: item.reward, caption: item.caption, status: item.status,
+      evidence: evidence.filter(item => !blocked(this.db, user, item.user) && !this.db.prepare('SELECT 1 FROM safety_removed WHERE evidence=?').get(item.id)).map(item => ({ id: item.id, user: item.user, slot: item.slot, at: item.at, completedAt: item.completed_at ?? item.at, completion: item.completion ?? undefined, reward: item.reward, caption: item.caption, status: item.status,
         flagged: !!this.db.prepare('SELECT 1 FROM ranked_votes WHERE evidence=? AND user=? AND valid=0').get(item.id, user),
         voted: !!this.db.prepare('SELECT 1 FROM ranked_votes WHERE evidence=? AND user=?').get(item.id, user),
         flags: (this.db.prepare('SELECT count(*) AS n FROM ranked_votes WHERE evidence=? AND valid=0').get(item.id) as { n: number }).n,
@@ -106,6 +109,8 @@ export class RankedService {
       const match = this.match(input.match), member = this.member(user, match.id);
       if (now < match.starts) throw new ApiError('This round has not started yet.', 409);
       if (match.status !== 'active' || now >= match.ends || member.left) throw new ApiError('This match no longer accepts photos.', 409);
+      const usage = this.db.prepare('SELECT count(CASE WHEN at>? THEN 1 END) AS recent,coalesce(sum(length(photo)),0) AS bytes FROM ranked_evidence WHERE user=?').get(now - 86400000, user) as { recent: number; bytes: number };
+      if (usage.recent >= 200 || usage.bytes + (typeof input.photo === 'string' ? input.photo.length : 0) > 100_000_000) throw new ApiError('Photo safety limit reached. Wait for older photos to expire or contact support.', 429);
       const caption = typeof input.caption === 'string' ? input.caption.trim() : '';
       if ((match.challenge !== 'habits' && match.challenge === 'daily' && caption.length < 3) || caption.length > 80) throw new ApiError('Describe your completed habit in 3–80 characters.');
       if (!Number.isInteger(input.slot) || Number(input.slot) < 1 || Number(input.slot) > (match.challenge === 'habits' ? 100000 : RANKED_TARGET)) throw new ApiError('Invalid photo slot.');
@@ -122,16 +127,16 @@ export class RankedService {
         if (this.db.prepare('SELECT 1 FROM ranked_evidence WHERE match=? AND user=? AND completion=?').get(match.id, user, record.id)) throw new ApiError('Evidence for this completion has already been submitted.', 409);
         completion = record.id; completedAt = record.recordedAt ?? record.at; reward = record.reward ?? 5; title = item.title.slice(0, 200);
       }
-      if (typeof input.photo !== 'string' || input.photo.length > 1_500_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.photo)) throw new ApiError('Choose a JPEG photo under 1 MB.');
-      const bytes = Buffer.from(input.photo.split(',')[1], 'base64');
-      if (bytes.length < 100 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) throw new ApiError('This photo is not a valid JPEG.');
+      const photo = prepareJpeg(input.photo);
+      const bytes = Buffer.from(photo.split(',')[1], 'base64');
       const hash = createHash('sha256').update(bytes).digest('hex');
       if (this.db.prepare('SELECT 1 FROM ranked_evidence WHERE hash=?').get(hash)) throw new ApiError('This photo has already been used. Take a new photo.', 409);
       if (this.db.prepare('SELECT 1 FROM ranked_evidence WHERE match=? AND user=? AND slot=?').get(match.id, user, Number(input.slot))) throw new ApiError('This photo slot has already been submitted.', 409);
-      this.db.prepare('INSERT INTO ranked_evidence(id,match,user,slot,at,photo,hash,caption,status,completion,completed_at,reward,objective_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(randomUUID(), match.id, user, Number(input.slot), now, input.photo, hash, title, match.challenge === 'habits' ? 'accepted' : 'pending', completion, completedAt, reward, objectiveKey);
+      this.db.prepare('INSERT INTO ranked_evidence(id,match,user,slot,at,photo,hash,caption,status,completion,completed_at,reward,objective_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(randomUUID(), match.id, user, Number(input.slot), now, photo, hash, title, match.challenge === 'habits' ? 'accepted' : 'pending', completion, completedAt, reward, objectiveKey);
       if (match.challenge === 'habits') this.db.prepare('INSERT INTO ranked_movements VALUES(?,?,?,?)').run(match.id, user, now, reward);
     } else if (path === '/ranked/vote') {
       const evidence = this.evidence(input.evidence), match = this.match(evidence.match), member = this.member(user, match.id);
+      if (this.db.prepare('SELECT 1 FROM safety_removed WHERE evidence=?').get(evidence.id) || blocked(this.db, user, evidence.user)) throw new ApiError('This content is unavailable.', 410);
       if (member.left || evidence.user === user) throw new ApiError('Review another player’s photo.', 403);
       if (!['active', 'review'].includes(match.status) || now >= match.review_ends || (match.challenge !== 'habits' && !['pending', 'disputed'].includes(evidence.status))) throw new ApiError('Review is closed.', 409);
       if (typeof input.valid !== 'boolean') throw new ApiError('Choose valid or flag.');
@@ -195,7 +200,12 @@ export class RankedService {
     while (queue.length >= 3) {
       const first = queue.shift()!;
       queue.sort((a, b) => Math.abs(a.rating - first.rating) - Math.abs(b.rating - first.rating) || a.joined - b.joined);
-      const members = [first, ...queue.splice(0, 2)], id = randomUUID();
+      const secondIndex = queue.findIndex(candidate => !blocked(this.db, first.user, candidate.user));
+      if (secondIndex < 0) continue;
+      const second = queue.splice(secondIndex, 1)[0];
+      const thirdIndex = queue.findIndex(candidate => !blocked(this.db, first.user, candidate.user) && !blocked(this.db, second.user, candidate.user));
+      if (thirdIndex < 0) { queue.push(second); continue; }
+      const members = [first, second, ...queue.splice(thirdIndex, 1)], id = randomUUID();
       const starts = rankedStart(now);
       const ends = rankedStart(starts);
       this.db.prepare("INSERT INTO ranked_matches VALUES(?,?,'active',?,?,?)").run(id, challenge.id, starts, ends, ends + REVIEW_WINDOW);
@@ -237,6 +247,7 @@ export class RankedService {
     const evidence = this.evidence(id), match = this.match(evidence.match);
     const member = this.members(match.id).find(member => member.user === user);
     if (!member && !(evidence.status === 'disputed' && evidence.reviewer === user && evidence.claimed_until! > this.clock())) throw new ApiError('This photo is private.', 403);
+    if (blocked(this.db, user, evidence.user) || this.db.prepare('SELECT 1 FROM safety_removed WHERE evidence=?').get(evidence.id)) throw new ApiError('This content is unavailable.', 410);
     if (!evidence.photo) throw new ApiError('This photo has expired.', 410);
     return { id: evidence.id, photo: evidence.photo, challenge: match.challenge, code: this.members(match.id).find(member => member.user === evidence.user)!.code, slot: evidence.slot, caption: evidence.caption, ...(evidence.reason ? { reason: evidence.reason } : {}) };
   }
@@ -244,7 +255,7 @@ export class RankedService {
     const now = this.clock();
     // A completed match adds friction to disposable reviewer accounts. Participants never review their own match.
     if (!this.db.prepare("SELECT 1 FROM ranked_members m JOIN ranked_matches r ON r.id=m.match WHERE m.user=? AND r.status='finished' AND m.left=0 LIMIT 1").get(user)) throw new ApiError('Independent reviews unlock after your first completed match.', 403);
-    const evidence = this.db.prepare("SELECT e.* FROM ranked_evidence e JOIN ranked_matches r ON r.id=e.match WHERE e.status='disputed' AND r.status IN ('active','review') AND r.review_ends>? AND (e.reviewer=? OR e.claimed_until IS NULL OR e.claimed_until<=?) AND NOT EXISTS(SELECT 1 FROM ranked_members m WHERE m.match=e.match AND m.user=?) ORDER BY e.at LIMIT 1").get(now, user, now, user) as EvidenceRow | undefined;
+    const evidence = this.db.prepare("SELECT e.* FROM ranked_evidence e JOIN ranked_matches r ON r.id=e.match WHERE e.photo IS NOT NULL AND NOT EXISTS(SELECT 1 FROM safety_removed x WHERE x.evidence=e.id) AND NOT EXISTS(SELECT 1 FROM safety_blocks b WHERE (b.user=? AND b.target=e.user) OR (b.target=? AND b.user=e.user)) AND e.status='disputed' AND r.status IN ('active','review') AND r.review_ends>? AND (e.reviewer=? OR e.claimed_until IS NULL OR e.claimed_until<=?) AND NOT EXISTS(SELECT 1 FROM ranked_members m WHERE m.match=e.match AND m.user=?) ORDER BY e.at LIMIT 1").get(user, user, now, user, now, user) as EvidenceRow | undefined;
     if (!evidence) return null;
     this.db.prepare('UPDATE ranked_evidence SET reviewer=?,claimed_until=? WHERE id=?').run(user, now + 10 * 60 * 1000, evidence.id);
     return this.photo(user, evidence.id);

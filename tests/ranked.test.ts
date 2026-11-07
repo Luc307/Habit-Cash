@@ -8,8 +8,7 @@ import { LEAGUES, PHOTO_RETENTION, RANKED_DAY, REVIEW_WINDOW, leagueFor, ratingC
 import { emptyState } from '../src/domain/model';
 import { rankedCommunity, rankedObjectives } from '../src/domain/ranked-progress';
 
-// Synthetic JPEG envelope exercises the upload boundary without personal photos.
-const photo = (seed: number) => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(120, seed), Buffer.from([255, 217])]).toString('base64')}`;
+import { jpegFixture as photo } from './jpeg-fixture';
 
 test('habit evidence credits immediately, both flags remove credit, either removal restores it; timestamps stay separate', async () => {
   const f = await fixture();

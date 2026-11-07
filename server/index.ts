@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { CompetitiveService, ApiError } from './service';
 import { AccountService } from './accounts';
 import { competitiveTestAction } from './competitive-tools';
+import { statfs } from 'node:fs/promises';
 
 
 export function createApi(service: CompetitiveService, origins = ['http://localhost:8081'], secureCookies = false) {
@@ -19,9 +20,21 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
     response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     if (request.method === 'OPTIONS') { response.writeHead(204).end(); return; }
     try {
-      const path = new URL(request.url!, 'http://localhost').pathname;
+      const requestUrl = new URL(request.url!, 'http://localhost');
+      const path = requestUrl.pathname;
+      if (request.method === 'GET' && path === '/operations-healthz') {
+        // Public status only, never report identities, content or counts.
+        const overdue = service.db.prepare("SELECT 1 FROM safety_reports WHERE resolved IS NULL AND (at<? OR (reason='child-safety' AND at<?)) LIMIT 1").get(Date.now() - 24 * 3600_000, Date.now() - 3600_000);
+        response.writeHead(overdue ? 503 : 200).end(JSON.stringify({ status: overdue ? 'degraded' : 'ok' })); return;
+      }
       if (request.method === 'GET' && path === '/healthz') {
         service.db.prepare('SELECT 1').get();
+        if (process.env.COMPETITIVE_DB) {
+          const disk = await statfs(process.env.COMPETITIVE_DB);
+          if (disk.bavail * disk.bsize < 512 * 1024 * 1024 || disk.bavail / disk.blocks < .1) {
+            response.writeHead(503).end(JSON.stringify({ status: 'degraded', reason: 'disk_low' })); return;
+          }
+        }
         const backupStatus = process.env.COMPETITIVE_BACKUP_STATUS;
         if (backupStatus) {
           const lastSuccess = Date.parse(await readFile(backupStatus, 'utf8'));
@@ -38,9 +51,11 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
       const key = `${address}:${publicPaths.includes(path) ? 'account' : 'api'}`;
       const now = Date.now();
       for (const [key, value] of limits) if (value.until <= now) limits.delete(key);
+      if (!limits.has(key) && limits.size >= 10000) throw new ApiError('Server is busy. Try again shortly.', 429);
       const limit = limits.get(key) ?? { count: 0, until: now + 60000 };
       limit.count++; limits.set(key, limit);
       if (limit.count > (key.endsWith('account') ? 15 : 180)) throw new ApiError('Too many requests. Try again in a minute.', 429);
+      if (request.method === 'POST' && !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) throw new ApiError('Use application/json.', 415);
       let body: Record<string, unknown> = {};
       if (request.method === 'POST') body = await readBody(request);
       let result: unknown;
@@ -57,20 +72,26 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
           service.finalize();
           if (request.method === 'GET' && path === '/me') return service.snapshot(user);
           if (request.method === 'GET' && path === '/account-data') return accounts.data(user);
+          if (request.method === 'GET' && path === '/safety/me') return service.safety.snapshot(user, requestUrl.searchParams.get('search') ?? '');
           if (request.method === 'GET' && path === '/ranked/me') return service.ranked.snapshot(user);
           if (request.method === 'GET' && path.startsWith('/ranked/photo/')) return service.ranked.photo(user, path.slice('/ranked/photo/'.length));
           if (request.method !== 'POST') throw new ApiError('Endpoint not found.', 404);
+          if (['/safety/accept', '/safety/report', '/safety/block'].includes(path)) return service.safety.command(user, path, body);
+          if (['/ranked/queue', '/ranked/submit', '/create', '/join'].includes(path)) service.safety.requireAcceptance(user);
           if (path === '/ranked/claim') return service.ranked.claim(user);
           if (['/ranked/queue', '/ranked/cancel', '/ranked/submit', '/ranked/vote', '/ranked/review', '/ranked/leave', '/ranked/seen', '/ranked/push-token'].includes(path)) {
             service.ranked.command(user, path, body); return service.ranked.snapshot(user);
           }
-          if (path === '/dev-tools') return competitiveTestAction(service, user, body);
+          if (path === '/dev-tools') {
+            if (secureCookies) throw new ApiError('Developer tools are unavailable on this server.', 403);
+            return competitiveTestAction(service, user, body);
+          }
           if (path === '/logout') { service.db.prepare('DELETE FROM ranked_push_tokens WHERE user=?').run(user); service.logout(token); response.setHeader('Set-Cookie', 'competitive=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); return {}; }
           if (path === '/account-data') return accounts.save(user, body);
           if (path === '/account-name') { accounts.rename(user, body.username); return service.snapshot(user); }
           if (path === '/delete-account') { const deleted = accounts.delete(user); response.setHeader('Set-Cookie', 'competitive=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); return deleted; }
           if (path === '/result') return service.result(user, body.community);
-          if (path === '/preview') return service.preview(body.code);
+          if (path === '/preview') return service.preview(body.code, user);
           if (path === '/sync') return { receipts: service.sync(user, body.events, body.planning), snapshot: service.snapshot(user) };
           if (!['/link', '/create', '/join', '/start', '/leave'].includes(path)) throw new ApiError('Endpoint not found.', 404);
           service.command(user, path, body); return service.snapshot(user);
@@ -80,11 +101,12 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
       void service.ranked.sendNotifications();
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 500;
-      if (status === 500) console.error(error);
+      // Never log exception messages/objects: they may include submitted data.
+      if (status === 500) console.error('API request failed');
       response.writeHead(status).end(JSON.stringify({ error: error instanceof ApiError ? error.message : 'Server could not complete this action. Please retry.' }));
     }
   });
-  const timer = setInterval(() => { try { service.transaction(() => service.finalize()); void service.ranked.sendNotifications(); } catch (error) { console.error('Round finalization failed', error); } }, 15000);
+  const timer = setInterval(() => { try { service.transaction(() => service.finalize()); void service.ranked.sendNotifications(); } catch { console.error('Round finalization failed'); } }, 15000);
   timer.unref(); server.on('close', () => clearInterval(timer));
   return server;
 }

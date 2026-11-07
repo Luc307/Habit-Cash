@@ -138,8 +138,8 @@ test('private daily plans synchronize to server and active rounds without changi
   let now = START;
   const service = new CompetitiveService(':memory:', () => now), accounts = new AccountService(service);
   try {
-    const a = await accounts.register({ username: 'daily_a', password: 'password' });
-    const b = await accounts.register({ username: 'daily_b', password: 'password' });
+    const a = await accounts.register({ username: 'daily_a', password: 'test-password' });
+    const b = await accounts.register({ username: 'daily_b', password: 'test-password' });
     const state = setup(), run = state.runs[0];
     accounts.save(a.user.id, { revision: 0, state });
     service.link(a.user.id, { run: run.id, zone: 'UTC', value: 100, completed: [] });
@@ -164,7 +164,7 @@ test('linking during the day preserves earlier completions without paying them t
   let now = START;
   const service = new CompetitiveService(':memory:', () => now), accounts = new AccountService(service);
   try {
-    const account = await accounts.register({ username: 'daily_midday', password: 'password' });
+    const account = await accounts.register({ username: 'daily_midday', password: 'test-password' });
     const state = setup(), run = state.runs[0];
     complete(state, state.items[0].id, START + 1000);
     now += DAY / 2; touch(state, now);
@@ -227,7 +227,7 @@ test('linking on a later day keeps the midnight budget rather than the midday ba
   let now = START;
   const service = new CompetitiveService(':memory:', () => now), accounts = new AccountService(service);
   try {
-    const account = await accounts.register({ username: 'later_day_link', password: 'password' });
+    const account = await accounts.register({ username: 'later_day_link', password: 'test-password' });
     const state = setup(), run = state.runs[0];
     for (const item of state.items) complete(state, item.id, START);
     now = START + DAY * 1.5; touch(state, now);

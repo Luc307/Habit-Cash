@@ -8,6 +8,7 @@ import { communityPlacementPercent, rawCompetitiveState, sampleCoursePoints } fr
 import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
 import { RankedService } from './ranked';
+import { SafetyService, blocked } from './safety';
 
 type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
 type Personal = { state: State; linkedRun: string | null; initialized: boolean; blocked: string[]; effects: CourseEffect[] };
@@ -28,6 +29,7 @@ function points(state: State, at: number) { const run = state.runs.at(-1)!; retu
 export class CompetitiveService {
   readonly db: DatabaseSync;
   readonly ranked: RankedService;
+  readonly safety: SafetyService;
   constructor(path = ':memory:', readonly clock = Date.now) {
     this.db = new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
@@ -40,6 +42,7 @@ export class CompetitiveService {
       CREATE TABLE IF NOT EXISTS events(user TEXT NOT NULL, id TEXT NOT NULL, receipt TEXT NOT NULL, PRIMARY KEY(user,id));
       CREATE TABLE IF NOT EXISTS commands(user TEXT NOT NULL, id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(user,id));`);
     this.ranked = new RankedService(this.db, this.clock);
+    this.safety = new SafetyService(this.db, this.clock);
     this.transaction(() => {
       const columns = this.db.prepare('PRAGMA table_info(accounts)').all() as { name: string }[];
       if (!columns.some(c => c.name === 'username')) this.db.exec('ALTER TABLE accounts ADD COLUMN username TEXT');
@@ -77,6 +80,7 @@ export class CompetitiveService {
     let account = this.db.prepare('SELECT * FROM accounts WHERE username=? COLLATE NOCASE').get(username) as Account | undefined;
     const automatic = register === 'auto';
     register = automatic ? !account : register;
+    if (register && password.length < 12) throw new ApiError('New accounts need a password with 12–50 characters.');
     const salt = register ? randomBytes(16).toString('hex') : account?.salt ?? 'missing-account-salt';
     const digest = (await passwordHash(password, salt, 64)) as Buffer;
     if (register) {
@@ -93,6 +97,7 @@ export class CompetitiveService {
       }
       account = this.account(id);
     } else if (!account || !timingSafeEqual(digest, Buffer.from(account.password, 'hex'))) throw new ApiError(account ? 'Name already taken. Password incorrect.' : 'Account name or password is incorrect.', 401);
+    if (this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(account!.id)) throw new ApiError('This account is restricted. Contact support.', 403);
     return this.session(account!.id);
   }
   session(user: string) {
@@ -164,6 +169,8 @@ export class CompetitiveService {
     this.savePersonal(user, personal);
   }
   finalize() {
+    this.safety.finalize();
+    this.db.prepare('DELETE FROM sessions WHERE expires<=?').run(this.clock());
     this.ranked.finalize();
     const now = this.clock();
     for (const row of this.db.prepare('SELECT json FROM communities').all() as { json: string }[]) {
@@ -184,9 +191,10 @@ export class CompetitiveService {
       this.db.prepare('UPDATE memberships SET open=0 WHERE community=?').run(round.id);
     }
   }
-  view(round: Round, now: number): Community {
+  view(round: Round, now: number, viewer?: string): Community {
     const players: Player[] = round.members.map((member, styleIndex) => {
-      const profile = this.db.prepare("SELECT a.name,json_extract(d.json,'$.profilePicture') AS profilePicture,json_extract(d.json,'$.title') AS title FROM accounts a LEFT JOIN account_data d ON d.user=a.id WHERE a.id=?").get(member.user) as { name: string; title?: string; profilePicture?: string } | undefined;
+      const hidden = (viewer && blocked(this.db, viewer, member.user)) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(member.user);
+      const profile = hidden ? { name: 'Blocked player' } : this.db.prepare("SELECT a.name,json_extract(d.json,'$.profilePicture') AS profilePicture,json_extract(d.json,'$.title') AS title FROM accounts a LEFT JOIN account_data d ON d.user=a.id WHERE a.id=?").get(member.user) as { name: string; title?: string; profilePicture?: string } | undefined;
       const until = Math.min(now, member.left ?? Infinity, round.endsAt ?? Infinity);
       const baseline = member.baseline ?? 100;
       // Old test rounds may contain a leave effect. Results exclude this round's placement effects.
@@ -197,18 +205,20 @@ export class CompetitiveService {
       return { id: member.user, rating: this.ranked.rating(member.user), styleIndex, name: profile?.name ?? (round.testing ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, placementPercent: member.placementPercent, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.left !== null && round.startsAt !== null ? member.rank ?? round.members.filter(other => other.left === null || other.left > member.left!).length + 1 : member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
     }).sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
     if (round.status === 'active') players.forEach(p => { if (!p.left) p.rank = players.filter(v => !v.left && v.progress > p.progress).length + 1; });
-    const { members: _, ...details } = round; return { ...details, players };
+    const { members: _, ...details } = round;
+    if ((viewer && blocked(this.db, viewer, round.creator)) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(round.creator)) details.name = 'Hidden community';
+    return { ...details, players };
   }
   snapshot(user: string): CompetitiveSnapshot {
     const now = this.clock(), account = this.account(user), personal = this.personal(user), current = this.current(user);
-    const history = (this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=0 ORDER BY rowid DESC LIMIT 20').all(user) as { community: string }[]).map(row => { const { members: _, ...round } = this.round(row.community); return { ...round, players: [] }; });
+    const history = (this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=0 ORDER BY rowid DESC LIMIT 20').all(user) as { community: string }[]).map(row => { const { members: _, ...round } = this.round(row.community); if (blocked(this.db, user, round.creator) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(round.creator)) round.name = 'Hidden community'; return { ...round, players: [] }; });
     const profile = this.db.prepare("SELECT json_extract(json,'$.title') AS title FROM account_data WHERE user=?").get(user) as { title?: string } | undefined;
-    return { user: { id: user, name: account.name, username: account.username, rating: this.ranked.rating(user), ...(profile?.title ? { title: profile.title } : {}) }, serverTime: now, community: current ? this.view(current, now) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
+    return { user: { id: user, name: account.name, username: account.username, rating: this.ranked.rating(user), ...(profile?.title ? { title: profile.title } : {}) }, serverTime: now, community: current ? this.view(current, now, user) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
   }
   result(user: string, community: unknown): Community {
     const round = this.round(text(community));
     if (!round.members.some(m => m.user === user)) throw new ApiError('You are not a member.', 403);
-    return this.view(round, this.clock());
+    return this.view(round, this.clock(), user);
   }
   command(user: string, path: string, input: Record<string, unknown>) {
     const id = text(input.requestId);
@@ -234,6 +244,7 @@ export class CompetitiveService {
       if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409);
       if (round.members.some(m => m.user === user)) throw new ApiError('You cannot rejoin this round.', 409);
       if (round.members.length >= 20) throw new ApiError('This community is full (20 players).', 409);
+      if (round.members.some(member => blocked(this.db, user, member.user))) throw new ApiError('This community is unavailable because of a player block.', 403);
       round.members.push({ user, joined: now, left: null, course: null, run: null, rank: null });
       this.saveRound(round); this.db.prepare('INSERT INTO memberships VALUES(?,?,1)').run(user, round.id);
     } else if (path === '/start' || path === '/leave') {
@@ -274,7 +285,7 @@ export class CompetitiveService {
     const row = this.db.prepare('SELECT id FROM communities WHERE code=?').get(normalized) as { id: string } | undefined;
     if (!row) throw new ApiError('No community matches this code.', 404); return this.round(row.id);
   }
-  preview(code: unknown) { const round = this.byCode(code); if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409); return { name: round.name, duration: round.duration, count: round.members.filter(m => m.left === null).length, code: round.code }; }
+  preview(code: unknown, viewer?: string) { const round = this.byCode(code); if (this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(round.creator) || (viewer && round.members.some(member => blocked(this.db, viewer, member.user)))) throw new ApiError('This community is unavailable.', 403); if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409); return { name: round.name, duration: round.duration, count: round.members.filter(m => m.left === null).length, code: round.code }; }
   event(user: string, event: CourseEvent): string | null {
     const personal = this.personal(user), now = this.clock();
     if (!personal.initialized) return 'Connect a run before syncing progress.';

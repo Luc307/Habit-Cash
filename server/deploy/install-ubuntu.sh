@@ -10,6 +10,29 @@ if [[ ! $hostname =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ || ! $release_id =~ ^[a-zA-Z0
 fi
 source_release=$(cd -- "$(dirname -- "$0")/.." && pwd)
 release_root=/opt/tracker/releases/$release_id
+previous_release=$(readlink -f /opt/tracker/current 2>/dev/null || true)
+config_backup=$(mktemp /run/tracker-caddy-backup.XXXXXX)
+had_config=false
+if [[ -f /etc/caddy/Caddyfile ]]; then cp /etc/caddy/Caddyfile "$config_backup"; had_config=true; fi
+rollback_on_failure() {
+  result=$?
+  trap - EXIT
+  if [[ $result -ne 0 ]]; then
+    if [[ -n $previous_release && -d $previous_release ]]; then
+      ln -sfn "$previous_release" /opt/tracker/current.next
+      mv -Tf /opt/tracker/current.next /opt/tracker/current
+      systemctl restart tracker-api.service || true
+    fi
+    if [[ $had_config == true ]]; then
+      cp "$config_backup" /etc/caddy/Caddyfile
+      systemctl reload caddy.service || true
+    fi
+    echo 'Install failed; previous app release and proxy configuration restored when available.' >&2
+  fi
+  rm -f "$config_backup"
+  exit "$result"
+}
+trap rollback_on_failure EXIT
 install -d -m 755 /opt/tracker/releases
 if [[ $source_release != "$release_root" ]]; then
   install -d -m 755 "$release_root"
@@ -153,6 +176,21 @@ $hostname {
   request_body {
     max_size 2MB
   }
+  redir /launch /launch/ 308
+  handle /launch/* {
+    request_body {
+      max_size 4KB
+    }
+    reverse_proxy 127.0.0.1:3002 {
+      header_up X-Waitlist-IP {remote_host}
+    }
+  }
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    X-Frame-Options DENY
+    Strict-Transport-Security "max-age=31536000"
+  }
   handle_path /api/* {
     reverse_proxy 127.0.0.1:3001 {
       header_up X-Forwarded-For {remote_host}
@@ -229,4 +267,5 @@ iptables -C INPUT -p tcp --dport 443 -j ACCEPT 2>/dev/null || iptables -I INPUT 
 test -d /etc/iptables
 iptables-save > /etc/iptables/rules.v4
 systemctl is-active tracker-api.service caddy.service
+bash "$release_root/deploy/install-operations.sh"
 echo "Installed release $release_id"

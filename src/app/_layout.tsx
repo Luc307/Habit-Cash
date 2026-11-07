@@ -20,7 +20,8 @@ function SaveFeedback({ error }: { error: string }) {
 }
 
 function AppExperience() {
-  const introPreview = usePathname() === '/intro-preview';
+  const pathname = usePathname();
+  const introPreview = pathname === '/intro-preview' || pathname === '/introduction-preview';
   const { state, error } = useStore();
   const { colors, isDark } = useTheme();
   useEffect(() => {

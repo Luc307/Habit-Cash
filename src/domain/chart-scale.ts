@@ -1,6 +1,29 @@
 import { addDays, dateAt, dayStart } from './model';
 
-type CurvePoint = { x: number; y: number };
+type CurvePoint = { x: number; y: number; rewardRamp?: boolean };
+
+export function stockChartPoints<T extends { at: number; value: number }>(points: T[]): T[] {
+  const anchors = points.filter((p, i) => !i || p.at !== points[i - 1].at || p.value !== points[i - 1].value).map(p => ({ ...p }));
+  let fixedAt = anchors[0]?.at ?? 0;
+  for (let i = 0; i < anchors.length; i++) {
+    let end = i;
+    while (end + 1 < anchors.length && anchors[end + 1].at === anchors[i].at) end++;
+    if (end === i) continue;
+    const at = anchors[i].at, start = Math.max(fixedAt, at - 90 * 60000), span = at - start;
+    if (span > 0) {
+      // Make room in time, never in pixels. Retain every price, including local lows.
+      // Only presentation timestamps move; account history and reward amounts do not.
+      for (let j = i - 1; j >= 0 && anchors[j].at > start; j--) anchors[j].at = start + (anchors[j].at - start) / 2;
+      for (let j = i; j <= end; j++) {
+        anchors[j].at = at - span / 2 + span / 2 * (j - i) / (end - i);
+        if (j > i) Object.assign(anchors[j], { rewardRamp: true });
+      }
+    }
+    fixedAt = at;
+    i = end;
+  }
+  return anchors;
+}
 
 function mixChartPoint<T extends CurvePoint>(a: T, b: T, t: number): T {
   const point = { ...b };
@@ -11,44 +34,44 @@ function mixChartPoint<T extends CurvePoint>(a: T, b: T, t: number): T {
   return point;
 }
 
-// Share the same ramp anchors between rendering and inspection.
+// Keep recorded timestamps and extrema. Pixel-sized ramps rewrite history when zoom changes.
 export function smoothChartPoints<T extends CurvePoint>(points: T[]): T[] {
   const anchors: T[] = [];
-  for (let pointIndex = 0; pointIndex < points.length; pointIndex++) {
-    const point = points[pointIndex];
-    let next = { ...point };
+  for (const point of points) {
     const previous = anchors.at(-1);
     if (previous && point.x < previous.x) continue;
-    if (previous?.x === point.x) {
-      if (previous.y === point.y) continue;
-      // Spread a completion jump over a short visual ramp before its timestamp.
-      const start = Math.max(anchors[0].x, point.x - 44);
-      let index = anchors.length - 1;
-      while (index > 0 && anchors[index].x > start) index--;
-      const left = anchors[index], right = anchors[index + 1] ?? left;
-      const rampStart = mixChartPoint(left, right, left.x === right.x ? 0 : (start - left.x) / (right.x - left.x));
-      while (anchors.length && anchors.at(-1)!.x >= start) anchors.pop();
-      // Near the beginning, use the following space rather than a near-vertical rise.
-      const end = Math.max(point.x, Math.min(points.at(-1)!.x, start + 44));
-      let sample = pointIndex;
-      while (sample + 1 < points.length && points[sample + 1].x <= end) sample++;
-      const before = points[sample], after = points[sample + 1] ?? before;
-      next = { ...mixChartPoint(before, after, before.x === after.x ? 0 : (end - before.x) / (after.x - before.x)), x: end };
-      if (start < end) anchors.push({ ...rampStart, x: start });
-    }
-    anchors.push(next);
+    if (previous?.x === point.x && previous.y === point.y) continue;
+    anchors.push({ ...point });
   }
   return anchors;
 }
 
-// Cubic handles sit at one-third and two-thirds of each time segment.
+// Monotone tangents round turns without inventing peaks or crossing reward jumps.
+function chartTangent(points: CurvePoint[], index: number) {
+  const point = points[index], before = points[index - 1], after = points[index + 1];
+  if (point.rewardRamp) return 0;
+  if (!before) return after && after.x > point.x ? (after.y - point.y) / (after.x - point.x) : 0;
+  if (!after) return point.x > before.x ? (point.y - before.y) / (point.x - before.x) : 0;
+  const left = point.x - before.x, right = after.x - point.x;
+  if (left <= 0 || right <= 0) return 0;
+  const a = (point.y - before.y) / left, b = (after.y - point.y) / right;
+  if (a * b <= 0) return 0;
+  // Depend on slopes rather than the live endpoint's changing distance.
+  return 2 * a * b / (a + b);
+}
+
+// Inspection evaluates the same cubic as the visible line, at the requested time.
 export function chartCurvePoint<T extends CurvePoint>(anchors: T[], x: number): T {
   if (x <= anchors[0].x) return anchors[0];
   const rightIndex = anchors.findIndex(point => point.x >= x);
   if (rightIndex < 0) return anchors.at(-1)!;
   const a = anchors[rightIndex - 1], b = anchors[rightIndex];
-  const t = (x - a.x) / (b.x - a.x), eased = t * t * (3 - 2 * t);
-  const point = { ...mixChartPoint(a, b, eased), x };
+  const t = (x - a.x) / (b.x - a.x);
+  const dy = b.y - a.y, dx = b.x - a.x;
+  const m1 = dy ? chartTangent(anchors, rightIndex - 1) * dx / dy : 1;
+  const m2 = dy ? chartTangent(anchors, rightIndex) * dx / dy : 1;
+  const blend = Math.max(0, Math.min(1, t + (t ** 3 - 2 * t * t + t) * (m1 - 1) + (t ** 3 - t * t) * (m2 - 1)));
+  const point = { ...mixChartPoint(a, b, blend), x };
   if ('at' in a && 'at' in b) Object.assign(point, { at: Number(a.at) + (Number(b.at) - Number(a.at)) * t });
   return point;
 }
@@ -57,7 +80,9 @@ export function smoothChartPath(points: CurvePoint[]) {
   return smoothChartPoints(points).map((point, index, anchors) => {
     if (!index) return `M${point.x},${point.y}`;
     const previous = anchors[index - 1], dx = (point.x - previous.x) / 3;
-    return `C${previous.x + dx},${previous.y} ${point.x - dx},${point.y} ${point.x},${point.y}`;
+    const dy1 = dx ? chartTangent(anchors, index - 1) * dx : (point.y - previous.y) / 3;
+    const dy2 = dx ? chartTangent(anchors, index) * dx : (point.y - previous.y) / 3;
+    return `C${previous.x + dx},${previous.y + dy1} ${point.x - dx},${point.y - dy2} ${point.x},${point.y}`;
   }).join(' ');
 }
 
