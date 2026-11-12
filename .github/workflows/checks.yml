@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      package-oracle-release:
+        type: boolean
+        default: false
 
 jobs:
   checks:
@@ -22,3 +27,23 @@ jobs:
       - run: npx expo export --platform web
         env:
           EXPO_PUBLIC_COMPETITIVE_API_URL: https://tracker.130-61-72-172.sslip.io/api
+          EXPO_PUBLIC_TRACKER_RELEASE: ${{ github.sha }}
+      - name: Package Oracle release
+        if: inputs.package-oracle-release
+        run: |
+          mkdir -p release/app
+          cp -R .server-build/server .server-build/src release/app/
+          cp -R server/deploy release/deploy
+          mv dist release/web
+          printf '{"commit":"%s","run":%s,"attempt":%s}\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" > release/web/oracle-release.json
+          tar -czf oracle-release.tar.gz -C release .
+          sha256sum oracle-release.tar.gz > oracle-release.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        if: inputs.package-oracle-release
+        with:
+          name: oracle-release
+          path: oracle-release.tar.gz*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 14

@@ -2,6 +2,8 @@
 # Install one immutable release on Ubuntu 24.04. Run as root.
 set -euo pipefail
 if [[ $EUID -ne 0 ]]; then echo 'Run this script with sudo.' >&2; exit 1; fi
+exec 9>/run/tracker-install.lock
+flock 9
 
 hostname=${1:?Pass the public app hostname.}
 release_id=${2:-$(basename "$(cd -- "$(dirname -- "$0")/.." && pwd)")}
@@ -47,13 +49,16 @@ node --check "$release_root/deploy/backup.mjs"
 node --check "$release_root/deploy/restore-check.mjs"
 node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1)'
 
-apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
-curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key -o /tmp/tracker-caddy-key.asc
-gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg /tmp/tracker-caddy-key.asc
-curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o /etc/apt/sources.list.d/caddy-stable.list
-chmod 644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
-apt-get update
-apt-get install -y caddy
+if ! command -v caddy >/dev/null; then
+  apt-get update
+  apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
+  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key -o /tmp/tracker-caddy-key.asc
+  gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg /tmp/tracker-caddy-key.asc
+  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o /etc/apt/sources.list.d/caddy-stable.list
+  chmod 644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+  apt-get update
+  apt-get install -y caddy
+fi
 
 if ! id tracker >/dev/null 2>&1; then useradd --system --home-dir /var/lib/tracker --shell /usr/sbin/nologin tracker; fi
 install -d -m 755 /opt/tracker /etc/tracker
@@ -117,7 +122,7 @@ ln -sfn /opt/tracker/current/deploy/backup.mjs /opt/tracker/backup.mjs
 
 cat > /etc/systemd/system/tracker-api.service <<'EOF'
 [Unit]
-Description=Tracker API
+Description=Habit Cash API
 After=network.target
 StartLimitIntervalSec=60
 StartLimitBurst=10
@@ -143,7 +148,7 @@ WantedBy=timers.target
 EOF
 cat > /etc/systemd/system/tracker-backup.service <<'EOF'
 [Unit]
-Description=Verify and back up Tracker database
+Description=Verify and back up the Habit Cash database
 After=tracker-api.service
 
 [Service]
@@ -161,7 +166,7 @@ ReadWritePaths=/var/lib/tracker
 EOF
 cat > /etc/systemd/system/tracker-backup.timer <<'EOF'
 [Unit]
-Description=Daily Tracker database backup
+Description=Daily Habit Cash database backup
 
 [Timer]
 OnCalendar=*-*-* 03:00:00 UTC
@@ -268,4 +273,4 @@ test -d /etc/iptables
 iptables-save > /etc/iptables/rules.v4
 systemctl is-active tracker-api.service caddy.service
 bash "$release_root/deploy/install-operations.sh"
-echo "Installed release $release_id"
+echo "Installed Habit Cash release $release_id"

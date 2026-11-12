@@ -1,8 +1,8 @@
-# Habit Cash
+# Habit Cash - Build. Grow. Compete.
 
 Habit tracker for iOS, Android and web. The Oracle deployment serves the web app and API.
 
-## Work from a new machine
+## Set up Habit Cash on a new machine
 
 1. Sign in to GitHub with access to the private repository and clone `https://github.com/Luc307/Expo.git`.
 2. Install Node.js 24 LTS and run `npm ci`.
@@ -15,7 +15,7 @@ Commit and push source, assets, lockfiles and shared configuration to sync your 
 
 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run server:build` and `npx expo export --platform web`. Windows PowerShell can use `npm.cmd` and `npx.cmd`.
 
-Follow [Oracle operations](docs/OPERATIONS.md) to open the Bastion tunnel and deploy. The [launch page](launch/README.md) deploys separately. See the [release checklist](docs/RELEASE.md) for native builds and store submission.
+After [one-time Oracle setup](docs/OPERATIONS.md#deploy-from-github), use **Actions → Deploy to Oracle → Run workflow** on `main` to deploy the web app and API. The [launch page](launch/README.md) deploys separately. See the [release checklist](docs/RELEASE.md) for native builds and store submission.
 
 ## Project references
 

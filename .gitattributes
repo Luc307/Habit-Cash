@@ -1,2 +1,3 @@
 /tracker-oracle-project.key text eol=lf
 /tracker-oracle-project.key.pub text eol=lf
+/server/deploy/*.sh text eol=lf
