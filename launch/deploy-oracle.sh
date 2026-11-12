@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 sudo install -d -m 755 /opt/tracker-waitlist
-sudo install -m 644 server.mjs index.html privacy.html launch.js barlow-condensed.woff2 barlow-OFL.txt /opt/tracker-waitlist/
+sudo install -m 644 server.mjs index.html privacy.html barlow-condensed.woff2 barlow-OFL.txt /opt/tracker-waitlist/
 sudo install -m 644 tracker-waitlist.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable tracker-waitlist

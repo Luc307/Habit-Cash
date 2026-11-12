@@ -3,7 +3,7 @@ import type { View } from 'react-native';
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export async function exportBackup(text: string) { download(new Blob([text], { type: 'application/json' }), '2027-tracker-backup.json'); }
+export async function exportBackup(text: string) { download(new Blob([text], { type: 'application/json' }), 'habit-cash-backup.json'); }
 export async function pickBackup(): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input'); input.type = 'file'; input.accept = '.json,application/json';

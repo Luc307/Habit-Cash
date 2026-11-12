@@ -1,6 +1,6 @@
-# 2027 Tracker store creative
+# Habit Cash store creative
 
-Use **2027 Tracker: Daily Habits** as the listing title on both stores. The installed app keeps its short name.
+Use **Habit Cash** as the listing title on both stores. Use **Build. Grow. Compete.** as the App Store subtitle and the opening of the Google Play short description.
 
 | Order | Headline | App screen |
 | --- | --- | --- |

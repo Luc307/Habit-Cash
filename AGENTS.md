@@ -44,3 +44,6 @@ Always use the Caveman Plugin on Ultra mode.
 Call me Luc. Write little in chat: no junk only necessary information. Keep it simple and beginner-friendly. Stay professionell and precise.
 
 Oracle cloud is being used for the server deployment. Test and deploy all changes.
+## Project memory
+
+Read [.codex-memory/README.md](.codex-memory/README.md) at the start of a task. Update it when a durable project decision or operating detail changes.

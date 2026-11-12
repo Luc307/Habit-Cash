@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Switch, View } from 'react-native';
 import { useFirstUseTour } from '../components/first-use-tour';
 import { Button, Copy, Divider, Heading, Screen } from '../components/ui';
+import { AnalyticsChoice } from '../components/analytics-choice';
 import { useStore } from '../data/store';
 
 export default function Settings() {
@@ -18,5 +19,6 @@ export default function Settings() {
     <Copy small>Sounds follow the device silent switch where supported.</Copy>
     <Divider />
     <Button quiet onPress={tour.replay}>Replay introduction</Button>
+    <AnalyticsChoice />
   </Screen>;
 }

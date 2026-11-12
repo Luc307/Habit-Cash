@@ -16,6 +16,7 @@ type CompetitiveContext = {
   perform: (path: string, body: Record<string, unknown>) => Promise<boolean>;
   develop: (action: string, target?: string) => Promise<boolean>;
   rename: (username: string) => Promise<string | null>;
+  removeDeviceAccount: (owner: string) => Promise<boolean>;
   request: <T>(path: string, body?: Record<string, unknown>) => Promise<T>;
   result: (community: string) => Promise<Community | null>; preview: (code: string) => Promise<Preview | null>; logout: (remove?: boolean) => Promise<boolean>;
 };
@@ -196,6 +197,22 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     try { const result = await competitiveRequest<Community>('/result', token.current, { community }); setError(''); return result; }
     catch (e) { failed(e); return null; } finally { lock.current = false; setBusy(false); }
   };
+  const removeDeviceAccount = async (owner: string) => {
+    await refreshing.current;
+    if (lock.current || signedIn) return false;
+    lock.current = true; setBusy(true); setError('');
+    try {
+      await clearSession(); token.current = null;
+      const saved = await commitAccount(s => {
+        if ((s.cloud?.account ?? s.competitive?.account) !== owner) throw Error('The linked account changed. Please try again.');
+        return preserveDeviceState(emptyState(), s);
+      });
+      if (!saved) throw Error('Could not remove the previous account from this device. Please retry.');
+      setSignedIn(false); setConflict(false); setOffline(false);
+      return true;
+    } catch (e) { failed(e); return false; }
+    finally { lock.current = false; setBusy(false); }
+  };
   const logout = async (remove = false) => {
     await refreshing.current;
     if (lock.current) return false;
@@ -214,5 +231,5 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       setSignedIn(false); setConflict(false); setError(''); return true;
     } catch (e) { failed(e); return false; } finally { lock.current = false; setBusy(false); }
   };
-  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, develop, rename, preview, result, logout, request: <T,>(path: string, body?: Record<string, unknown>) => competitiveRequest<T>(path, token.current, body) }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, develop, rename, preview, result, logout, removeDeviceAccount, request: <T,>(path: string, body?: Record<string, unknown>) => competitiveRequest<T>(path, token.current, body) }}>{children}</Context.Provider>;
 }

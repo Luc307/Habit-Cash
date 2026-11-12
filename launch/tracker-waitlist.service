@@ -1,5 +1,5 @@
 [Unit]
-Description=2027 Tracker beta waitlist
+Description=Habit Cash beta waitlist
 After=network.target
 
 [Service]

@@ -1,5 +1,5 @@
 {
-  "name": "2027-tracker",
+  "name": "habit-cash",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {

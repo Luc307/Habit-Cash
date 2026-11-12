@@ -8,10 +8,11 @@ import { useCompetitive } from '../../data/competitive';
 export default function Competitive() {
   const { colors } = useTheme();
   const account = useCompetitive(), { state } = useStore();
-  return <Screen title="Competitive"><Divider tight />
-    {account.signedIn ? <RankedPanel key={state?.competitive?.account} /> : <View style={{ gap: 20, paddingVertical: 28 }}>
+  if (account.signedIn) return <RankedPanel key={state?.competitive?.account} />;
+  return <Screen title="Competitive" scrollEnabled={false}><Divider tight />
+    <View style={{ gap: 20, paddingVertical: 28 }}>
       <Copy>Your habits. Three players. Your league.</Copy>
       <Button style={{ backgroundColor: colors.highlight, borderColor: colors.highlight, alignItems: 'center' }} textColor={colors.background} onPress={() => router.push('/account')}>Sign in to play</Button>
-    </View>}
+    </View>
   </Screen>;
 }

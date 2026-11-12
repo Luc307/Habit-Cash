@@ -2,12 +2,12 @@ import { earnedGoals, GOALS } from '../../domain/goals';
 import { useState } from 'react';
 import { GlassSurface } from '../../components/glass-surface';
 import { Pressable, Text, View } from 'react-native';
-import { Button, Divider, Heading, Icon, Screen, useTheme } from '../../components/ui';
+import { Button, Copy, Divider, Heading, Icon, Screen, useTheme } from '../../components/ui';
 import { ActionCard } from '../../components/action-card';
 import { HomeStock } from '../../components/home-stock';
 import { useFeedback } from '../../components/feedback';
 import { useStore } from '../../data/store';
-import { boundaryFor, activeRun, addDays, chartPoints, dateAt, done, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
+import { boundaryFor, activeRun, addDays, canEditCompletionDate, chartPoints, dateAt, done, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
 import { GoalHint, GoalJourney } from '../../components/goal-journey';
 import { homeItems } from '../../domain/home-items';
 
@@ -42,6 +42,7 @@ export default function Home() {
       </GlassSurface>
     </View>
     {date !== today && <Button quiet style={{ alignSelf: 'flex-start', marginLeft: 20, paddingHorizontal: 20 }} onPress={() => setSelectedDate(null)}>Back to today</Button>}
+    {date < today && !canEditCompletionDate(date, today) && <Copy small>Only today and yesterday can be edited.</Copy>}
     <View style={{ gap: 12 }}>{pending.map(item => <ActionCard key={item.id} item={item} date={date} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => { void check(item.id); }} />)}</View>
   </Screen>;
 }

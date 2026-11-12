@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, archiveItem, attributes, complete, dateAt, dayStart, deleteItem, done, emptyState, planFor, replay, saveItem, startRun, streak, toggleCompletion, touch } from '../src/domain/model';
+import { addDays, archiveItem, attributes, complete, dateAt, dayStart, deleteItem, done, emptyState, planFor, replay, saveItem, startRun, streak, toggleCompletion, touch, undo } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 
 const START = Date.parse('2026-10-24T08:00:00Z'), HOUR = 3600000;
@@ -11,8 +11,8 @@ function setup(zone = 'UTC') {
   return state;
 }
 
-test('past days toggle independently and recalculate stock, attributes, streaks and backups', () => {
-  const state = setup(), item = state.items[0], date = dateAt(START, state.zone), now = START + 48 * HOUR;
+test('yesterday toggles independently and recalculates stock, attributes, streaks and backups', () => {
+  const state = setup(), item = state.items[0], date = dateAt(START, state.zone), now = START + 24 * HOUR;
   complete(state, item.id, START + 24 * HOUR);
   touch(state, now);
   const before = replay(state, now)[state.runs[0].id].value;
@@ -31,6 +31,17 @@ test('past days toggle independently and recalculate stock, attributes, streaks 
   assert.equal(parseBackup(JSON.stringify(state)).completions.filter(c => c.date === date && !c.undone).length, 1);
 });
 
+test('days before yesterday are read-only for every completion action', () => {
+  const state = setup('Europe/Berlin'), item = state.items[0];
+  const completion = complete(state, item.id, START)!;
+  const now = dayStart('2026-10-26', state.zone);
+  const before = JSON.stringify(state.completions);
+  assert.throws(() => complete(state, item.id, now, '2026-10-24'), /read-only/);
+  assert.throws(() => toggleCompletion(state, item.id, now, '2026-10-24'), /read-only/);
+  assert.throws(() => undo(state, completion.id, now), /read-only/);
+  assert.equal(JSON.stringify(state.completions), before);
+});
+
 test('future days can be previewed but cannot be completed or toggled', () => {
   const state = setup(), item = state.items[0], future = addDays(dateAt(START, state.zone), 1);
   assert.ok(planFor(state, future).entries.some(e => e.item === item.id));
@@ -42,8 +53,8 @@ test('future days can be previewed but cannot be completed or toggled', () => {
 });
 
 test('historical schedules and prices survive edits, archives, deletion and DST', () => {
-  const state = setup('Europe/Berlin'), item = state.items[0], date = '2026-10-25', now = START + 72 * HOUR;
-  touch(state, START + 48 * HOUR);
+  const state = setup('Europe/Berlin'), item = state.items[0], date = '2026-10-25', now = START + 48 * HOUR;
+  touch(state, now);
   saveItem(state, { id: item.id, title: 'Read', kind: 'habit', category: 'body', days: [2], due: null, reward: 5 }, now);
   archiveItem(state, item.id, now);
   deleteItem(state, item.id, now);
@@ -52,7 +63,7 @@ test('historical schedules and prices survive edits, archives, deletion and DST'
   assert.equal(completion.at, Date.parse('2026-10-25T22:59:59.999Z'));
   assert.equal(attributes(state, date).Mind.completed, 1);
   assert.equal(parseBackup(JSON.stringify(state)).completions.length, 1);
-  assert.throws(() => complete(state, item.id, now, '2026-10-23'), /did not exist/);
+  assert.throws(() => complete(state, item.id, now, '2026-10-23'), /read-only/);
 });
 
 test('today can be unchecked without a run; tasks can be checked again after undo', () => {
@@ -71,12 +82,12 @@ test('today can be unchecked without a run; tasks can be checked again after und
   assert.equal(parseBackup(JSON.stringify(state)).completions.length, 3);
 });
 
-test('ended runs accept historical undo without reviving or changing a later run', () => {
+test('ended runs accept yesterday’s undo without reviving or changing a later run', () => {
   const state = setup(), item = state.items[0], run = state.runs[0];
   run.rules = { version: 1, initial: 100, hourly: .5, gain: 6, cap: 24 };
-  const completion = complete(state, item.id, START)!;
-  touch(state, START + 240 * HOUR);
-  startRun(state, START + 240 * HOUR);
+  const completion = complete(state, item.id, START + 196 * HOUR)!;
+  touch(state, START + 213 * HOUR);
+  startRun(state, START + 213 * HOUR);
   const later = replay(state, state.lastSeen)[state.runs[1].id].value;
   toggleCompletion(state, item.id, state.lastSeen, completion.date);
   assert.equal(run.ended, START + 200 * HOUR);

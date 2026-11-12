@@ -15,6 +15,7 @@ $stage = Join-Path $root ".server-build\$releaseId"
 $archive = "$stage.tar.gz"
 $remoteArchive = "/tmp/$releaseId.tar.gz"
 $oldApiUrl = $env:EXPO_PUBLIC_COMPETITIVE_API_URL
+$oldTrackerRelease = $env:EXPO_PUBLIC_TRACKER_RELEASE
 $pushed = $false
 try {
   Push-Location $root
@@ -28,6 +29,7 @@ try {
   npm.cmd run server:build
   if ($LASTEXITCODE -ne 0) { throw 'Server compilation failed.' }
   $env:EXPO_PUBLIC_COMPETITIVE_API_URL = "https://$Domain/api"
+  $env:EXPO_PUBLIC_TRACKER_RELEASE = $releaseId
   npx.cmd expo export --platform web --output-dir (Join-Path $stage 'web')
   if ($LASTEXITCODE -ne 0) { throw 'Production web export failed.' }
   New-Item -ItemType Directory -Force (Join-Path $stage 'app\server'),(Join-Path $stage 'app\src'),(Join-Path $stage 'web'),(Join-Path $stage 'deploy') | Out-Null
@@ -36,7 +38,7 @@ try {
   Copy-Item (Join-Path $root 'server\deploy\*') (Join-Path $stage 'deploy') -Recurse -Force
   & $tar -czf $archive -C $stage .
   if ($LASTEXITCODE -ne 0) { throw 'Release archive creation failed.' }
-  $common = @('-i', $IdentityFile, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
+  $common = @('-i', $IdentityFile, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
   & $scp @common $archive "ubuntu@${Server}:$remoteArchive"
   if ($LASTEXITCODE -ne 0) { throw 'Could not upload the release. Check SSH access and known_hosts.' }
   $remote = "sudo install -d -m 755 /opt/tracker/releases/$releaseId && sudo tar -xzf $remoteArchive -C /opt/tracker/releases/$releaseId && sudo bash /opt/tracker/releases/$releaseId/deploy/install-ubuntu.sh $Domain $releaseId && rm -f $remoteArchive"
@@ -48,6 +50,8 @@ try {
 }
 finally {
   if ($pushed) { Pop-Location }
+  if ($null -eq $oldTrackerRelease) { Remove-Item Env:EXPO_PUBLIC_TRACKER_RELEASE -ErrorAction SilentlyContinue }
+  else { $env:EXPO_PUBLIC_TRACKER_RELEASE = $oldTrackerRelease }
   if ($null -eq $oldApiUrl) { Remove-Item Env:EXPO_PUBLIC_COMPETITIVE_API_URL -ErrorAction SilentlyContinue }
   else { $env:EXPO_PUBLIC_COMPETITIVE_API_URL = $oldApiUrl }
 }

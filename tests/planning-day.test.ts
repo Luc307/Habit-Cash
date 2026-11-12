@@ -42,7 +42,7 @@ test('automatic movement has gentle coherent swings and settles exactly', () => 
     assert.ok(changes.some(v => v < 0));
     const turns = changes.slice(1).filter((v, i) => v * changes[i] < 0).length;
     assert.ok(turns <= 24, `${turns} direction changes create excessive jitter`);
-    assert.ok(Math.max(...changes.slice(1).map((v, i) => Math.abs(v - changes[i]))) < .006);
+    assert.ok(Math.max(...changes.slice(1).map((v, i) => Math.abs(v - changes[i]))) < .004);
     assert.ok(samples.every(Number.isFinite));
   }
   assert.notEqual(dailyMovement('run-a/day-one', .5, duration), dailyMovement('run-a/day-two', .5, duration));

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Text, View, type ViewStyle, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { chartViewportMatches, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../domain/chart-explore';
-import { chartCurvePoint, chartScale, chartTickLabel, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../domain/chart-scale';
+import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../domain/chart-scale';
 import { type ChartViewport } from '../domain/chart-motion';
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
@@ -11,13 +11,16 @@ import { PagerGestureBoundary } from './pager-gestures';
 export type Point = { at: number; value: number };
 export function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport, scale?: { min: number; max: number }) {
   const height = Math.min(246, Math.max(196, width * .58)), right = width - 10, top = 14, bottom = height - 38;
-  const { min, max } = scale ?? viewport ?? chartScale(points.map(p => p.value), zero);
+  const values = points.map(p => p.value);
+  const { min, max } = scale ?? viewport ?? chartScale(values, zero);
   const ticks = [min, (min + max) / 2, max];
   const left = Math.max(36, ...ticks.map(tick => chartTickLabel(tick).length * 7 + 10));
   const latest = points.at(-1)?.at ?? 0;
   const start = viewport?.start ?? Math.min(points[0]?.at ?? 0, latest - 60000);
   const end = viewport?.end ?? start + (latest - start) * (right - left) / (width * .9 - left);
-  const mapped = stockChartPoints(points).map(p => ({ ...p, x: start === end ? (left + right) / 2 : left + (p.at - start) / (end - start) * (right - left), y: bottom - (p.value - min) / (max - min) * (bottom - top) }));
+  const flat = flatStockPlotValue(values);
+  const mapped = stockChartPoints(points).map(p => ({ ...p, x: start === end ? (left + right) / 2 : left + (p.at - start) / (end - start) * (right - left), y: bottom - ((flat ?? p.value) - min) / (max - min) * (bottom - top) }));
+  if (mapped.length === 1 && mapped[0].x > left) mapped.unshift({ ...mapped[0], x: left, at: start });
   const path = smoothChartPath(mapped);
   return { height, left, right, top, bottom, min, max, start, end, mapped, path, ticks };
 }

@@ -2,12 +2,14 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { CompetitiveService, ApiError } from './service';
 import { AccountService } from './accounts';
+import { createAnalytics } from './analytics';
 import { competitiveTestAction } from './competitive-tools';
 import { statfs } from 'node:fs/promises';
 
 
 export function createApi(service: CompetitiveService, origins = ['http://localhost:8081'], secureCookies = false) {
   const accounts = new AccountService(service);
+  const analytics = createAnalytics(service);
   const limits = new Map<string, { count: number; until: number }>();
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -47,17 +49,23 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
         return;
       }
       const publicPaths = ['/login', '/register', '/authenticate'];
+      const analyticsPath = path.startsWith('/analytics/');
       const address = clientAddress(request);
-      const key = `${address}:${publicPaths.includes(path) ? 'account' : 'api'}`;
+      const key = `${address}:${analyticsPath ? 'analytics' : publicPaths.includes(path) ? 'account' : 'api'}`;
       const now = Date.now();
       for (const [key, value] of limits) if (value.until <= now) limits.delete(key);
       if (!limits.has(key) && limits.size >= 10000) throw new ApiError('Server is busy. Try again shortly.', 429);
       const limit = limits.get(key) ?? { count: 0, until: now + 60000 };
       limit.count++; limits.set(key, limit);
-      if (limit.count > (key.endsWith('account') ? 15 : 180)) throw new ApiError('Too many requests. Try again in a minute.', 429);
+      if (limit.count > (analyticsPath ? 30 : key.endsWith('account') ? 15 : 180)) throw new ApiError('Too many requests. Try again in a minute.', 429);
       if (request.method === 'POST' && !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) throw new ApiError('Use application/json.', 415);
       let body: Record<string, unknown> = {};
-      if (request.method === 'POST') body = await readBody(request);
+      if (request.method === 'POST') body = await readBody(request, analyticsPath ? 8192 : undefined);
+      if (analyticsPath) {
+        if (request.method !== 'POST') throw new ApiError('Endpoint not found.', 404);
+        response.end(JSON.stringify(analytics.post(path, body, request.headers.authorization)));
+        return;
+      }
       let result: unknown;
       if (request.method === 'POST' && publicPaths.includes(path)) {
         const session = path === '/authenticate' ? await service.authenticate(body, 'auto') : path === '/register' ? await accounts.register(body) : await accounts.login(body);
@@ -107,7 +115,9 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
     }
   });
   const timer = setInterval(() => { try { service.transaction(() => service.finalize()); void service.ranked.sendNotifications(); } catch { console.error('Round finalization failed'); } }, 15000);
-  timer.unref(); server.on('close', () => clearInterval(timer));
+  const retention = setInterval(() => { try { analytics.expire(); } catch { console.error('Analytics expiry failed'); } }, 3600_000);
+  timer.unref(); retention.unref();
+  server.on('close', () => { clearInterval(timer); clearInterval(retention); });
   return server;
 }
 function clientAddress(request: IncomingMessage): string {
@@ -120,9 +130,9 @@ function clientAddress(request: IncomingMessage): string {
   }
   return remote;
 }
-async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+async function readBody(request: IncomingMessage, maxBytes = 2_000_000): Promise<Record<string, unknown>> {
   let bytes = 0; const chunks: Buffer[] = [];
-  for await (const chunk of request) { bytes += chunk.length; if (bytes > 2_000_000) throw new ApiError('Request is too large.', 413); chunks.push(Buffer.from(chunk)); }
+  for await (const chunk of request) { bytes += chunk.length; if (bytes > maxBytes) throw new ApiError('Request is too large.', 413); chunks.push(Buffer.from(chunk)); }
   try { const body = JSON.parse(Buffer.concat(chunks).toString()); if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error(); return body; }
   catch { throw new ApiError('Invalid JSON request.'); }
 }

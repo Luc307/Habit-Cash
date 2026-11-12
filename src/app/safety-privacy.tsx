@@ -26,6 +26,6 @@ export default function SafetyPrivacy() {
     <Button quiet onPress={() => router.push('/content-rules')}>Read full content rules</Button>
     <Button quiet onPress={() => router.push('/terms')}>Terms of use</Button>
     <Button quiet onPress={() => router.push('/support')}>Support and privacy requests</Button>
-    <SupportLink subject="2027 Tracker privacy or safety request" />
+    <SupportLink subject="Habit Cash privacy or safety request" />
   </Screen>;
 }

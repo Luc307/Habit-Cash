@@ -1,6 +1,9 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Modal, Platform, Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AnalyticsChoice } from './analytics-choice';
+import { analyticsAvailable, recordAnalytics, useAnalyticsPreference } from '../data/analytics';
+import { usePathname } from 'expo-router';
 import { useStore } from '../data/store';
 import { canAdvanceIntroduction, completeIntroduction, INTRO_PHASES as scenes, shouldReplayIntroduction, type FundingPreference } from '../domain/first-use-intro';
 import { Icon, useTheme } from './ui';
@@ -8,6 +11,7 @@ import { useReducedMotion } from './motion';
 import { OpeningVisible } from './session-intro';
 import { TourContext } from './tour-context';
 import { IntroCutscene } from './intro-cutscene';
+import { ObjectiveEditor } from './objective-editor';
 import { useFeedback } from './feedback';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -32,7 +36,7 @@ function IntroAdvanceButton({ ready, onPress }: { ready: boolean; onPress: () =>
 
 export const useFirstUseTour = () => useContext(TourContext);
 
-export function FirstUseTourProvider({ children, preview = false }: { children: ReactNode; preview?: boolean }) {
+export function FirstUseTourProvider({ children, preview = false, enabled = true }: { children: ReactNode; preview?: boolean; enabled?: boolean }) {
   const { state, update, clearError } = useStore();
   const opening = useContext(OpeningVisible);
   const { colors, styles, isDark } = useTheme();
@@ -41,6 +45,7 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
   const [scene, setScene] = useState(0);
   const [playback, setPlayback] = useState(0);
   const [replaying, setReplaying] = useState(preview);
+  const [guide, setGuide] = useState<FundingPreference | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [screenReader, setScreenReader] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,9 +60,23 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
   const savingGeneration = useRef<number | null>(null);
   const advancing = useRef<string | null>(null);
   const heading = useRef<Text>(null);
-  const active = !!state && (replaying || (!preview && state.tourCompleted !== true));
-  const visible = active && !opening && foreground;
+  const active = enabled && !!state && (replaying || (!preview && state.tourCompleted !== true));
+  const needsFirstObjective = state?.tourCompleted !== true && state?.items.length === 0;
+  const tourVisible = active && (!!guide || (!opening && foreground));
   const current = scenes[scene];
+  const analytics = useAnalyticsPreference();
+  const path = usePathname();
+  const analyticsFlow = !preview && !replaying && !['/account', '/delete-account', '/privacy', '/safety-privacy', '/terms', '/support', '/content-rules'].includes(path);
+  const askForAnalytics = tourVisible && analyticsFlow && analyticsAvailable && analytics.status === 'ask';
+  const visible = tourVisible && !(analyticsFlow && analyticsAvailable && (analytics.status === 'ask' || analytics.status === 'loading'));
+  const reportedScenes = useRef(new Set<number>());
+  useEffect(() => {
+    if (!visible || preview || replaying || analytics.status !== 'on' || reportedScenes.current.has(scene)) return;
+    if (!reportedScenes.current.size) recordAnalytics('intro_open');
+    reportedScenes.current.add(scene);
+    const steps = ['intro_step_1', 'intro_step_2', 'intro_step_3', 'intro_step_4', 'intro_step_5'] as const;
+    if (steps[scene]) recordAnalytics(steps[scene]);
+  }, [analytics.status, visible, preview, replaying, scene]);
   const titleSize = Math.min(78, Math.max(42, width * .14));
   const compact = height < 700;
   const token = `${playback}-${scene}`;
@@ -66,9 +85,10 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
   const canvas = scene === 0 ? '#101A2D' : colors.background;
 
   const replay = useCallback(() => {
+    if (guide) return;
     generation.current += 1;
     setScene(0); setPlayback(value => value + 1); setReplaying(true); setSaving(false); setError(''); setReadyToken(null);
-  }, []);
+  }, [guide]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', value => setForeground(value === 'active'));
@@ -79,7 +99,7 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web' || !enabled) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
       const editing = target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"], [role="combobox"]'));
@@ -89,11 +109,12 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [replay]);
+  }, [enabled, replay]);
 
   const finish = useCallback(async (preference: FundingPreference) => {
     if (scene !== scenes.length - 1) return;
     if (preview) { setReplaying(false); return; }
+    if (needsFirstObjective) { setGuide(preference); return; }
     const attempt = generation.current;
     if (savingGeneration.current === attempt) return;
     savingGeneration.current = attempt;
@@ -104,7 +125,7 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
     else { entrance.setValue(1); setError('Could not save your choice. Tap an option to try again.'); }
     savingGeneration.current = null;
     setSaving(false);
-  }, [update, entrance, scene, preview]);
+  }, [update, entrance, scene, preview, needsFirstObjective]);
 
   const advance = () => {
     if (!canAdvance || advancing.current === token) return;
@@ -119,7 +140,7 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
   };
 
   useEffect(() => {
-    if (!visible || saving || error) return;
+    if (!visible || saving || error || guide) return;
     const duration = (current.duration ?? 0) * readingScale;
     const enter = reduced ? 0 : 480, exit = reduced ? 0 : 240;
     entrance.setValue(reduced ? 1 : 0);
@@ -150,25 +171,22 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
       Animated.timing(buttonEntrance, { toValue: 1, duration: reduced ? 0 : 360, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
     }, 1000) : undefined;
     return () => { cancelled = true; clearTimeout(focusTimer); clearTimeout(readyTimer); animation.stop(); entrance.stopAnimation(); buttonEntrance.stopAnimation(); };
-  }, [visible, scene, playback, saving, error, current, readingScale, reduced, entrance, elapsed, buttonEntrance, token]);
+  }, [visible, scene, playback, saving, error, current, readingScale, reduced, entrance, elapsed, buttonEntrance, token, guide]);
 
   return <TourContext.Provider value={{ replay }}>
     <View style={{ flex: 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}>{children}</View>
-    <Modal visible={visible} animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
+    <Modal visible={visible || askForAnalytics} animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
+      {askForAnalytics ? <AnalyticsChoice firstUse /> : <>
       <StatusBar barStyle={scene === 0 || isDark ? 'light-content' : 'dark-content'} backgroundColor={canvas} />
       <SafeAreaView style={{ flex: 1, backgroundColor: canvas }} accessibilityViewIsModal>
+        {guide ? <ObjectiveEditor onFirstSave={draft => { completeIntroduction(draft, scene, guide); }} onSaved={() => { setGuide(null); setReplaying(false); }} /> : <>
         <ScrollView key={`${playback}-${scene}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: Math.max(28, (width - 600) / 2), paddingTop: compact ? 24 : 48, paddingBottom: 32 }}>
           <Animated.View style={{ gap: compact ? 20 : 28, opacity: entrance, transform: [{ translateY: reduced ? 0 : entrance.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>
             {scene === 0 ? <IntroCutscene playing={visible} reduced={reduced} duration={(current.duration ?? 6000) * readingScale} /> : <>
             <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Icon name={current.icon} color={colors.accent} size={36} /></View>
             <Text ref={heading} accessibilityRole="header" tabIndex={Platform.OS === 'web' ? -1 : undefined} style={{ color: colors.text, fontSize: titleSize, lineHeight: titleSize * 1.02, fontWeight: '900', letterSpacing: -titleSize * .035, ...(Platform.OS === 'web' ? { outlineWidth: 0, outlineStyle: 'solid' as const } : {}) }}>{current.title}</Text>
             <Text style={[styles.text, { fontSize: 18, lineHeight: 28, maxWidth: 460 }]}>{current.copy}</Text>
-            {scene === 2 && <Text style={styles.small}>Your stock is fictional. No real money.</Text>}
-            {scene === 3 && <View style={{ gap: 16 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Icon name="Community" color={colors.accent} size={22} /><Text style={[styles.text, { flex: 1 }]}>Community · progress with friends.</Text></View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Icon name="Competitive" color={colors.accent} size={22} /><Text style={[styles.text, { flex: 1 }]}>Competitive · photo-backed rounds.</Text></View>
-            </View>}
-            {scene === 4 && <View style={{ gap: 12 }}>
+            {scene === scenes.length - 1 && <View style={{ gap: 12 }}>
               {([{ value: 'ads', title: 'Ads', copy: 'Use Tracker with ads.' }, { value: 'one-time', title: 'One-time payment', copy: 'Pay once instead of seeing ads.' }] as const).map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={`Choose ${option.title} and continue`} disabled={saving} accessibilityState={{ disabled: saving }} onPress={() => { void finish(option.value); }} style={({ pressed }) => ({ minHeight: 88, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 18, paddingVertical: 16, borderWidth: 1, borderColor: colors.accent, borderRadius: 16, backgroundColor: pressed ? colors.selected : colors.surface, opacity: saving ? .5 : 1 })}>
                 <View style={{ flex: 1, gap: 4 }}><Text style={[styles.subheading, { color: colors.accent }]}>{option.title}</Text><Text style={styles.small}>{option.copy}</Text></View><Icon name="Chevron" color={colors.accent} />
               </Pressable>)}
@@ -186,7 +204,9 @@ export function FirstUseTourProvider({ children, preview = false }: { children: 
           </View>)}</View>
           </View>
         </View>
+        </>}
       </SafeAreaView>
+      </>}
     </Modal>
   </TourContext.Provider>;
 }

@@ -1,11 +1,15 @@
 import type { State } from './model';
 
+const publicAccountRoutes = new Set(['/delete-account', '/account', '/privacy', '/safety-privacy', '/terms', '/support', '/content-rules']);
+
+export function shouldShowIntroOnRoute(platform: string, pathname: string): boolean {
+  return platform !== 'web' || !publicAccountRoutes.has(pathname);
+}
+
 export type FundingPreference = 'ads' | 'one-time';
 export const INTRO_PHASES = [
-  { icon: 'Tracking', title: 'Your work.\nA stock market.', copy: 'Turn daily effort into fictional stock. No real money.', duration: 3300 },
-  { icon: 'Habits', title: 'Invest in\nyour day.', copy: 'Habits, tasks, things to quit. Your daily work sets the plan.', duration: 5500 },
-  { icon: 'Check', title: 'Work done.\nStock up.', copy: 'Check off completed actions. Unfinished plans can lower your stock.', duration: 6500 },
-  { icon: 'Tracking', title: 'Watch your\nprogress.', copy: 'Track your stock, streaks and daily progress.', duration: 6500 },
+  { icon: 'Tracking', title: 'Your work.\nA stock market.', copy: 'Turn daily effort into fictional stock. No real money.', duration: 2400 },
+  { icon: 'Check', title: 'Small actions.\nReal progress.', copy: 'Set an objective and check it off. See your effort build over time.', duration: 3400 },
   { icon: 'Community', title: 'Support\nTracker.', copy: 'Choose one option to continue.', duration: null },
 ] as const;
 

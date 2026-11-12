@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chartCurvePoint, chartScale, chartTickLabel, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../src/domain/chart-scale';
+import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../src/domain/chart-scale';
 import { communityAxisLabel } from '../src/domain/community-chart';
 import { categoryChoices, categoryStyle } from '../src/domain/categories';
 import { emptyState, money, touch } from '../src/domain/model';
@@ -136,10 +136,20 @@ test('four category choices preserve legacy IDs and colors survive backup', () =
 });
 
 
-test('automatic charts use most of the plot height even for small stock changes', () => {
+test('automatic charts cap magnification and keep whole-dollar labels distinct', () => {
   for (const values of [[99.98, 100.02], [1000, 1001], [0, .001]]) {
     const scale = chartScale(values, false);
     const coverage = (Math.max(...values) - Math.min(...values)) / (scale.max - scale.min);
-    assert.ok(coverage > .8, `Movement fills ${coverage} of plot`);
+    assert.ok(coverage < .05, `Tiny movement fills ${coverage} of plot`);
+    assert.equal(new Set(scale.ticks.map(chartTickLabel)).size, 3);
   }
+  const scale = chartScale([100, 120], false);
+  assert.ok(20 / (scale.max - scale.min) > .8, 'Meaningful moves still use most of the plot');
+});
+
+test('sub-cent stock movement draws flat without losing exact prices', () => {
+  const prices = [100, 99.999, 99.997];
+  assert.equal(flatStockPlotValue(prices), 99.997);
+  assert.deepEqual(prices, [100, 99.999, 99.997]);
+  assert.equal(flatStockPlotValue([100, 99.98, 100]), undefined);
 });

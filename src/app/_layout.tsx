@@ -1,4 +1,5 @@
 import { usePathname } from 'expo-router';
+import Head from 'expo-router/head';
 import { CompetitiveProvider } from '../data/competitive';
 import { RankedProvider } from '../data/ranked';
 import { Platform, StatusBar } from 'react-native';
@@ -9,9 +10,11 @@ import { useTheme } from '../components/ui';
 import { FeedbackProvider, useFeedback } from '../components/feedback';
 import { SessionIntro } from '../components/session-intro';
 import { useEffect } from 'react';
+import { recordAnalytics, startAnalytics, useAnalyticsPreference } from '../data/analytics';
 import { MotionProvider, PageEntranceEnabled } from '../components/motion';
 import { AppStack } from '../components/app-stack';
 import { FirstUseTourProvider } from '../components/first-use-tour';
+import { shouldShowIntroOnRoute } from '../domain/first-use-intro';
 
 function SaveFeedback({ error }: { error: string }) {
   const feedback = useFeedback();
@@ -21,7 +24,13 @@ function SaveFeedback({ error }: { error: string }) {
 
 function AppExperience() {
   const pathname = usePathname();
+  const analytics = useAnalyticsPreference();
+  useEffect(startAnalytics, []);
+  useEffect(() => {
+    if (pathname === '/editor' && analytics.status === 'on') recordAnalytics('objective_editor_open');
+  }, [pathname, analytics.status]);
   const introPreview = pathname === '/intro-preview' || pathname === '/introduction-preview';
+  const showIntro = shouldShowIntroOnRoute(Platform.OS, pathname);
   const { state, error } = useStore();
   const { colors, isDark } = useTheme();
   useEffect(() => {
@@ -36,13 +45,14 @@ function AppExperience() {
     <SaveFeedback error={error} />
     {introPreview
       ? <AppStack />
-      : <SessionIntro ready={!!state || !!error}><FirstUseTourProvider><PageEntranceEnabled.Provider value={false}><AppStack /></PageEntranceEnabled.Provider></FirstUseTourProvider></SessionIntro>}
+      : <SessionIntro ready={!!state || !!error} enabled={showIntro}><FirstUseTourProvider enabled={showIntro}><PageEntranceEnabled.Provider value={false}><AppStack /></PageEntranceEnabled.Provider></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
+      <Head><title>Habit Cash - Build. Grow. Compete.</title></Head>
       <MotionProvider><StoreProvider><ThemeProvider><CompetitiveProvider><RankedProvider><AppExperience /></RankedProvider></CompetitiveProvider></ThemeProvider></StoreProvider></MotionProvider>
     </SafeAreaProvider>
   );

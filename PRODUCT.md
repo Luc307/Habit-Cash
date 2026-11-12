@@ -2,7 +2,7 @@
 
 ## Purpose
 
-2027 Tracker helps people plan habits, record tasks, and review their own progress. The stock chart is fictional: it has no monetary value and says nothing about a person's worth. The product is designed for ages 14–20, with no artificial upper age limit.
+Habit Cash helps people plan habits, record tasks, and review their own progress. The stock chart is fictional: it has no monetary value and says nothing about a person's worth. The product is designed for ages 14–20, with no artificial upper age limit.
 
 ## Main features
 
@@ -20,9 +20,9 @@
 - At each day's start, scheduled habits and available unfinished tasks set that day's possible rewards. Tasks may be completed before their due date.
 - Easy, Medium and Hard earn 5%, 12% and 20% of starting stock. Daily loss follows the square-root curve with a 5% minimum. Planning days start at 00:00 in the saved planning time zone. Existing 04:00 data switches at its next local midnight.
 - The full intro plays on the first opening per device each planning day or after at least four hours away. An interrupted full intro remains pending on that device until playback completes, including across restarts. Later openings show a silent 1.45-second title scene. Reduced motion uses a shorter fade. During either intro, two taps, clicks or key presses skip directly to the app; the interactions do not need to be consecutive in time. A skipped long intro counts as completed.
-- Deterministic daily movement settles at the calculated daily result. Offline time uses the same stored planning time zone. Device time is not tamper-proof.
+- Gentler deterministic daily movement applies to current and historical daily-rule charts and settles at the calculated daily result. Offline time uses the same stored planning time zone. Device time is not tamper-proof.
 - A run ends when its value rounds to $0.00. Later actions cannot revive it. Starting a new run is free; completed run history remains.
-- Plan edits adjust remaining loss. Completed rewards stay fixed. Correcting past actions recalculates affected history, but cannot reopen an ended run.
+- Plan edits adjust remaining loss. Completed rewards stay fixed. Today and yesterday can be corrected in either direction. Older dates are read-only. Corrections recalculate affected stock and streaks, but cannot reopen an ended run.
 - The planning time zone is fixed when tracking is set up. The app does not currently support changing it; travel does not create extra days or overlapping budgets.
 - Quit objectives record relapses, reset clean-day progress, and apply the selected penalty. Clean-day milestones earn the selected reward. Relapse and undo can recalculate milestones and move the target date.
 - Community rounds last 1–30 days, allow up to 20 players, apply a 10% penalty for leaving an active round, and scale stock changes from +30% to −10% by how many finishers each player beats or loses to, with no change for a full tie. Active rounds finish immediately without a winner when fewer than two players remain; all community slots are released.
@@ -57,4 +57,4 @@ Competitive Developer tools include Create test lobby and Start test round now. 
 
 Competitive photo evidence uses a compact bottom sheet: choose camera or photo library, review the image, then use one upload action. Tap the preview to choose another photo; the close icon or backdrop dismisses the sheet. Upload failures stay visible in the sheet and preserve the selected image for retry.
 
-First-use introduction: an unskippable cinematic opening introduces daily work as a fictional stock market. Three fullscreen explanatory scenes cover planning, completing actions, and progress; each advances automatically and offers LETS GO after one second to advance only that scene. The final screen waits indefinitely until Ads or One-time payment is chosen. It explicitly says Choose one option to continue. The selection is only a local future-funding preference; no purchase, consent, advertising, or entitlement is created. Completion and the preference are saved together after a successful choice. Both are device-only, survive account sign-in/out and backup import, and are excluded from cloud snapshots. Keyboard 6 and Settings replay restart the complete introduction without clearing saved completion. Playback pauses when backgrounded; reduced motion and longer accessible reading times are supported.
+First-use introduction: two short scenes explain the fictional stock and the objective loop. The funding choice records a local preference only; there is no purchase, consent, advertising, or entitlement. A new user with no objectives then creates one through five fullscreen steps: name, type, category, schedule, and stock impact. The guide moves forward only and saves the objective and introduction completion together. Returning users can replay the introduction in Settings or with keyboard 6 without repeating the guide. Playback pauses when backgrounded and supports reduced motion and longer accessible reading times.

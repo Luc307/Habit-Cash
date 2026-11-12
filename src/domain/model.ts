@@ -150,9 +150,9 @@ export function dailyMovement(seed: string, fraction: number, duration: number) 
     return random(index) * (1 - eased) + random(index + 1) * eased;
   };
   const phase = wave(12 * 3600000, 'phase') * Math.PI * 2;
-  const cycles = Math.max(.5, duration / (4 * 3600000));
-  const swing = Math.sin(f * Math.PI * 2 * cycles + phase) * .045;
-  return f + Math.sin(Math.PI * f) * (wave(3 * 3600000, 'drift') * .1 + wave(90 * 60000, 'swing') * .02 + swing);
+  const cycles = Math.max(.5, duration / (5 * 3600000));
+  const swing = Math.sin(f * Math.PI * 2 * cycles + phase) * .04;
+  return f + Math.sin(Math.PI * f) * (wave(4 * 3600000, 'drift') * .09 + wave(2 * 3600000, 'swing') * .015 + swing);
 }
 function dailyLoss(day: DailyBudget, run: Run, to: number) {
   let applied = 0;
@@ -306,9 +306,16 @@ export function startRun(state: State, clock: number) {
   state.onboarded = true;
 }
 export function done(state: State, item: Item, date: string) { return state.completions.find(c => c.item === item.id && !c.undone && c.quitOutcome !== 'milestone' && ((versionAt(item.versions, date)?.kind ?? item.kind) !== 'quit' || c.quitOutcome === 'relapse') && ((versionAt(item.versions, date)?.kind ?? item.kind) === 'task' ? (c.kind ?? item.kind) === 'task' && c.date <= date : c.date === date)); }
+export function canEditCompletionDate(date: string, today: string) {
+  return validDate(date) && date <= today && date >= addDays(today, -1);
+}
+function checkCompletionDate(date: string, today: string) {
+  if (!canEditCompletionDate(date, today)) throw Error(date > today ? 'Future completions are read-only.' : 'Only today and yesterday can be edited. Older completions are read-only.');
+}
 export function complete(state: State, itemId: string, clock: number, selectedDate?: string) {
-  const now = touch(state, clock), today = dateAt(now, state.zone, boundaryFor(state)), date = selectedDate ?? today;
-  if (!validDate(date) || date > today) throw Error('Future completions are read-only.');
+  const today = dateAt(Math.max(clock, state.lastSeen), state.zone, boundaryFor(state)), date = selectedDate ?? today;
+  checkCompletionDate(date, today);
+  const now = touch(state, clock);
   const item = state.items.find(i => i.id === itemId);
   if (!item || (item.deleted && date === today)) throw Error('Action no longer exists.');
   const version = versionAt(item.versions, date), kind = version?.kind ?? item.kind;
@@ -323,14 +330,16 @@ export function complete(state: State, itemId: string, clock: number, selectedDa
   state.completions.push(completion); touch(state, now); return completion;
 }
 export function undo(state: State, completionId: string, clock: number) {
-  const now = touch(state, clock), c = state.completions.find(c => c.id === completionId);
+  const c = state.completions.find(c => c.id === completionId);
   if (c?.quitOutcome === 'milestone') throw Error('Clean-day rewards update automatically. Edit the relapse record instead.');
-  if (!c || c.undone || c.date > dateAt(now, state.zone, boundaryFor(state))) throw Error('Only existing completions through today can be undone.');
+  if (!c || c.undone) throw Error('This completion is already gone.');
+  checkCompletionDate(c.date, dateAt(Math.max(clock, state.lastSeen), state.zone, boundaryFor(state)));
+  const now = touch(state, clock);
   c.undone = now; touch(state, now);
 }
 export function toggleCompletion(state: State, itemId: string, clock: number, selectedDate?: string) {
-  const date = selectedDate ?? dateAt(Math.max(clock, state.lastSeen), state.zone, boundaryFor(state));
-  if (!validDate(date) || date > dateAt(Math.max(clock, state.lastSeen), state.zone, boundaryFor(state))) throw Error('Future completions are read-only.');
+  const today = dateAt(Math.max(clock, state.lastSeen), state.zone, boundaryFor(state)), date = selectedDate ?? today;
+  checkCompletionDate(date, today);
   const item = state.items.find(i => i.id === itemId);
   const completion = item && done(state, item, date);
   if (completion) { undo(state, completion.id, clock); return; }
@@ -408,18 +417,15 @@ export function completionRows(state: State, itemId: string, today: string) {
     return { ...row, completed: row.completed || cleanToday };
   });
 }
-// Credit only progress logged on its actual day. Finished days are frozen:
-// a later history correction can neither repair a missed day nor erase earned credit.
 export function activityStreak(state: State, today: string): number {
+  const items = new Map(state.items.map(item => [item.id, item]));
   const dates = new Set(state.completions.filter(c => {
-    const kind = c.kind ?? state.items.find(i => i.id === c.item)?.kind;
-    if (kind !== 'habit' && kind !== 'task' || c.quitOutcome || c.date > today) return false;
-    if (dateAt(c.recordedAt ?? c.at, state.zone, boundaryFor(state)) !== c.date) return false;
-    // Previous builds timestamped backfilled actions at the final millisecond.
-    if (c.recordedAt === undefined && c.at === dayStart(addDays(c.date, 1), state.zone, boundaryFor(state)) - 1) return false;
-    return !c.undone || dateAt(c.undone, state.zone, boundaryFor(state)) > c.date;
+    if (c.undone !== null || c.quitOutcome || c.date > today) return false;
+    const item = items.get(c.item);
+    const kind = c.kind ?? (item && (versionAt(item.versions, c.date)?.kind ?? item.kind));
+    return kind === 'habit' || kind === 'task';
   }).map(c => c.date));
-  let date = today, count = 0;
+  let date = dates.has(today) ? today : addDays(today, -1), count = 0;
   while (dates.has(date)) { count++; date = addDays(date, -1); }
   return count;
 }

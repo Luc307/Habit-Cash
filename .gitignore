@@ -30,7 +30,9 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
@@ -42,7 +44,6 @@ yarn-error.*
 
 .server-build/
 competitive.sqlite*
-.env
 dist-competitive/
 
 # Deployment credentials must stay outside the repository.
@@ -51,3 +52,5 @@ dist-competitive/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite-journal
+.audit-release.json

@@ -89,8 +89,8 @@ export function smoothChartPath(points: CurvePoint[]) {
 export function chartScale(values: number[], zero: boolean) {
   const lo = Math.min(...values), hi = Math.max(...values);
   if (!zero) {
-    const pad = hi > lo ? (hi - lo) * .08 : Math.max(.01, Math.abs(hi) * .005);
-    const min = Math.max(0, lo - pad), max = hi + pad;
+    const span = Math.max(4, hi * .04, (hi - lo) * 1.16);
+    const min = Math.max(0, lo + (hi - lo - span) / 2), max = min + span;
     return { min, max, ticks: [min, (min + max) / 2, max] };
   }
   const pad = Math.max(2, (hi - lo) * .18);
@@ -100,6 +100,12 @@ export function chartScale(values: number[], zero: boolean) {
   const min = zero ? 0 : Math.max(0, Math.floor((lo - pad) / step) * step);
   const max = min + Math.ceil((hi + pad - min) / (step * 2)) * step * 2;
   return { min, max, ticks: [min, (min + max) / 2, max] };
+}
+
+/** Flatten sub-cent movement in the line while preserving precise inspected prices. */
+export function flatStockPlotValue(values: number[]) {
+  const latest = values.at(-1);
+  if (latest !== undefined && Math.max(...values) - Math.min(...values) < .01) return latest;
 }
 
 export const chartTickLabel = (value: number) => (Math.round(value) || 0).toLocaleString('en-US');

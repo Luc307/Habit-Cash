@@ -6,7 +6,7 @@ import type { RefObject } from 'react';
 import type { View } from 'react-native';
 
 export async function exportBackup(text: string) {
-  const file = new File(Paths.cache, '2027-tracker-backup.json'); file.write(text);
+  const file = new File(Paths.cache, 'habit-cash-backup.json'); file.write(text);
   if (!await Sharing.isAvailableAsync()) throw Error('File sharing is unavailable on this device.');
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json' });
 }

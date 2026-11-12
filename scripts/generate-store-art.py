@@ -25,7 +25,7 @@ for folder, size in [('iphone-large', (1320, 2868)), ('iphone-medium', (1206, 26
             t = y / height
             draw.line((0, y, width, y), fill=(round(18 - 12*t), round(72 - 55*t), round(150 - 116*t)))
         for copy, top, scale, color in [
-            ('2027 TRACKER', .06, .031, '#BDE5FF'),
+            ('Habit Cash - Build. Grow. Compete.', .06, .031, '#BDE5FF'),
             (headline, .105, .077, '#FFFFFF'),
             (detail, .161, .034, '#ECF6FF'),
         ]:

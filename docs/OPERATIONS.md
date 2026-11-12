@@ -9,7 +9,30 @@
 - Database: `/var/lib/tracker/competitive.sqlite`. Local verified snapshots: `/var/lib/tracker/backups` (seven most recent).
 - Releases are immutable under `/opt/tracker/releases/`; `/opt/tracker/current` selects the active release. The previous release is retained for rollback.
 
-The current hostname uses an external IP-based DNS service. Replace it with an owned domain before a public launch.
+### Signed build handoff — 9 November 2026
+
+Use `https://tracker.130-61-72-172.sslip.io/api` for signed release candidates. The EAS preview and production profiles already point there. The [privacy policy](https://tracker.130-61-72-172.sslip.io/privacy), [support page](https://tracker.130-61-72-172.sslip.io/support) and [account deletion page](https://tracker.130-61-72-172.sslip.io/delete-account) respond over HTTPS without requiring sign-in to open the page. Native device checks and approval of the final policy text remain separate launch steps.
+
+Luc deferred the owned domain and waitlist promotion. The existing IP-based DNS service remains a dependency of installed builds. For a future move, Luc supplies a hostname he controls and sets its DNS-only A record to `130.61.72.172`. Add the hostname to Caddy and the API's allowed web origins; keep serving the current `/api/*` directly over HTTPS. Verify both names before changing EAS URLs, public links or monitors. The current installer writes a single hostname into Caddy, so do not run it with only the new hostname. Keep the existing waitlist URLs and referral paths working.
+
+### SSH through Oracle Bastion
+
+Public TCP 22 is closed. The Tracker subnet allows SSH only from the private endpoint of `trackeradmin` in Frankfurt (`10.0.0.163/32` at cutover). Public ports 80 and 443 remain open. The VM still requires the deployment key for `ubuntu`.
+
+1. In Oracle Cloud, open **Identity & Security → Bastion → trackeradmin**. If your public IP changed, update the Bastion's client allowlist to your current IP with `/32`. Keep the VM's public SSH rule closed.
+2. Create an [SSH port forwarding session](https://docs.oracle.com/en-us/iaas/Content/Bastion/Tasks/create-session-port-forwarding.htm) to `10.0.0.183:22` for up to one hour. Use the existing deployment **public** key. If you need to display it, run `ssh-keygen -y -f "$env:USERPROFILE\.ssh\tracker-oracle-2026-11"` in PowerShell.
+3. When the session is active, use **Copy SSH command**. Replace the key placeholder with your local private key path and use `-L 127.0.0.1:22022:10.0.0.183:22`. Keep strict host verification enabled. Leave the tunnel open in its own terminal during deployment.
+4. In a second terminal, run `ssh -i "$env:USERPROFILE\.ssh\tracker-oracle-2026-11" -o StrictHostKeyChecking=yes tracker-oracle-bastion "sudo -n true"`. The alias is already configured in Luc's Windows SSH config. On another machine, add the following to its SSH config and verify both host keys before connecting:
+
+   ```sshconfig
+   Host tracker-oracle-bastion
+       HostName 127.0.0.1
+       Port 22022
+       HostKeyAlias 130.61.72.172
+       User ubuntu
+   ```
+
+The host key alias uses the VM's existing trusted key, even through the tunnel. If the Bastion resource is replaced, verify its new private endpoint and update the port 22 source in the Tracker subnet security list. For recovery, use the Oracle console to review the rules and restore access. The pre-cutover ingress rules were saved privately in Luc's Cloud Shell.
 
 ## Deploy
 
@@ -23,14 +46,14 @@ npm.cmd run typecheck
 npm.cmd test
 npm.cmd run server:build
 npx.cmd expo export --platform web
-powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1
+powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1 -Server tracker-oracle-bastion
 ```
 
 The deploy script creates a release archive, transfers it over SSH, takes a database backup, opens a temporary restored copy, switches the active release, restarts the API, and runs API, CORS, and unauthenticated-access smoke checks. If backup, restore, smoke, or health checks fail, the previous release is restored. The app data directory and existing API environment are preserved. Pass `-Domain` and `-Server` to target a different host.
 
 ## Health and alerts
 
-`GET /api/healthz` checks the API and its SQLite connection without exposing account data. GitHub Actions checks the website and API every 15 minutes and on demand. Enable GitHub Actions failure notifications for the repository owner; scheduled checks are visible in the Actions tab.
+`GET /api/healthz` checks the API and its SQLite connection without exposing account data. GitHub Actions is configured to check the website, API, waitlist and moderation health every 15 minutes and on demand. The repository owner's failure email was verified in [test run 42689565900](https://github.com/Luc307/Expo/actions/runs/42689565900). Scheduled checks are visible in the Actions tab.
 
 The health endpoint also checks the last successful backup marker. It returns HTTP 503 when the latest local backup or configured OCI upload is older than 26 hours.
 

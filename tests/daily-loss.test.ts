@@ -211,10 +211,10 @@ test('backdated task completion and undo correct later stored reward opportuniti
   };
   const ordinary = setupTasks();
   complete(ordinary, ordinary.items[0].id, START + DAY - 1);
-  touch(ordinary, START + DAY * 2);
+  touch(ordinary, START + DAY);
   const backdated = setupTasks();
-  touch(backdated, START + DAY * 2);
-  complete(backdated, backdated.items[0].id, START + DAY * 2, '2026-10-21');
+  touch(backdated, START + DAY);
+  complete(backdated, backdated.items[0].id, START + DAY, '2026-10-21');
   close(price(backdated, backdated.lastSeen), price(ordinary, ordinary.lastSeen));
   undo(ordinary, ordinary.completions[0].id, ordinary.lastSeen);
   undo(backdated, backdated.completions[0].id, backdated.lastSeen);

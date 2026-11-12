@@ -12,7 +12,7 @@ import { rankedCommunity, rankedObjectives } from '../domain/ranked-progress';
 import { complete, done, versionAt, type Completion } from '../domain/model';
 import { CategoryIcon } from './action-card';
 import { readableColor } from './color';
-import { Button, Copy, Divider, Icon, useTheme } from './ui';
+import { Button, Copy, Divider, Icon, Screen, useTheme } from './ui';
 import { LeagueBadge } from './league-badge';
 import { LeagueJourney, LeagueOverview } from './league-journey';
 import { CompetitiveChart } from './competitive-chart';
@@ -48,6 +48,7 @@ export function RankedPanel() {
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const snapshot = testSnapshot ?? ranked.snapshot;
   const [journey, setJourney] = useState(false);
+  const [devTools, setDevTools] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ match: string; slot: number; completion?: string; item?: string; date?: string; caption: string; photo: string } | null>(null);
   const [processing, setProcessing] = useState(false), [notice, setNotice] = useState('');
@@ -146,9 +147,9 @@ export function RankedPanel() {
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Upload failed. Try again.'); }
     finally { uploadLock.current = false; setProcessing(false); }
   };
-  if (!snapshot) return <View style={{ gap: 16 }}>{ranked.error ? <><Copy>{ranked.error}</Copy><Button onPress={() => { void ranked.refresh(); }}>Retry</Button></> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}</View>;
+  if (!snapshot) return <Screen title="Competitive" scrollEnabled={false}><View style={{ gap: 16 }}>{ranked.error ? <><Copy>{ranked.error}</Copy><Button onPress={() => { void ranked.refresh(); }}>Retry</Button></> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}</View></Screen>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
-  return <View style={{ gap: match ? 24 : 32 }}>
+  return <Screen title="Competitive" scrollEnabled={!!match || devTools}><Divider tight /><View style={{ gap: match ? 24 : 14 }}>
     {!match && <LeagueOverview rating={snapshot.rating} onPress={() => setJourney(true)} />}
     {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
     {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
@@ -196,7 +197,7 @@ export function RankedPanel() {
       {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
       </>}
     </> : <><Divider tight /><FindMatchButton disabled={disabled} searching={!!snapshot.queue} onPress={() => { if (!snapshot.queue) void ranked.enableNotifications(); void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue'); }} /></>}
-    <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
+    <RankedDevTools expanded={devTools} onToggle={() => setDevTools(value => !value)} testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
     {focused && result && owner && <Modal visible presentationStyle="fullScreen" animationType="none" onRequestClose={() => { void exitResult(); }}>
       <CompetitionCutscene key={result.id} community={rankedCommunity(result, result.reviewEndsAt)} userId={owner} effects={[]} rating={rankedResultRating(snapshot, owner, !!testSnapshot)} eloChanges={Object.fromEntries(result.players.map(player => [player.id, player.change ?? 0]))} onFinish={exitResult}>
         <CompetitiveChart community={rankedCommunity(result, result.reviewEndsAt)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />
@@ -208,7 +209,7 @@ export function RankedPanel() {
         return <View key={result.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.divider }}><View style={{ flex: 1, gap: 6 }}><Text style={styles.buttonText}>{CHALLENGES.find(c => c.id === result.challenge)?.name ?? 'Competitive'}</Text><Text style={styles.small}>{result.status === 'cancelled' ? 'Cancelled' : `Place ${player?.rank} · +${player?.score ?? 0}%`}</Text></View><Text style={styles.buttonText}>{(player?.change ?? 0) > 0 ? '+' : ''}{player?.change ?? 0} Elo</Text></View>;
       })}</View>}
     </LeagueJourney>}
-  </View>;
+  </View></Screen>;
 }
 
 

@@ -17,13 +17,13 @@
 
 ### Listing draft
 
-**Store title (iOS and Android)** 2027 Tracker: Daily Habits
+**Store title (iOS and Android)** Habit Cash
 
-**App Store subtitle** Plan tasks and build streaks
+**App Store subtitle** Build. Grow. Compete.
 
 **Store creative** Use the [listing assets](store/README.md) in order.
 
-**Short description** Plan habits and tasks, build streaks, and track your progress.
+**Google Play short description** Build. Grow. Compete. Track habits and grow your in-game stock.
 
 **Description** Build a routine with habits, tasks and goals for things you want to quit. Review your streaks and progress over time. Track on your device without an account, or sign in to sync your progress and join optional Community rounds and ranked challenges. Stock values and rewards are fictional.
 
@@ -39,7 +39,8 @@ For store disclosures, review account names and credentials, synced habit and ta
 ## Server
 
 - [x] Health endpoint, scheduled external availability checks, local database backups, deployment restore check and rollback.
-- [ ] Confirm GitHub Actions failure notifications reach the operator.
-- [ ] Create a private OCI backup bucket with versioning disabled. Grant the VM instance principal bucket read and object access scoped to that bucket, configure `OCI_BACKUP_*`, and test a restore from the downloaded OCI snapshot. The VM can identify the Object Storage namespace, but bucket creation and lookup failed with its current permissions. See [OCI bucket permissions](https://docs.oracle.com/en-us/iaas/Content/Identity/Reference/objectstoragepolicyreference.htm) and [server operations](OPERATIONS.md).
+- [x] Confirm GitHub Actions and Oracle failure notifications reach the operator.
+- [x] Verify private OCI backups, 30-day expiry, both restores and deletion replay.
+- [x] Close public SSH and verify deployment access through [OCI Bastion](OPERATIONS.md#ssh-through-oracle-bastion).
 
-Ads, remove-ads purchases and a custom domain can follow the first release.
+Signed release candidates use the existing HTTPS API in `eas.json`. An owned domain and waitlist promotion are deferred. Keep the privacy, support and deletion pages public during store testing and review.

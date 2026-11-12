@@ -1,8 +1,10 @@
-# 2027 Tracker prelaunch
+# Habit Cash prelaunch
 
 [Live landing page](https://tracker.130-61-72-172.sslip.io/launch/)
 
-## First experiment: bring one friend
+The landing page is informational. Signup and referral endpoints are disabled in this version.
+
+## Archived experiment: bring one friend
 
 [Robinhood's founder describes](https://sequoiacap.com/podcast/robinhood-ft-vlad-tenev-reinventing-finance-for-a-new-generation) how the waitlist rewarded people for inviting friends by moving them up the queue. Tracker gives the invitation a reason tied to the product: sign up, share your invite link, and get priority for a shared beta round if your friend joins. Solo signups stay eligible. There is no invented queue rank or countdown.
 
@@ -24,7 +26,7 @@ These are research leads, not permission to advertise. Check current rules and t
 
 **Beta recruitment draft**
 
-> My friend and I can keep each other accountable even when we’re working on completely different habits. Most trackers I tried made that awkward, so I’m building 2027 Tracker. You keep your own habit list, see your progress on a fictional stock chart, and compare progress in a short private round. Would you and a friend try a seven-day beta round? I’d like to know what you use today and what stops you from checking in. [Join the beta](https://tracker.130-61-72-172.sslip.io/launch/?utm_source=reddit).
+> My friend and I can keep each other accountable even when we’re working on completely different habits. Most trackers I tried made that awkward, so I’m building Habit Cash. You keep your own habit list, see your progress on a fictional stock chart, and compare progress in a short private round. Would you and a friend try a seven-day beta round? I’d like to know what you use today and what stops you from checking in. [Join the beta](https://tracker.130-61-72-172.sslip.io/launch/?utm_source=reddit).
 
 Use the founder’s actual experience if the opening anecdote is not true. Alternate factual opener: “I’m building a tool for friends who want accountability even though they track different habits.”
 

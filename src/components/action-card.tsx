@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useFeedback } from './feedback';
 import { useStore } from '../data/store';
-import { boundaryFor, dateAt, done, quitCleanDays, planFor, toggleCompletion, versionAt, type Item } from '../domain/model';
+import { boundaryFor, canEditCompletionDate, dateAt, done, quitCleanDays, planFor, toggleCompletion, versionAt, type Item } from '../domain/model';
 import { categoryStyle } from '../domain/categories';
 import { Icon, useTheme } from './ui';
 
@@ -21,7 +21,7 @@ export function ActionCard({ item, categoryId, date, onComplete }: { item: Item;
   const feedback = useFeedback();
   if (!state) return null;
   const today = dateAt(now, state.zone, boundaryFor(state)), selectedDate = date ?? today, version = versionAt(item.versions, selectedDate) ?? item.versions.at(-1)!;
-  const kind = version.kind ?? item.kind, readOnly = selectedDate > today;
+  const kind = version.kind ?? item.kind;
   const ink = readableColor(colors.accent, colors.surface);
   const checked = !!done(state, item, selectedDate);
   const relapse = kind === 'quit';
@@ -30,7 +30,7 @@ export function ActionCard({ item, categoryId, date, onComplete }: { item: Item;
   const run = state.runs.find(run => run.id === completion?.run) ?? state.runs.find(run => run.ended === null);
   const bonus = kind === 'habit' && run ? habitBoost(state.milestoneRewards, run.id, completion?.at ?? now) : 0;
   const amount = relapse ? version.penalty ?? 5 : version.reward ?? 5;
-  const disabled = busy || readOnly || (!checked && (version.archived || (kind === 'habit' && !planFor(state, selectedDate).entries.some(e => e.item === item.id))));
+  const disabled = busy || !canEditCompletionDate(completion?.date ?? selectedDate, today) || !canEditCompletionDate(selectedDate, today) || (!checked && (version.archived || (kind === 'habit' && !planFor(state, selectedDate).entries.some(e => e.item === item.id))));
   return <View style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
     <CategoryIcon categoryId={categoryId ?? version.category} />
     <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({

@@ -9,8 +9,16 @@ web-build/
 ios/
 android/
 .env
-.env*.local
+.env.*
+!.env.example
 competitive.sqlite*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.key
+dist-competitive/
+.codex-memory/
 tracker-oracle-project.key
 tracker-oracle-project.key.pub
 *.pem

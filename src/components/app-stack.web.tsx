@@ -14,7 +14,7 @@ const interpolatePage: StackCardStyleInterpolator = ({ current }) => ({
 export function AppStack() {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
-  return <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'fade',
+  return <Stack screenOptions={{ title: 'Habit Cash - Build. Grow. Compete.', headerShown: false, animation: reduced ? 'none' : 'fade',
     cardStyle: { flex: 1, height: '100%', minHeight: 0, overflow: 'hidden', backgroundColor: colors.background }, cardShadowEnabled: false, cardOverlayEnabled: false,
     cardStyleInterpolator: interpolatePage,
     transitionSpec: {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
@@ -16,6 +16,8 @@ import { LeagueBadge } from '../components/league-badge';
 import { earnedGoals, GOALS } from '../domain/goals';
 
 export default function Account() {
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const deletionMode = mode === 'delete';
   const { colors, styles } = useTheme();
   const accountStyles = createAccountStyles(colors);
   const account = useCompetitive(), { state, busy: saving, act } = useStore();
@@ -25,12 +27,14 @@ export default function Account() {
   const [photoOptions, setPhotoOptions] = useState(false), [processingPhoto, setProcessingPhoto] = useState(false);
   const [editingName, setEditingName] = useState(false), [nameDraft, setNameDraft] = useState(''), [nameError, setNameError] = useState('');
   const [confirmation, setConfirmation] = useState<'logout' | 'delete' | 'device' | 'account' | null>(null);
+  const [removeDeviceOwner, setRemoveDeviceOwner] = useState<string | null>(null);
+  const linkedOwner = state?.cloud?.account ?? state?.competitive?.account;
   const disabled = account.busy || saving || processingPhoto || !account.ready || !account.configured;
   const user = state?.competitive?.snapshot?.user;
   const earnedTitles = state ? earnedGoals(state, state.lastSeen).map(goal => goal.title) : [];
   const submit = async () => {
     if (disabled || !canSubmit) return;
-    const result = await account.submit('/authenticate', { username: username.trim(), password });
+    const result = await account.submit(deletionMode ? '/login' : '/authenticate', { username: username.trim(), password });
     if (result === 'signed-in') { setPassword(''); setNotice(''); setVisible(false); }
   };
   const canSubmit = validUsername(username) && password.length >= 5 && password.length <= 50;
@@ -64,12 +68,11 @@ export default function Account() {
     {!account.ready && <ActivityIndicator color={colors.mint} />}
     {account.signedIn && account.error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{account.error}</Copy><Copy small>Synchronization retries automatically when connected.</Copy></View> : null}
     {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View> : null}
-    <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
     {account.signedIn ? <>
       <View style={accountStyles.profileRow}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
-          <Text accessibilityRole="header" style={[styles.heading, { flexShrink: 1, marginTop: 0 }]}>{user?.username ?? user?.name ?? 'Your account'}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit account name" accessibilityState={{ expanded: editingName, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setNameDraft(user?.username ?? user?.name ?? ''); setNameError(''); setEditingName(!editingName); setPhotoOptions(false); }} style={({ pressed }) => [styles.control, { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Icon name="Edit" /></Pressable>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: 6 }}>
+          <Text accessibilityRole="header" style={[styles.heading, { flexShrink: 1, marginTop: 0, lineHeight: 36 }]}>{user?.username ?? user?.name ?? 'Your account'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit account name" accessibilityState={{ expanded: editingName, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setNameDraft(user?.username ?? user?.name ?? ''); setNameError(''); setEditingName(!editingName); setPhotoOptions(false); }} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'flex-start', justifyContent: 'center', paddingBottom: 4, opacity: disabled ? .45 : pressed ? .65 : 1 })}><Icon name="Edit" color={colors.secondary} size={17} /></Pressable>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={state?.profilePicture ? 'Change or remove profile picture' : 'Upload profile picture'} accessibilityState={{ expanded: photoOptions, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setPhotoOptions(!photoOptions); }} style={({ pressed }) => [styles.control, accountStyles.photo, { opacity: disabled ? .45 : pressed ? .65 : 1 }]}>
           {processingPhoto ? <ActivityIndicator color={colors.mint} /> : state?.profilePicture ? <Image accessibilityLabel="Your profile picture" source={{ uri: state.profilePicture }} style={accountStyles.photoImage} /> : <Icon name="Account" />}
@@ -104,6 +107,8 @@ export default function Account() {
       {(confirmation === 'device' || confirmation === 'account') && <Confirm title="Replace this version?" action="Use selected version" onCancel={() => setConfirmation(null)} onConfirm={async () => {
         if (await account.resolve(confirmation)) setConfirmation(null);
       }}>{confirmation === 'device' ? 'Replace the account copy with this device’s habits and progress. Other devices will receive this version.' : 'Replace this device’s habits and progress with the latest account copy. Export a backup first to keep this device’s version.'}</Confirm>}
+      {!account.configured && <Copy small>Account connection is unavailable in this build. Local tracking remains available.</Copy>}
+      <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
       {confirmation === 'logout' || confirmation === 'delete' ? <View style={{ gap: 8 }}>
         <Text accessibilityLiveRegion="polite" style={styles.small}>{confirmation === 'logout' ? 'Sign out? Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : 'Delete your account permanently? This deletes your account and synced data. Server backups may retain a copy for up to 30 days. Other devices lose access when they reconnect, but keep offline data until it is deleted there. Leaving an active Community round applies its 10% penalty. Deleting your account cancels an active ranked match. Export a backup first.'}</Text>
         <View style={accountStyles.actions}>
@@ -113,8 +118,8 @@ export default function Account() {
           }}>{confirmation === 'logout' ? 'Sign out' : 'Delete account permanently'}</Button>
         </View>
       </View> : <View style={accountStyles.actions}>
-        <Button disabled={disabled} textColor={colors.danger} style={accountStyles.signOut} onPress={() => setConfirmation('logout')}>Sign out</Button>
         <Button disabled={disabled} textColor={colors.danger} style={accountStyles.deleteAccount} onPress={() => setConfirmation('delete')}>Delete account</Button>
+        <Button disabled={disabled} textColor={colors.danger} style={accountStyles.signOut} onPress={() => setConfirmation('logout')}>Sign out</Button>
       </View>}
     </> : <>
       <Field label="Account name" value={username} onChangeText={setUsername} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} />
@@ -131,19 +136,28 @@ export default function Account() {
         </View>
       </View>
       <View style={accountStyles.accessActions}>
-        <Button disabled={disabled || !canSubmit} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : 'Continue'}</Button>
+        <Button disabled={disabled || !canSubmit} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
         {accessError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.small, accountStyles.accessError]}>{accessError}</Text> : null}
       </View>
+      {account.ready && linkedOwner && <View style={{ gap: 8 }}>
+        {removeDeviceOwner ? <Confirm title="Remove the previous account from this device?" action="Remove from this device" onCancel={() => setRemoveDeviceOwner(null)} onConfirm={async () => {
+          if (await account.removeDeviceAccount(removeDeviceOwner)) setRemoveDeviceOwner(null);
+        }}>This clears the previous account’s habits and progress from this device, including unsynced changes. Export a backup first if you want to keep them. The server account stays intact.</Confirm> : <>
+          <Copy small>If you can’t sign in to the previous account, remove it from this device to continue.</Copy>
+          <Button quiet disabled={saving || account.busy} onPress={() => { void backup(); }}>Export this device’s backup</Button>
+          <Button quiet disabled={saving || account.busy} onPress={() => setRemoveDeviceOwner(linkedOwner)}>Remove previous account from this device</Button>
+        </>}
+      </View>}
       <View style={accountStyles.accessInfo}>
-        <Text style={[styles.small, accountStyles.subtle]}>New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores. New passwords need 12–50 characters; existing passwords still work. There is no password recovery.</Text>
+        <Text style={[styles.small, accountStyles.subtle]}>{deletionMode ? 'Use your existing account name and password. There is no password recovery.' : 'New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores. New passwords need 12–50 characters; existing passwords still work. There is no password recovery.'}</Text>
         <Text style={[styles.small, accountStyles.subtle]}>Your account syncs habits, tasks, titles and progress to our server. Server backups may keep deleted account data for up to 30 days. Other devices keep offline data until it is removed there.</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
         <Button quiet onPress={() => router.push('/privacy')}>Privacy policy</Button>
         <Button quiet onPress={() => router.push('/terms')}>Terms of use</Button>
         <Button quiet onPress={() => router.push('/support')}>Support</Button>
+        <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
       </View>
     </>}
-    {account.signedIn && !account.configured && <Copy small>Account connection is unavailable in this build. Local tracking remains available.</Copy>}
   </Screen>;
 }
 

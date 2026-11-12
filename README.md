@@ -1,116 +1,26 @@
-# 2027 Tracker
+# Habit Cash
 
+Habit tracker for iOS, Android and web. The Oracle deployment serves the web app and API.
 
+## Work from a new machine
 
-An English habit tracker for iOS, Android, and web. The Oracle web app and API are live. The native app is not yet ready for store release; see [Release blockers](docs/RELEASE.md).
+1. Sign in to GitHub with access to the private repository and clone `https://github.com/Luc307/Expo.git`.
+2. Install Node.js 24 LTS and run `npm ci`.
+3. Copy `.env.example` to `.env.local`. Keep the local API URL for Expo Web. On a phone, use the computer's LAN address in that URL and start the API with `HOST=0.0.0.0`.
+4. Run `npm run server` and, in a second terminal, `npm start`. For web, run `npm run web -- --localhost` and open the localhost URL.
 
+Commit and push source, assets, lockfiles and shared configuration to sync your work. Git ignores installed dependencies, generated builds, local environment files and SQLite data. Local app data is device-specific. Use account sync or export a backup when moving app data. Set up EAS access or Oracle SSH credentials separately when you need to build signed apps or deploy.
 
+## Check and deploy
 
-## Start locally
+Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run server:build` and `npx expo export --platform web`. Windows PowerShell can use `npm.cmd` and `npx.cmd`.
 
+Follow [Oracle operations](docs/OPERATIONS.md) to open the Bastion tunnel and deploy. The [launch page](launch/README.md) deploys separately. See the [release checklist](docs/RELEASE.md) for native builds and store submission.
 
+## Project references
 
-Requires Node.js 24 LTS.
+- [Product rules](PRODUCT.md) and [design](DESIGN.md)
+- [Roadmap](docs/ROADMAP.md) and [security and privacy](docs/SECURITY-PRIVACY.md)
+- [Codex project memory](.codex-memory/README.md)
 
-
-
-```powershell
-
-npm.cmd ci
-
-npm.cmd run server
-
-```
-
-
-
-In a second terminal, run `npm.cmd start` and open the app in Expo. To use web, run `npm.cmd run web -- --localhost`. Set `EXPO_PUBLIC_COMPETITIVE_API_URL` in `.env.local` when testing accounts or communities.
-
-
-
-Local web storage persists, but the web app does not support a cold offline start.
-
-
-
-## Community developer tools
-
-
-
-Open **Community → Developer tools** inside the app, including the deployed web app. No separate server or development build is needed.
-
-
-
-1. Sign in, expand **Developer tools**, and tap **Create test community**. A test community uses your community slot, so finish or leave any existing community first.
-
-2. Tap **Add test opponent** (up to three), then use the normal **Start round** button. A real tracking run is not required.
-
-3. Use **Add progress** for yourself or an opponent to test chart updates and rankings. **Finish round now** ends only this test round immediately.
-
-4. Use the normal leave controls to test departure. Create another test community after finishing or leaving.
-
-
-
-Test communities are private and clearly labeled. Simulated scores, bonuses and leave penalties never change your real account stock, saved habits or other communities. Test results remain in your account’s round history. Developer tools also show queued/rejected action counts and manual synchronization.
-
-
-
-## Ranked Competitive
-
-
-
-Competitive matches three random players for a 24-hour habit round. Normal completions count toward competition after photo upload. Two reversible opponent flags remove that evidence’s credit. Flags close 12 hours after play ends. League badges are cosmetic and never affect personal stock. See [Product behavior](PRODUCT.md) for evidence, rating and privacy rules.
-
-
-
-Camera capture requires an updated native build with the camera permission. The deployed web version supports camera capture and photo uploads. System notifications work while the web app is open. Native background push requires a rebuilt app with expo-notifications and configured EAS FCM/APNs credentials; Oracle delivers registered Expo push tokens.
-
-
-
-## Checks
-
-
-
-```powershell
-
-npm.cmd run lint
-
-npm.cmd run typecheck
-
-npm.cmd test
-
-npm.cmd run server:build
-
-npx.cmd expo export --platform web
-
-```
-
-
-
-## Deploy
-
-
-
-Run `scripts/deploy-oracle.ps1` after the checks pass. It builds an immutable release, backs up the server database, switches releases atomically, and checks the live API. It uses the protected key outside the repository at `%USERPROFILE%\.ssh\tracker-oracle-2026-11` (or `TRACKER_SSH_KEY` / `-IdentityFile`) and requires a trusted SSH host key. The former tracked key has been revoked. Never commit deployment credentials.
-
-
-
-## Product and operations
-
-
-
-- [Product behavior and data](PRODUCT.md)
-
-- [Release blockers](docs/RELEASE.md)
-
-- [Server operations and recovery](docs/OPERATIONS.md)
-
-
-
-## Competitive test controls
-
-
-
-Competitive has a collapsed Developer tools section. Create a private local test match, add progress for yourself or either simulated opponent, finish it, and exit test mode. Results are available through the league sheet. Test mode also accepts local photo evidence for objectives completed after the test starts. Test photos appear in the local feed, thumbnail and percentage progress. Simulations never send photos to the server or change real matches, rating, stock, or habits; they reset on reload or Exit test mode.
-
-
-
+Community and Competitive each expose **Developer tools** for simulating matches. Community test rounds use your community slot and remain in your round history. Competitive simulations run locally and reset when you reload or exit test mode.

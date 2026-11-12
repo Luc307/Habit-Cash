@@ -42,15 +42,15 @@ test('clean-day reward waits for midnight, expires the objective, and stays idem
 });
 
 test('backdated relapse cancels incorrect milestones, resets clean days, and undo restores them', () => {
-  const state = setup(), item = state.items[0]; touch(state, START + 4 * DAY);
+  const state = setup(), item = state.items[0]; touch(state, START + 2 * DAY);
   assert.deepEqual(milestones(state).map(c => c.date), ['2026-10-20']);
   const c = complete(state, item.id, state.lastSeen, '2026-10-20')!;
   assert.deepEqual(milestones(state).map(c => c.date), []);
-  assert.equal(streak(state, item.id, '2026-10-23'), 0);
-  assert.equal(completionRows(state, item.id, '2026-10-23').find(r => r.date === '2026-10-20')!.relapsed, true);
+  assert.equal(streak(state, item.id, '2026-10-21'), 0);
+  assert.equal(completionRows(state, item.id, '2026-10-21').find(r => r.date === '2026-10-20')!.relapsed, true);
   undo(state, c.id, state.lastSeen);
   assert.deepEqual(milestones(state).map(c => c.date).sort(), ['2026-10-20']);
-  assert.equal(streak(state, item.id, '2026-10-23'), 0);
+  assert.equal(streak(state, item.id, '2026-10-21'), 2);
   assert.doesNotThrow(() => parseBackup(JSON.stringify(state)));
 });
 
@@ -109,7 +109,7 @@ test('competitive sync accepts signed Quit rewards and handles retrospective mil
       const personal = service.personal(account.user.id).state;
       assert.ok(Math.abs(replay(personal, now)[personal.runs[0].id].value - replay(state, now)[state.runs[0].id].value) < .00001);
     };
-    let before = structuredClone(state); now += 4 * DAY; touch(state, now); sync(before);
+    let before = structuredClone(state); now += 2 * DAY; touch(state, now); sync(before);
     before = structuredClone(state); const relapse = complete(state, item.id, now, '2026-10-20')!; sync(before);
     before = structuredClone(state); undo(state, relapse.id, now); sync(before);
   } finally { service.db.close(); }

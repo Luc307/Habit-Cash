@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from 'react-native';
 import { accountFingerprint } from '../domain/account';
 import { captureCourseEvents } from '../domain/competitive';
+import { analyticsEnabled, recordAnalytics } from './analytics';
+import type { AnalyticsName } from '../domain/analytics';
 import { load, transact } from './storage';
 import { initializeTracking, type State } from '../domain/model';
 
@@ -15,11 +17,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const act = useCallback((change: (state: State, now: number) => void | State, observe = false, capture = true, trackCloud = true): Promise<boolean> => {
     const operation = async () => {
       if (!observe) setBusy(true);
+      const events: AnalyticsName[] = [];
+      let actionRejected = false;
       try {
-        const next = await transact(s => { const fingerprint = accountFingerprint(s); const cloud = s.cloud; const before = { ...s, completions: s.completions.map(c => ({ ...c })), runs: [...s.runs] }; if (capture) initializeTracking(s, Date.now()); const at = Math.max(s.lastSeen, Date.now()); const next = change(s, at) ?? s; if (capture) { if (next === s) captureCourseEvents(before, next, at); else next.competitive = before.competitive; } if (!next.runs.length) initializeTracking(next, at); if (trackCloud && cloud) { next.cloud = { ...cloud, dirty: cloud.dirty || fingerprint !== accountFingerprint(next) }; } return next; });
+        const next = await transact(s => {
+          const fingerprint = accountFingerprint(s);
+          const cloud = s.cloud;
+          const before = { ...s, completions: s.completions.map(c => ({ ...c })), runs: [...s.runs] };
+          if (capture) initializeTracking(s, Date.now());
+          const at = Math.max(s.lastSeen, Date.now());
+          const trackAction = analyticsEnabled() && trackCloud && (!observe || !capture);
+          const itemCount = s.items.length;
+          const checkInCount = s.completions.length;
+          const tourCompleted = s.tourCompleted === true;
+          let next: State;
+          try { next = change(s, at) ?? s; }
+          catch (error) { actionRejected = true; throw error; }
+          if (trackAction && next === s) {
+            if (!observe && next.items.length > itemCount) events.push('objective_created');
+            if (!tourCompleted && next.tourCompleted === true) events.push('intro_complete');
+            if (!observe && next.completions.slice(checkInCount).some(completion => !completion.undone && completion.kind !== 'quit')) events.push('check_in_saved');
+          }
+          if (capture) {
+            if (next === s) captureCourseEvents(before, next, at);
+            else next.competitive = before.competitive;
+          }
+          if (!next.runs.length) initializeTracking(next, at);
+          if (trackCloud && cloud) next.cloud = { ...cloud, dirty: cloud.dirty || fingerprint !== accountFingerprint(next) };
+          return next;
+        });
+        for (const event of events) recordAnalytics(event);
         setState(next); setNow(Math.max(next.lastSeen, Date.now()));
         if (!observe) { setError(''); pending.current = null; } return true;
-      } catch (e) { if (!observe || !pending.current) { setError(e instanceof Error ? e.message : 'Save failed. Retry to save your action.'); pending.current = operation; } return false; }
+      } catch (e) { if (!observe) recordAnalytics(actionRejected ? 'action_rejected' : 'local_save_failed'); if (!observe || !pending.current) { setError(e instanceof Error ? e.message : 'Save failed. Retry to save your action.'); pending.current = operation; } return false; }
       finally { if (!observe) setBusy(false); }
     };
     const result = queue.current.then(operation); queue.current = result.then(() => {}); return result;
@@ -27,7 +57,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const accountUpdate = useCallback((change: (state: State) => void | State) => act(change, true, false, false), [act]);
   const update = useCallback((change: (state: State) => void) => act(change, true, false), [act]);
   useEffect(() => {
-    const boot = async () => { try { const previous = await load(); await act(s => { if (s.introDay && previous.lastSeen > 0) s.introClosedAt ??= previous.lastSeen; s.preferences.habits = true; s.preferences.tasks = true; }); } catch (e) { setError(String(e)); pending.current = async () => { await boot(); return true; }; } };
+    const boot = async () => { try { const previous = await load(); await act(s => { if (s.introDay && previous.lastSeen > 0) s.introClosedAt ??= previous.lastSeen; s.preferences.habits = true; s.preferences.tasks = true; }); } catch (e) { recordAnalytics('local_load_failed'); setError(String(e)); pending.current = async () => { await boot(); return true; }; } };
     void boot();
     const timer = setInterval(() => { if (AppState.currentState === 'active') void act(() => {}, true); }, 15000);
     const subscription = AppState.addEventListener('change', value => { if (value === 'active') void act(() => {}, true); });
