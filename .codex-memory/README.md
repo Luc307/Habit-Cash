@@ -1,9 +1,13 @@
-# Codex project memory
+# Project memory
 
-Read this after AGENTS.md when starting work. Keep it short. Update it when a durable decision, invariant or operating detail changes. Use linked docs for detail and Git for history. Keep credentials, personal data and chat transcripts out of this folder.
+Read this at the start of a chat. Check Git status and recent commits before editing. Preserve in-progress work. Update this page when a durable decision changes and record any pending verification that the next chat needs. Keep credentials and personal data outside Git.
 
-- Habit Cash uses Expo Router in `src/app/`, reusable UI in `src/components/`, client persistence and API calls in `src/data/`, and business rules in `src/domain/`. The Node/SQLite API lives in `server/`.
-- `PRODUCT.md` defines behavior. Review it and the domain tests before changing streaks, planning days, stock, account sync or ranked scoring. Planning day and ranked deadlines use different calendars. Preserve migration markers and legacy saves.
-- Read `DESIGN.md` before visual work. Store art under `docs/store/` is a release deliverable. The design references named in `.impeccable/design.json` are intentional.
-- Use `README.md` for new-machine setup and `docs/RELEASE.md` for signed builds. After VM setup, the GitHub **Deploy to Oracle** workflow releases web and API. Bastion handles setup and recovery. See `docs/OPERATIONS.md`. The launch page deploys separately. Native builds use EAS.
-- The repository is private. Track reproducible project inputs and shared decisions. Retrieve deployment credentials separately. Use account sync or backup export to transfer app data.
+| Task | Start here |
+| --- | --- |
+| Screens and visuals | `src/app/` for Expo Router, `src/components/` for UI, and `DESIGN.md` for design decisions. |
+| Tracking and scoring | `PRODUCT.md`, `src/domain/`, and the matching tests. Preserve legacy saves, fixed completion rewards, and migration markers. Planning days use the saved time zone. Ranked deadlines use Berlin time. |
+| Accounts and sync | `src/data/` for client storage, sync, and API calls. `server/` for the Node/SQLite API. Use account sync or backup export when moving app data between devices. |
+| Production | `docs/OPERATIONS.md` for Oracle deploys and recovery. Verify the live manifest and health endpoints after a web/API deployment. `docs/SECURITY-PRIVACY.md` covers moderation and data handling. |
+| Native releases | `docs/RELEASE.md`, `eas.json`, and `docs/store/`. Native builds use EAS. |
+
+Use the README for setup and public links. Keep product rules and operating procedures in their linked references.

@@ -36,7 +36,7 @@ The host key alias uses the VM's existing trusted key, even through the tunnel. 
 
 ## Deploy from GitHub
 
-Run [Deploy to Oracle](https://github.com/Luc307/Expo/actions/workflows/deploy-oracle.yml) on `main`. GitHub runs the checks and packages the exact commit. Oracle checks for a successful release about every two minutes. Check [the live release manifest](https://tracker.130-61-72-172.sslip.io/oracle-release.json) for the installed commit and run number. GitHub's green check confirms the package is ready. Oracle's journal shows the install result.
+Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. GitHub runs the checks and packages the exact commit. Oracle checks for a successful release about every two minutes. Check [the live release manifest](https://tracker.130-61-72-172.sslip.io/oracle-release.json) for the installed commit and run number. GitHub's green check confirms the package is ready. Oracle's journal shows the install result.
 
 ### One-time VM setup
 
@@ -70,7 +70,12 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1 -Server track
 
 The deploy script creates a release archive, transfers it over SSH, takes a database backup, opens a temporary restored copy, switches the active release, restarts the API, and runs API, CORS, and unauthenticated-access smoke checks. If backup, restore, smoke, or health checks fail, the previous release is restored. The app data directory and existing API environment are preserved. Pass `-Domain` and `-Server` to target a different host.
 
-## Health and alerts
+## Launch site
+
+The informational landing page deploys separately. Caddy forwards `/launch/*` to `tracker-waitlist` on loopback port 3002. Through Bastion, upload the files listed by [the launch installer](../launch/deploy-oracle.sh), plus the installer and `launch/caddy.conf`, to a temporary directory on Oracle. Run the installer with sudo and verify `/launch/` and `/launch/healthz`.
+
+Signup and referral endpoints are disabled. Keep the existing database at `/var/lib/tracker-waitlist/signups.sqlite` private. See [security and privacy operations](SECURITY-PRIVACY.md) for retention and deletion replay.
+\n## Health and alerts
 
 `GET /api/healthz` checks the API and its SQLite connection without exposing account data. GitHub Actions is configured to check the website, API, waitlist and moderation health every 15 minutes and on demand. The repository owner's failure email was verified in [test run 42689565900](https://github.com/Luc307/Expo/actions/runs/42689565900). Scheduled checks are visible in the Actions tab.
 

@@ -1,26 +1,39 @@
-# Habit Cash - Build. Grow. Compete.
+# Habit Cash
 
-Habit tracker for iOS, Android and web. The Oracle deployment serves the web app and API.
+Track habits, tasks, and goals. Watch your fictional stock grow and join optional group or ranked rounds.
 
-## Set up Habit Cash on a new machine
+## Website
 
-1. Sign in to GitHub with access to the private repository and clone `https://github.com/Luc307/Expo.git`.
-2. Install Node.js 24 LTS and run `npm ci`.
-3. Copy `.env.example` to `.env.local`. Keep the local API URL for Expo Web. On a phone, use the computer's LAN address in that URL and start the API with `HOST=0.0.0.0`.
-4. Run `npm run server` and, in a second terminal, `npm start`. For web, run `npm run web -- --localhost` and open the localhost URL.
+| Page | What it’s for |
+| --- | --- |
+| [Home](https://tracker.130-61-72-172.sslip.io/) | Daily plan and stock overview |
+| [Habits](https://tracker.130-61-72-172.sslip.io/habits) | Habits, tasks, and goals |
+| [Tracking](https://tracker.130-61-72-172.sslip.io/tracking) | Progress and charts |
+| [History](https://tracker.130-61-72-172.sslip.io/history) | Past activity |
+| [Communities](https://tracker.130-61-72-172.sslip.io/communities) | Private group rounds |
+| [Competitive](https://tracker.130-61-72-172.sslip.io/competitive) | Ranked matches |
+| [Account](https://tracker.130-61-72-172.sslip.io/account) | Sign in and sync |
+| [Settings](https://tracker.130-61-72-172.sslip.io/settings) | App preferences |
+| [App rules](https://tracker.130-61-72-172.sslip.io/rules) | How tracking and stock work |
+| [Safety and privacy](https://tracker.130-61-72-172.sslip.io/safety-privacy) | Safety and data controls |
+| [Privacy policy](https://tracker.130-61-72-172.sslip.io/privacy) | App data practices |
+| [Terms](https://tracker.130-61-72-172.sslip.io/terms) | Terms of use |
+| [Support](https://tracker.130-61-72-172.sslip.io/support) | Help and contact |
+| [Content rules](https://tracker.130-61-72-172.sslip.io/content-rules) | Reporting, blocking, and shared content |
+| [Delete account](https://tracker.130-61-72-172.sslip.io/delete-account) | Account and data deletion |
+| [Launch page](https://tracker.130-61-72-172.sslip.io/launch/) | Public product introduction |
+| [Waitlist privacy](https://tracker.130-61-72-172.sslip.io/launch/privacy.html) | Waitlist data practices |
 
-Commit and push source, assets, lockfiles and shared configuration to sync your work. Git ignores installed dependencies, generated builds, local environment files and SQLite data. Local app data is device-specific. Use account sync or export a backup when moving app data. Set up EAS access or Oracle SSH credentials separately when you need to build signed apps or deploy.
+## Run locally
 
-## Check and deploy
+Install Node.js 24, then run `npm ci`. Copy [`.env.example`](.env.example) to `.env.local`.
 
-Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run server:build` and `npx expo export --platform web`. Windows PowerShell can use `npm.cmd` and `npx.cmd`.
+Run `npm run server` in one terminal and `npm run web -- --localhost` in another. For mobile development, run `npm start`. On a physical phone, set the API URL to your computer’s LAN address and start the API with `HOST=0.0.0.0`.
 
-After [one-time Oracle setup](docs/OPERATIONS.md#deploy-from-github), use **Actions → Deploy to Oracle → Run workflow** on `main` to deploy the web app and API. The [launch page](launch/README.md) deploys separately. See the [release checklist](docs/RELEASE.md) for native builds and store submission.
+Run `npm run lint`, `npm run typecheck`, and `npm test` before pushing. PowerShell can use `npm.cmd`.
 
-## Project references
+## Deploy
 
-- [Product rules](PRODUCT.md) and [design](DESIGN.md)
-- [Roadmap](docs/ROADMAP.md) and [security and privacy](docs/SECURITY-PRIVACY.md)
-- [Codex project memory](.codex-memory/README.md)
+Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. Once GitHub finishes, check the [live release](https://tracker.130-61-72-172.sslip.io/oracle-release.json) for the deployed commit.
 
-Community and Competitive each expose **Developer tools** for simulating matches. Community test rounds use your community slot and remain in your round history. Competitive simulations run locally and reset when you reload or exit test mode.
+[Oracle operations](docs/OPERATIONS.md) covers recovery and the separate launch site. [Native release checklist](docs/RELEASE.md) covers EAS and app stores.
