@@ -64,7 +64,8 @@ if ! id tracker >/dev/null 2>&1; then useradd --system --home-dir /var/lib/track
 install -d -m 755 /opt/tracker /etc/tracker
 install -d -m 700 -o tracker -g tracker /var/lib/tracker /var/lib/tracker/backups
 chown -R root:root "$release_root"
-chmod -R go-w "$release_root"
+# Downloaded releases are staged privately. Service users need to read the installed files.
+chmod -R u=rwX,go=rX "$release_root"
 
 if [[ ! -f /etc/tracker/api.env ]]; then
   cat > /etc/tracker/api.env <<EOF
