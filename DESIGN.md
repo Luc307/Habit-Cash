@@ -73,7 +73,7 @@ Every button uses a closed one-point outline of one color and a short soft shado
 
 Objective edit areas use a faint inset tint without a nested raised border or shadow. Main section spacing is 30 points. The Habits filters, creation action and objective list are grouped with 24-point internal spacing and thin dividers.
 
-The fullscreen first-use introduction uses deep navy, a drawn ribbon, and large blue, coral, and mint headings. The user sets a name, schedule, and reward, then taps their habit checkbox in a Home-style row. A mint line draws upward as the fictional price counts up. Progress segments and a back control orient the user. Reduced motion shows the finished chart and price immediately.
+The fullscreen first-use introduction opens on deep navy with a checkmark that triggers a mint stock line. Setup uses a drawn ribbon and large blue, coral, and mint headings. After a successful save the intro fades over the live app. The user sets a name, schedule, and reward, then taps their habit checkbox in a Home-style row. A mint line draws upward as the fictional price counts up. Progress segments and a back control orient the user. Reduced motion shows the finished chart and price immediately.
 
 Light-mode selected buttons use sky blue #BFDAFF with navy text. The cream canvas carries a broad cobalt splash anchored to the bottom-right corner; dark-mode selection and backdrop remain unchanged.
 

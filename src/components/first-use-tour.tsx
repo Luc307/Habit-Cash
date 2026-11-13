@@ -12,6 +12,7 @@ import { useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { OpeningVisible } from './session-intro';
 import { TourContext } from './tour-context';
+import { FirstUseCutscene } from './first-use-cutscene';
 
 const navy = '#101A2D', ink = '#F8F0E1', muted = '#B5C5E3', blue = '#ADC4FF', mint = '#8EF5C2', coral = '#FF9A92';
 const days = [{ id: 1, label: 'Monday' }, { id: 2, label: 'Tuesday' }, { id: 3, label: 'Wednesday' }, { id: 4, label: 'Thursday' }, { id: 5, label: 'Friday' }, { id: 6, label: 'Saturday' }, { id: 0, label: 'Sunday' }];
@@ -27,18 +28,25 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
   const { state, act, error } = useStore();
   const opening = useContext(OpeningVisible);
   const analytics = useAnalyticsPreference();
+  const reduced = useReducedMotion();
   const [replaying, setReplaying] = useState(preview);
+  const [cutsceneDone, setCutsceneDone] = useState(false);
+  const [exit, setExit] = useState<{ practice: boolean } | null>(null);
+  const [cover] = useState(() => new Animated.Value(1));
   const [generation, setGeneration] = useState(0);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
-  const active = enabled && !!state && (replaying || (!preview && !state.tourCompleted));
-  const practice = preview || !!state?.tourCompleted;
+  const active = enabled && !!state && (!!exit || replaying || (!preview && !state.tourCompleted));
+  const practice = exit?.practice ?? (preview || !!state?.tourCompleted);
   const visible = active && !opening;
   const ask = !preview && !replaying && analyticsAvailable && (analytics.status === 'ask' || analytics.status === 'loading');
+  const finishCutscene = useCallback(() => setCutsceneDone(true), []);
   const replay = useCallback(() => {
-    if (!enabled) return;
+    if (!enabled || exit) return;
+    cover.setValue(1);
+    setCutsceneDone(false);
     setGeneration(value => value + 1);
     setReplaying(true);
-  }, [enabled]);
+  }, [cover, enabled, exit]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', value => setForeground(value === 'active'));
@@ -60,12 +68,20 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
 
   return <TourContext.Provider value={{ replay }}>
     <View style={{ flex: 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}>{children}</View>
-    {active && <Modal visible={visible} animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
-      {ask ? <AnalyticsChoice firstUse /> : <Tour key={generation} practice={practice} foreground={visible && foreground} error={practice ? '' : error} onFinish={async habit => {
-        if (!practice && !await act((draft, at) => { completeIntroduction(draft, habit, at); })) return false;
+    {active && <Modal visible={visible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
+      <Animated.View style={{ flex: 1, backgroundColor: navy, opacity: cover }} pointerEvents={exit ? 'none' : 'auto'}>
+      {!cutsceneDone ? <FirstUseCutscene key={generation} playing={visible && foreground} onDone={finishCutscene} /> : ask ? <AnalyticsChoice firstUse /> : <Tour key={generation} practice={practice} foreground={visible && foreground} error={practice ? '' : error} onFinish={async habit => {
+        setExit({ practice });
+        if (!practice && !await act((draft, at) => { completeIntroduction(draft, habit, at); })) {
+          setExit(null);
+          return false;
+        }
+        await new Promise<void>(resolve => Animated.timing(cover, { toValue: 0, duration: reduced ? 0 : 440, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start(() => resolve()));
         setReplaying(false);
+        setExit(null);
         return true;
       }} />}
+      </Animated.View>
     </Modal>}
   </TourContext.Provider>;
 }

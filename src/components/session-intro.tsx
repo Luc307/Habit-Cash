@@ -74,6 +74,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
       return;
     }
     if (!current.current.state) { pendingOpen.current = false; dismiss(); return; }
+    if (!current.current.state.tourCompleted) { pendingOpen.current = false; dismiss(); return; }
     if (current.current.reduced === null) return;
     pendingOpen.current = false;
     const attempt = openingAttempt.current;

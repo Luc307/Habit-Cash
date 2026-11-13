@@ -12,4 +12,4 @@ Read this at the start of a chat. Check Git status and recent commits before edi
 
 Use the README for setup and public links. Keep product rules and operating procedures in their linked references.
 
-The first-use introduction and web preview share the first-habit setup and fictional check-in. Only the first real finish can save a habit. The demo completion stays in memory. See PRODUCT.md.
+The first-use introduction and web preview share an autoplay cutscene, the first-habit setup and fictional check-in. Only the first real finish can save a habit. The demo completion stays in memory. See PRODUCT.md.
