@@ -20,8 +20,6 @@ jobs:
         run: curl --fail --silent --show-error --max-time 20 --retry 2 https://tracker.130-61-72-172.sslip.io/ -o /dev/null
       - name: Check API and database
         run: curl --fail --silent --show-error --max-time 20 --retry 2 https://tracker.130-61-72-172.sslip.io/api/healthz
-      - name: Check waitlist, disk and backups
-        run: curl --fail --silent --show-error --max-time 20 --retry 2 https://tracker.130-61-72-172.sslip.io/launch/healthz
       - name: Check private moderation backlog
         run: curl --fail --silent --show-error --max-time 20 --retry 2 https://tracker.130-61-72-172.sslip.io/api/operations-healthz
       - name: Intentional operator notification test

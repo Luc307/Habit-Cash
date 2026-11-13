@@ -182,15 +182,6 @@ $hostname {
   request_body {
     max_size 2MB
   }
-  redir /launch /launch/ 308
-  handle /launch/* {
-    request_body {
-      max_size 4KB
-    }
-    reverse_proxy 127.0.0.1:3002 {
-      header_up X-Waitlist-IP {remote_host}
-    }
-  }
   header {
     X-Content-Type-Options nosniff
     Referrer-Policy no-referrer

@@ -13,7 +13,7 @@
 
 Use `https://tracker.130-61-72-172.sslip.io/api` for signed release candidates. The EAS preview and production profiles already point there. The [privacy policy](https://tracker.130-61-72-172.sslip.io/privacy), [support page](https://tracker.130-61-72-172.sslip.io/support) and [account deletion page](https://tracker.130-61-72-172.sslip.io/delete-account) respond over HTTPS without requiring sign-in to open the page. Native device checks and approval of the final policy text remain separate launch steps.
 
-Luc deferred the owned domain and waitlist promotion. The existing IP-based DNS service remains a dependency of installed builds. For a future move, Luc supplies a hostname he controls and sets its DNS-only A record to `130.61.72.172`. Add the hostname to Caddy and the API's allowed web origins; keep serving the current `/api/*` directly over HTTPS. Verify both names before changing EAS URLs, public links or monitors. The current installer writes a single hostname into Caddy, so do not run it with only the new hostname. Keep the existing waitlist URLs and referral paths working.
+Luc deferred the owned domain. The existing IP-based DNS service remains a dependency of installed builds. For a future move, Luc supplies a hostname he controls and sets its DNS-only A record to `130.61.72.172`. Add the hostname to Caddy and the API's allowed web origins; keep serving the current `/api/*` directly over HTTPS. Verify both names before changing EAS URLs, public links or monitors. The current installer writes a single hostname into Caddy, so do not run it with only the new hostname.
 
 ### SSH through Oracle Bastion
 
@@ -70,14 +70,9 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1 -Server track
 
 The deploy script creates a release archive, transfers it over SSH, takes a database backup, opens a temporary restored copy, switches the active release, restarts the API, and runs API, CORS, and unauthenticated-access smoke checks. If backup, restore, smoke, or health checks fail, the previous release is restored. The app data directory and existing API environment are preserved. Pass `-Domain` and `-Server` to target a different host.
 
-## Launch site
+## Health and alerts
 
-The informational landing page deploys separately. Caddy forwards `/launch/*` to `tracker-waitlist` on loopback port 3002. Through Bastion, upload the files listed by [the launch installer](../launch/deploy-oracle.sh), plus the installer and `launch/caddy.conf`, to a temporary directory on Oracle. Run the installer with sudo and verify `/launch/` and `/launch/healthz`.
-
-Signup and referral endpoints are disabled. Keep the existing database at `/var/lib/tracker-waitlist/signups.sqlite` private. See [security and privacy operations](SECURITY-PRIVACY.md) for retention and deletion replay.
-\n## Health and alerts
-
-`GET /api/healthz` checks the API and its SQLite connection without exposing account data. GitHub Actions is configured to check the website, API, waitlist and moderation health every 15 minutes and on demand. The repository owner's failure email was verified in [test run 42689565900](https://github.com/Luc307/Expo/actions/runs/42689565900). Scheduled checks are visible in the Actions tab.
+`GET /api/healthz` checks the API and its SQLite connection without exposing account data. GitHub Actions is configured to check the website, API and moderation health every 15 minutes and on demand. The repository owner's failure email was verified in [test run 42689565900](https://github.com/Luc307/Expo/actions/runs/42689565900). Scheduled checks are visible in the Actions tab.
 
 The health endpoint also checks the last successful backup marker. It returns HTTP 503 when the latest local backup or configured OCI upload is older than 26 hours.
 

@@ -16,10 +16,9 @@ if (process.argv.includes('--test')) {
   console.log('Operator delivery test published.');
 } else {
   const failures = [];
-  for (const [name, url] of [['app backup/disk/API', 'http://127.0.0.1:3001/healthz'], ['waitlist backup/disk/API', 'http://127.0.0.1:3002/launch/healthz']]) {
-    try { if (!(await fetch(url, { signal: AbortSignal.timeout(5000) })).ok) failures.push(name); }
-    catch { failures.push(name); }
-  }
+  try {
+    if (!(await fetch('http://127.0.0.1:3001/healthz', { signal: AbortSignal.timeout(5000) })).ok) failures.push('app backup/disk/API');
+  } catch { failures.push('app backup/disk/API'); }
   try {
     const db = new DatabaseSync(process.env.COMPETITIVE_DB ?? '/var/lib/tracker/competitive.sqlite', { readOnly: true });
     try {
