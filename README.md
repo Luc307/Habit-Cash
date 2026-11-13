@@ -11,6 +11,7 @@ Track habits, tasks, and goals. Watch your fictional stock grow and join optiona
 | [Tracking](https://tracker.130-61-72-172.sslip.io/tracking) | Progress and charts |
 | [Communities](https://tracker.130-61-72-172.sslip.io/communities) | Private group rounds |
 | [Competitive](https://tracker.130-61-72-172.sslip.io/competitive) | Ranked matches |
+| [Introduction preview](https://tracker.130-61-72-172.sslip.io/introduction-preview) | Replay the first-use introduction |
 
 ## Run locally
 
