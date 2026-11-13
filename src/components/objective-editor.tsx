@@ -20,14 +20,14 @@ const stakes = [
   { name: 'Hard', percent: 20 },
 ];
 
-export function ObjectiveEditor({ item, onFirstSave, onSaved }: { item?: Item; onFirstSave?: (state: State) => void; onSaved?: () => void }) {
+export function ObjectiveEditor({ item, onFirstSave, onSaved, practice = false }: { item?: Item; onFirstSave?: (state: State) => void; onSaved?: () => void; practice?: boolean }) {
   const { colors, styles } = useTheme();
   const { state, now, busy, error, act } = useStore();
   const [step, setStep] = useState(0);
   const saving = useRef(false);
   const heading = useRef<Text>(null);
   const initial = item?.versions.at(-1);
-  const [title, setTitle] = useState(item?.title ?? '');
+  const [title, setTitle] = useState(item?.title ?? (onFirstSave ? 'Read 5 pages' : ''));
   const [kind, setKind] = useState<Item['kind']>(item?.kind ?? 'habit');
   const [category, setCategory] = useState(initial?.category ?? 'mind');
   const [days, setDays] = useState(initial?.days ?? everyDay);
@@ -40,10 +40,10 @@ export function ObjectiveEditor({ item, onFirstSave, onSaved }: { item?: Item; o
   const analytics = useAnalyticsPreference();
   const reportedSteps = useRef(new Set<number>());
   useEffect(() => {
-    if (!guided || analytics.status !== 'on' || reportedSteps.current.has(step)) return;
+    if (!guided || practice || analytics.status !== 'on' || reportedSteps.current.has(step)) return;
     reportedSteps.current.add(step);
     recordAnalytics(analyticsSteps[step]);
-  }, [guided, analytics.status, step]);
+  }, [guided, practice, analytics.status, step]);
   const scheduleTitle = { habit: 'Choose your days', task: 'Set a due date', quit: 'Set a clean-day goal' }[kind];
   const stepTitle = step === 3 ? scheduleTitle : steps[step];
   useEffect(() => {
@@ -109,6 +109,7 @@ export function ObjectiveEditor({ item, onFirstSave, onSaved }: { item?: Item; o
   </View>;
   const validSchedule = kind === 'habit' ? days.length > 0 : !quit || /^[0-9]{1,3}$/.test(quitDays) && Number(quitDays) >= 1 && Number(quitDays) <= 365;
   const save = async () => {
+    if (practice) { onSaved?.(); return; }
     if (saving.current) return;
     saving.current = true;
     const saved = await act((s, at) => {
@@ -140,12 +141,13 @@ export function ObjectiveEditor({ item, onFirstSave, onSaved }: { item?: Item; o
       </ScrollView>
       <View style={{ gap: 14, paddingHorizontal: 24, paddingBottom: 20 }}>
         {help ? <Copy small>{help}</Copy> : null}
-        {error ? <Text accessibilityRole="alert" style={styles.text}>{error}</Text> : null}
-        <Button disabled={busy || (step === 0 && !title.trim()) || (step === 3 && !validSchedule)} style={{ minHeight: 56, alignItems: 'center', backgroundColor: colors.accent, borderColor: colors.accent }} textColor={colors.background} onPress={() => {
+        {practice && last && <Copy small>This example stays in the introduction.</Copy>}
+        {!practice && error ? <Text accessibilityRole="alert" style={styles.text}>{error}</Text> : null}
+        <Button disabled={(!practice && busy) || (step === 0 && !title.trim()) || (step === 3 && !validSchedule)} style={{ minHeight: 56, alignItems: 'center', backgroundColor: colors.accent, borderColor: colors.accent }} textColor={colors.background} onPress={() => {
           Keyboard.dismiss();
           if (last) { void save(); return; }
           setStep(step + 1);
-        }}>{last ? 'Create objective' : 'Next'}</Button>
+        }}>{last ? practice ? 'Finish example' : 'Create objective' : 'Next'}</Button>
         <View accessible accessibilityLabel={`Step ${step + 1} of ${steps.length}`} style={{ flexDirection: 'row', gap: 6 }}>{steps.map((title, index) => <View key={title} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: index <= step ? colors.accent : colors.divider }} />)}</View>
       </View>
     </KeyboardAvoidingView>;

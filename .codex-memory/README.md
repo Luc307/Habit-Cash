@@ -11,3 +11,5 @@ Read this at the start of a chat. Check Git status and recent commits before edi
 | Native releases | `docs/RELEASE.md`, `eas.json`, and `docs/store/`. Native builds use EAS. |
 
 Use the README for setup and public links. Keep product rules and operating procedures in their linked references.
+
+The first-use introduction, its web preview, and replays share the guided objective editor. The preview and returning-user replays use a temporary “Read 5 pages” example. See PRODUCT.md for save behavior.

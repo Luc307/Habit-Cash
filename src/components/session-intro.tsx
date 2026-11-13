@@ -8,7 +8,7 @@ import { claimDailyIntro } from '../domain/daily-intro';
 import { ENTRY, GROUND_REVEAL, IMPACT, TURN, fallProgress, flight, flightFractions, flightPath, flightTimes, groundY, pathLength, timeAtDistance } from '../domain/intro-flight';
 
 export const OpeningVisible = createContext(false);
-const APP_TITLE = 'Habit Cash - Build. Grow. Compete.';
+const INTRO_TITLE = 'Safe yourself.';
 const SCENE_CUT = IMPACT + 260;
 const TITLE = SCENE_CUT;
 const DURATION = TITLE + 1900;
@@ -190,7 +190,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
         opacity: interpolate([0, 300, 1100, QUICK_DURATION], [0, 1, 1, 0]),
         transform: [{ translateY: reduced ? 0 : interpolate([0, 400, QUICK_DURATION], [8, 0, 0]) }],
       }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(96, width * .14), lineHeight: Math.min(96, width * .14) * 1.06 }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>{APP_TITLE}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(96, width * .14), lineHeight: Math.min(96, width * .14) * 1.06 }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>{INTRO_TITLE}</Text>
       </Animated.View>
     </Animated.View>}
     {visible && opening === 'daily' && <Animated.View testID="full-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, { backgroundColor: paper, opacity: interpolate([DURATION - 300, DURATION], [1, 0]) }]}>
@@ -223,7 +223,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
         {particles.map((particle, i) => <Animated.View key={i} style={{ position: 'absolute', left: impactX, top: ground - 4, height: i % 4 === 0 ? 5 : 2, width: particle.length, backgroundColor: colors.highlight, opacity: interpolate([IMPACT - 1, IMPACT, IMPACT + 330 + i * 8, IMPACT + 331 + i * 8], [0, 1, 1, 0]), transform: [{ translateX: interpolate([IMPACT, IMPACT + 500], [0, particle.x]) }, { translateY: interpolate([IMPACT, IMPACT + 240, IMPACT + 500], [0, particle.y, particle.y + 55]) }, { rotate: particle.rotation }] }} />)}
       </Animated.View>}
       <Animated.View pointerEvents="none" style={[styles.titleFrame, { opacity: interpolate([0, TITLE - 1, TITLE, TITLE + 1120, TITLE + 1530], [0, 0, 1, 1, 0]) }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(72, width * .105) }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>{APP_TITLE}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(72, width * .105) }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>{INTRO_TITLE}</Text>
       </Animated.View>
     </Animated.View>}
   </View>;

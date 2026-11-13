@@ -113,8 +113,7 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
 
   const finish = useCallback(async (preference: FundingPreference) => {
     if (scene !== scenes.length - 1) return;
-    if (preview) { setReplaying(false); return; }
-    if (needsFirstObjective) { setGuide(preference); return; }
+    if (preview || replaying || needsFirstObjective) { setGuide(preference); return; }
     const attempt = generation.current;
     if (savingGeneration.current === attempt) return;
     savingGeneration.current = attempt;
@@ -125,7 +124,7 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
     else { entrance.setValue(1); setError('Could not save your choice. Tap an option to try again.'); }
     savingGeneration.current = null;
     setSaving(false);
-  }, [update, entrance, scene, preview, needsFirstObjective]);
+  }, [update, entrance, scene, preview, replaying, needsFirstObjective]);
 
   const advance = () => {
     if (!canAdvance || advancing.current === token) return;
@@ -179,7 +178,11 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
       {askForAnalytics ? <AnalyticsChoice firstUse /> : <>
       <StatusBar barStyle={scene === 0 || isDark ? 'light-content' : 'dark-content'} backgroundColor={canvas} />
       <SafeAreaView style={{ flex: 1, backgroundColor: canvas }} accessibilityViewIsModal>
-        {guide ? <ObjectiveEditor onFirstSave={draft => { completeIntroduction(draft, scene, guide); }} onSaved={() => { setGuide(null); setReplaying(false); }} /> : <>
+        {guide ? <ObjectiveEditor
+          practice={preview || (replaying && !needsFirstObjective)}
+          onFirstSave={draft => { completeIntroduction(draft, scene, guide); }}
+          onSaved={() => { setGuide(null); setReplaying(false); }}
+        /> : <>
         <ScrollView key={`${playback}-${scene}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: Math.max(28, (width - 600) / 2), paddingTop: compact ? 24 : 48, paddingBottom: 32 }}>
           <Animated.View style={{ gap: compact ? 20 : 28, opacity: entrance, transform: [{ translateY: reduced ? 0 : entrance.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>
             {scene === 0 ? <IntroCutscene playing={visible} reduced={reduced} duration={(current.duration ?? 6000) * readingScale} /> : <>
