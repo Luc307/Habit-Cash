@@ -1,4 +1,4 @@
-import type { State } from './model';
+import { complete, emptyState, initializeTracking, replay, RULES, saveItem, type State } from './model';
 
 const publicAccountRoutes = new Set(['/delete-account', '/account', '/privacy', '/safety-privacy', '/terms', '/support', '/content-rules']);
 
@@ -6,23 +6,33 @@ export function shouldShowIntroOnRoute(platform: string, pathname: string): bool
   return platform !== 'web' || !publicAccountRoutes.has(pathname);
 }
 
-export type FundingPreference = 'ads' | 'one-time';
-export const INTRO_PHASES = [
-  { icon: 'Tracking', title: 'Your work.\nA stock market.', copy: 'Turn daily effort into fictional stock. No real money.', duration: 2400 },
-  { icon: 'Check', title: 'Small actions.\nReal progress.', copy: 'Set an objective and check it off. See your effort build over time.', duration: 3400 },
-  { icon: 'Community', title: 'Support\nTracker.', copy: 'Choose one option to continue.', duration: null },
-] as const;
+export type IntroHabit = { title: string; days: number[]; reward: number };
 
-export function canAdvanceIntroduction(phase: number, elapsedMs: number): boolean {
-  return Number.isInteger(phase) && phase > 0 && phase < INTRO_PHASES.length - 1 && elapsedMs >= 1000;
+function habitInput(habit: IntroHabit, category: string) {
+  return { ...habit, category, kind: 'habit' as const, due: null };
 }
 
-export function completeIntroduction(state: State, phase: number, preference: unknown): boolean {
-  if (phase !== INTRO_PHASES.length - 1 || (preference !== 'ads' && preference !== 'one-time')) return false;
+export function createIntroDemo(habit: IntroHabit, clock: number) {
+  const simulation = emptyState();
+  simulation.zone = 'UTC';
+  initializeTracking(simulation, clock);
+  const run = simulation.runs[0];
+  saveItem(simulation, habitInput({ ...habit, days: [0, 1, 2, 3, 4, 5, 6] }, 'mind'), clock);
+  complete(simulation, simulation.items[0].id, clock);
+  return { before: RULES.initial, after: replay(simulation, clock)[run.id].value };
+}
+
+export function completeIntroduction(state: State, habit: IntroHabit, clock: number) {
+  if (state.tourCompleted) return;
+  if (!state.items.length) {
+    const category = state.categories.find(value => value.id === 'mind') ?? state.categories[0];
+    saveItem(state, habitInput(habit, category.id), clock);
+    state.preferences.habits = true;
+    state.preferences.category = 'all';
+  }
   state.tourCompleted = true;
-  state.introFunding = preference;
-  return true;
 }
+
 
 type ReplayKey = { key: string; repeat?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean };
 

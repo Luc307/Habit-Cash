@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canAdvanceIntroduction, completeIntroduction, INTRO_PHASES, shouldReplayIntroduction, shouldShowIntroOnRoute } from '../src/domain/first-use-intro';
+import { createIntroDemo, completeIntroduction, shouldReplayIntroduction, shouldShowIntroOnRoute } from '../src/domain/first-use-intro';
 import { emptyState } from '../src/domain/model';
 
 test('web privacy and account controls remain accessible before onboarding', () => {
@@ -12,30 +12,38 @@ test('web privacy and account controls remain accessible before onboarding', () 
   assert.equal(shouldShowIntroOnRoute('web', '/'), true);
 });
 
-test('only middle scenes can advance, beginning exactly one second after entry', () => {
-  for (const phase of [1]) {
-    assert.equal(canAdvanceIntroduction(phase, 999), false);
-    assert.equal(canAdvanceIntroduction(phase, 1000), true);
-    assert.equal(canAdvanceIntroduction(phase, 8000), true);
-  }
-  for (const phase of [-1, 0, 2, 3]) assert.equal(canAdvanceIntroduction(phase, 8000), false);
-  assert.equal(canAdvanceIntroduction(1, NaN), false);
+const clock = Date.parse('2026-11-14T12:00:00Z');
+const habit = { title: 'Read 5 pages', days: [1, 3, 5], reward: 12 };
+
+test('the intro demonstrates the selected reward even on an unscheduled day', () => {
+  assert.deepEqual(createIntroDemo(habit, clock), { before: 100, after: 112 });
 });
 
-test('introduction completes only on a valid final preference, without changing tracking data', () => {
-  const state = emptyState(), before = structuredClone(state);
-  for (const phase of [0, 1, 3]) assert.equal(completeIntroduction(state, phase, 'ads'), false);
-  assert.equal(completeIntroduction(state, 2, 'unknown'), false);
-  assert.deepEqual(state, before);
-  assert.equal(INTRO_PHASES.at(-1)?.duration, null);
-  for (const option of ['ads', 'one-time']) {
-    const chosen = structuredClone(before);
-    assert.equal(completeIntroduction(chosen, 2, option), true);
-    assert.equal(chosen.tourCompleted, true);
-    assert.equal(chosen.introFunding, option);
-    assert.deepEqual({ ...chosen, tourCompleted: undefined, introFunding: undefined }, { ...before, tourCompleted: undefined, introFunding: undefined });
-  }
+test('finishing onboarding saves only the objective and leaves the trial check-in behind', () => {
+  const state = emptyState();
+  state.zone = 'UTC';
+  state.introFunding = 'ads';
+  completeIntroduction(state, habit, clock);
+  completeIntroduction(state, habit, clock);
+  assert.equal(state.tourCompleted, true);
+  assert.equal(state.introFunding, 'ads');
+  assert.equal(state.items.length, 1);
+  assert.equal(state.items[0].title, habit.title);
+  assert.deepEqual(state.items[0].versions.at(-1)?.days, habit.days);
+  assert.equal(state.items[0].versions.at(-1)?.reward, habit.reward);
+  assert.deepEqual(state.completions, []);
 });
+
+test('finishing onboarding preserves an existing objective', () => {
+  const state = emptyState();
+  state.zone = 'UTC';
+  completeIntroduction(state, habit, clock);
+  state.tourCompleted = false;
+  completeIntroduction(state, { ...habit, title: 'Another habit' }, clock);
+  assert.equal(state.tourCompleted, true);
+  assert.deepEqual(state.items.map(item => item.title), [habit.title]);
+});
+
 
 test('plain 6 replays the introduction, unrelated keys do not', () => {
   assert.equal(shouldReplayIntroduction({ key: '6' }, false), true);
