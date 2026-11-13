@@ -17,7 +17,7 @@ Environment=WAITLIST_BACKUP_STATUS=/var/lib/tracker-waitlist/backups/last-succes
 EOF
   cat > /etc/systemd/system/tracker-waitlist-backup.service <<'EOF'
 [Unit]
-Description=Verify and back up Tracker waitlist
+Description=Verify and back up the Habit Cash waitlist
 After=tracker-waitlist.service
 [Service]
 Type=oneshot
@@ -35,7 +35,7 @@ ProtectHome=yes
 EOF
   cat > /etc/systemd/system/tracker-waitlist-backup.timer <<'EOF'
 [Unit]
-Description=Daily Tracker waitlist backup
+Description=Daily Habit Cash waitlist backup
 [Timer]
 OnCalendar=*-*-* 03:15:00 UTC
 Persistent=true
@@ -48,7 +48,7 @@ systemctl daemon-reload
 if grep -Eq '^OCI_ALERT_TOPIC=.+$' /etc/tracker/api.env; then
   cat > /etc/systemd/system/tracker-operations.service <<'EOF'
 [Unit]
-Description=Tracker health and moderation alerts
+Description=Habit Cash health and moderation alerts
 After=tracker-api.service
 [Service]
 Type=oneshot
@@ -65,7 +65,7 @@ ReadWritePaths=/var/lib/tracker
 EOF
   cat > /etc/systemd/system/tracker-operations.timer <<'EOF'
 [Unit]
-Description=Check Tracker operations every 15 minutes
+Description=Check Habit Cash operations every 15 minutes
 [Timer]
 OnBootSec=3min
 OnUnitActiveSec=15min

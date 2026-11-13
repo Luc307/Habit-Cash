@@ -41,7 +41,7 @@ Habit Cash helps people plan habits, record tasks, and review their own progress
 ## Data and privacy boundaries
 
 - Without an account, tracking data stays on the device. System-level device backups may include app data.
-- Account sync sends private plans, titles, profile picture, and progress to the Tracker server. Competitive event records do not include private titles.
+- Account sync sends private plans, titles, profile picture, and progress to the Habit Cash server. Competitive event records do not include private titles.
 - New competitive photos and submitted objective names are private to the three participants. Legacy challenge photos may also be accessed by an assigned independent reviewer. Image metadata is removed during preparation. Exact duplicate photo bytes are rejected; edited copies can evade this check. Photos are removed seven days after the scheduled review deadline. Hashes remain for duplicate detection; server backups may retain photos for up to 30 days.
 - Account deletion removes the server account and active snapshot. Server backups may retain deleted data for up to 30 days; offline data on other devices is not remotely erased. Users must remove those copies themselves.
 - Account passwords cannot be recovered. Users should export a backup before deleting an account or replacing a conflicting snapshot.

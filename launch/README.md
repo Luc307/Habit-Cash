@@ -6,7 +6,7 @@ The landing page is informational. Signup and referral endpoints are disabled in
 
 ## Archived experiment: bring one friend
 
-[Robinhood's founder describes](https://sequoiacap.com/podcast/robinhood-ft-vlad-tenev-reinventing-finance-for-a-new-generation) how the waitlist rewarded people for inviting friends by moving them up the queue. Tracker gives the invitation a reason tied to the product: sign up, share your invite link, and get priority for a shared beta round if your friend joins. Solo signups stay eligible. There is no invented queue rank or countdown.
+[Robinhood's founder describes](https://sequoiacap.com/podcast/robinhood-ft-vlad-tenev-reinventing-finance-for-a-new-generation) how the waitlist rewarded people for inviting friends by moving them up the queue. Habit Cash gives the invitation a reason tied to the product: sign up, share your invite link, and get priority for a shared beta round if your friend joins. Solo signups stay eligible. There is no invented queue rank or countdown.
 
 1. **Seed:** Start with five pairs who already want accountability. Ask what they track, how they check in now, and whether they mind sharing habit names. Send them the signup link with `?utm_source=direct`.
 2. **Recruit:** Test two messages organically: “Compare progress while tracking different habits” and “See your habits move on a fictional stock chart.” Use a different `utm_source` per community. One relevant post or reply where allowed. No unsolicited DMs or repeated comments.
@@ -18,7 +18,7 @@ The landing page is informational. Signup and referral endpoints are disabled in
 | Community and thread | What people asked for | Angle |
 | --- | --- | --- |
 | [r/ProductivityApps: add friends](https://www.reddit.com/r/ProductivityApps/comments/1v3xmf4/app_like_habit_tracker_that_allows_you_to_add/) | Two friends track different habits; their current app pushes shared habits. | Each person keeps their own habit list. Compare relative progress in the same round. |
-| [r/Accountabilibuddies: accountability buddies](https://www.reddit.com/r/Accountabilibuddies/comments/1wtuhsh/looking_for_habit_tracker_accountability_buddies/) | Wants a tracker where buddies can see each other's progress. | Learn what visibility they want. Tracker shares relative progress, not every private check-in. |
+| [r/Accountabilibuddies: accountability buddies](https://www.reddit.com/r/Accountabilibuddies/comments/1wtuhsh/looking_for_habit_tracker_accountability_buddies/) | Wants a tracker where buddies can see each other's progress. | Learn what visibility they want. Habit Cash shares relative progress, not every private check-in. |
 | [r/Habits: social or friends features](https://www.reddit.com/r/Habits/comments/1pz62n6/any_habit_tracker_apps_with_social_friends/) | A group considered Google Sheets to challenge friends; another commenter wanted gamification. | Test whether a short round with a fictional chart beats maintaining a spreadsheet. |
 | [r/getdisciplined: friends trying to stick to habits](https://www.reddit.com/r/getdisciplined/comments/1rv2qz9/my_friend_group_found_the_dumbest_way_to_actually/) | Group says prior tools lost their appeal after two weeks. | Research only: ask what made the group ritual stick. Do not pitch over their project. |
 

@@ -140,5 +140,5 @@ if (require.main === module) {
   const service = new CompetitiveService(process.env.COMPETITIVE_DB ?? 'competitive.sqlite');
   const server = createApi(service, (process.env.COMPETITIVE_ORIGINS ?? 'http://localhost:8081').split(','), process.env.NODE_ENV === 'production');
   server.requestTimeout = 15000; server.headersTimeout = 10000;
-  server.listen(Number(process.env.PORT ?? 3001), process.env.HOST ?? '127.0.0.1', () => console.log('Competitive API listening'));
+  server.listen(Number(process.env.PORT ?? 3001), process.env.HOST ?? '127.0.0.1', () => console.log('Habit Cash API listening'));
 }

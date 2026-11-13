@@ -1,4 +1,4 @@
-name: Production availability
+name: Habit Cash production availability
 
 on:
   schedule:

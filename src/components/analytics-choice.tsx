@@ -16,7 +16,7 @@ export function AnalyticsChoice({ firstUse = false }: { firstUse?: boolean }) {
     setBusy(false);
   };
   const copy = <View style={{ gap: 12 }}>
-    <Heading>Help improve Tracker</Heading>
+    <Heading>Help improve Habit Cash</Heading>
     <Copy small>Share which steps you reach and which actions fail, with your platform and app version. We use a random code for this app installation. Habit names, account details and photos stay out of analytics.</Copy>
     <Copy small>Optional for adults 18+. You can turn it off and remove active analytics in Settings.</Copy>
     {status === 'withdrawing' ? <Copy small>Sharing is off. Removal will retry when you reconnect.</Copy>

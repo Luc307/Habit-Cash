@@ -12,7 +12,7 @@ const publish = async (title, body) => {
   await promisify(execFile)('oci', ['ons', 'message', 'publish', '--topic-id', topic, '--title', title, '--body', body, '--auth', 'instance_principal', '--region', process.env.OCI_BACKUP_REGION || 'eu-frankfurt-1'], { timeout: 45000 });
 };
 if (process.argv.includes('--test')) {
-  await publish('Tracker alert delivery test', 'Luc: confirm receipt in the security privacy chat. This verifies notification delivery, not application health.');
+  await publish('Habit Cash alert delivery test', 'Luc: confirm receipt in the security privacy chat. This verifies notification delivery, not application health.');
   console.log('Operator delivery test published.');
 } else {
   const failures = [];
@@ -31,7 +31,7 @@ if (process.argv.includes('--test')) {
   let prior = {};
   try { prior = JSON.parse(await readFile(statePath, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if ((status && (prior.status !== status || Date.now() - (prior.sentAt ?? 0) > 6 * 3600_000)) || (!status && prior.status)) {
-    await publish(status ? 'Tracker needs attention' : 'Tracker recovered', status ? `${status}. Connect through SSH and follow docs/SECURITY-PRIVACY.md. Do not forward private photos or account data.` : 'Local health checks recovered and no open safety reports remain. External availability monitoring remains separate.');
+    await publish(status ? 'Habit Cash needs attention' : 'Habit Cash recovered', status ? `${status}. Connect through SSH and follow docs/SECURITY-PRIVACY.md. Do not forward private photos or account data.` : 'Local health checks recovered and no open safety reports remain. External availability monitoring remains separate.');
     if (process.env.TRACKER_ALERT_DRY_RUN !== '1') {
       await writeFile(statePath, JSON.stringify({ status, sentAt: Date.now() }), { mode: 0o600 });
       console.log('Operator status alert published.');
