@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Text, View, type ViewStyle, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { chartViewportMatches, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../domain/chart-explore';
-import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../domain/chart-scale';
+import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, includeChartGoal, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../domain/chart-scale';
 import { type ChartViewport } from '../domain/chart-motion';
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
@@ -45,7 +45,8 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const base = chartGeometry(points, width, zero);
   const high = points.reduce((max, point) => Math.max(max, point.value), 0);
   const nextGoal = goals.find(goal => goal.value > high);
-  const overview = { start: base.start, end: Math.max(base.end, base.start + 60000), min: base.min, max: zoomable ? Math.max(base.max, (nextGoal?.value ?? 0) * 1.08) : base.max };
+  const goal = zoomable ? nextGoal?.value : goals[0]?.value;
+  const overview = { start: base.start, end: Math.max(base.end, base.start + 60000), ...includeChartGoal({ min: base.min, max: base.max }, goal) };
   const historyScale = chartScale(history.map(point => point.value), zero);
   const bounds = { ...overview, start: Math.min(overview.start, history[0]?.at ?? overview.start), minValueSpan: Math.max(explorable ? .000001 : 2, (overview.max - overview.min) / 20), min: 0, max: Math.max(overview.max, historyScale.max, ...(zoomable ? goals.map(goal => goal.value * 1.1) : [])) + (explorable ? (overview.max - overview.min) * 2 : 0) };
   if (resets.time !== resetTime || resets.scale !== resetScale) {
@@ -67,7 +68,7 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const moveCamera = (next: ChartViewport) => { if (!cameraPreset) setCameraPreset(overview); setCamera(next); };
   const course = exploring ? stockChartPoints(history) : points;
   const visiblePoints = exploring ? course.filter((point, i) => (point.at >= view.start && point.at <= view.end) || (point.at < view.start && (course[i + 2]?.at ?? Infinity) >= view.start) || (point.at > view.end && (course[i - 2]?.at ?? -Infinity) <= view.end)) : points;
-  const plotScale = scale;
+  const plotScale = scale ? includeChartGoal(scale, goal) : exploring ? undefined : overview;
   const g = chartGeometry(exploring ? visiblePoints : points, width, zero, exploring ? view : undefined, plotScale);
   useEffect(() => {
     if (!navigating || Platform.OS !== 'web' || !points.length) return;

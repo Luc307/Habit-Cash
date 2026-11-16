@@ -1,10 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../src/domain/chart-scale';
+import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, includeChartGoal, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../src/domain/chart-scale';
 import { communityAxisLabel } from '../src/domain/community-chart';
 import { categoryChoices, categoryStyle } from '../src/domain/categories';
 import { emptyState, money, touch } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
+
+test('chart scale keeps the next goal visible in Auto and From zero', () => {
+  for (const zero of [false, true]) {
+    const base = chartScale([100, 105], zero);
+    const scale = includeChartGoal(base, 200);
+    assert.equal(scale.min, base.min);
+    assert.ok(scale.max > 200);
+    assert.equal(includeChartGoal(base), base);
+  }
+});
 
 test('Y-axis labels round to whole numbers without changing precise chart values', () => {
   assert.equal(chartTickLabel(100.75), '101');

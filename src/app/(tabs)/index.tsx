@@ -1,5 +1,6 @@
 import { earnedGoals, GOALS } from '../../domain/goals';
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { GlassSurface } from '../../components/glass-surface';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Copy, Divider, Heading, Icon, Screen, useTheme } from '../../components/ui';
@@ -32,6 +33,7 @@ export default function Home() {
   return <Screen showAccount={false}>
     <HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} />
     <GoalHint state={state} now={now} value={result.value} />
+    <Button quiet style={{ alignSelf: 'flex-start' }} onPress={() => router.push({ pathname: '/share', params: { run: last.id } })}>Share chart</Button>
     <GoalJourney visible={journey} state={state} now={now} value={result.value} points={result.points} zero={false} zone={last.zone} onClose={() => setJourney(false)} />
     <Divider tight />
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

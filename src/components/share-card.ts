@@ -1,8 +1,10 @@
 import { chartGeometry, type Point } from './charts';
+import { chartScale, includeChartGoal } from '../domain/chart-scale';
 import { money } from '../domain/model';
 import { colors, type ThemeColors } from './theme';
 export function shareSvg(points: Point[], zero: boolean, zone: string, palette: ThemeColors = colors, goal?: number) {
-  const g = chartGeometry(points, 500, zero), end = points.at(-1)!;
+  const scale = includeChartGoal(chartScale(points.map(point => point.value), zero), goal);
+  const g = chartGeometry(points, 500, zero, undefined, scale), end = points.at(-1)!;
   const goalY = goal !== undefined && goal >= g.min && goal <= g.max
     ? g.bottom - (goal - g.min) / (g.max - g.min) * (g.bottom - g.top)
     : undefined;
