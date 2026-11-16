@@ -52,7 +52,7 @@ function AppExperience() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <Head><title>Habit Cash - Build. Grow. Compete.</title></Head>
+      <Head><title>Habit Cash - Build. Grow. Compete.</title><link rel="manifest" href="/manifest.webmanifest" /><link rel="apple-touch-icon" href="/icon-192.png" /></Head>
       <MotionProvider><StoreProvider><ThemeProvider><CompetitiveProvider><RankedProvider><AppExperience /></RankedProvider></CompetitiveProvider></ThemeProvider></StoreProvider></MotionProvider>
     </SafeAreaProvider>
   );

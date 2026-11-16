@@ -72,6 +72,8 @@ The deploy script creates a release archive, transfers it over SSH, takes a data
 
 ## Health and alerts
 
+Browser alerts use a VAPID key generated once in the production SQLite database. The private key stays in SQLite and is included in the protected database backups. Restoring without the original key requires new browser subscriptions. The API checks for ranked notices and daily reminders every 15 seconds. Reminders use synced account data, with a 30-minute delivery window and one reminder per local date per browser subscription.
+
 `GET /api/healthz` checks the API and its SQLite connection without exposing account data. GitHub Actions is configured to check the website, API and moderation health every 15 minutes and on demand. The repository owner's failure email was verified in [test run 42689565900](https://github.com/Luc307/Expo/actions/runs/42689565900). Scheduled checks are visible in the Actions tab.
 
 The health endpoint also checks the last successful backup marker. It returns HTTP 503 when the latest local backup or configured OCI upload is older than 26 hours.

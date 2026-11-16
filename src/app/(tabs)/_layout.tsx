@@ -38,8 +38,11 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
         const selected = index === state.index;
         const title = ['Home', 'Habits', 'Tracking', 'Community', 'Competitive'][index];
         const tint = selected ? colors.accent : colors.secondary;
-        const unread = route.name === 'competitive' && ranked.snapshot?.unread;
-        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={unread ? 'Competitive, 1 unread notification' : title} accessibilityState={{ selected }} aria-selected={selected}
+        const resultsReady = route.name === 'competitive' ? ranked.unreadResultIds.length : 0;
+        const matchReady = route.name === 'competitive' && !!ranked.unreadMatchId;
+        const unread = resultsReady + Number(matchReady);
+        const notice = [resultsReady ? 'results ready' : '', matchReady ? 'opponents found' : ''].filter(Boolean).join(', ');
+        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={unread ? `${title}, ${notice}` : title} accessibilityState={{ selected }} aria-selected={selected}
           onPress={() => {
             feedback('tap');
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -51,7 +54,7 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 60, borderRadius: 31, justifyContent: 'center', alignItems: 'center', gap: 5, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', opacity: pressed ? .75 : 1, overflow: 'hidden' })}>
           <Icon name={title} color={tint} size={23} />
-          {unread && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.selected, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: colors.accent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>1</Text></View>}
+          {unread > 0 && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, minWidth: 18, paddingHorizontal: 3, height: 18, borderRadius: 9, backgroundColor: colors.selected, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: colors.accent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text></View>}
           <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: tint, zIndex: 1, fontSize: tabWidth < 56 ? 9 : width < 400 ? 10 : 12, fontWeight: '500' }}>{title}</Text>
         </Pressable>;
       })}

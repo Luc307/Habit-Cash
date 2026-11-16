@@ -12,7 +12,6 @@ export async function enableRankedNotifications(): Promise<string | null> {
   if (!projectId) return null;
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
 }
-export async function showRankedNotification(_match: string) { /* Server push handles native delivery, including when closed. */ }
 export function listenRankedNotifications(open: () => void): () => void {
   const handle = (response: Notifications.NotificationResponse) => {
     if (response.notification.request.content.data?.url === '/competitive') { open(); void Notifications.clearLastNotificationResponseAsync(); }

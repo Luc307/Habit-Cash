@@ -1,10 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { homeItems } from '../src/domain/home-items';
+import { homeItems, homeDueBadge, returningAfterMissedHabitDay } from '../src/domain/home-items';
 import { addDays, complete, dateAt, deleteItem, emptyState, saveItem, startRun, toggleCompletion } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 
 const START = Date.parse('2023-10-24T08:00:00Z'), DAY = 86400000;
+
+test('due badges distinguish scheduled habits and dated tasks from open-ended or finished tasks', () => {
+  const state = emptyState(); state.zone = 'UTC'; startRun(state, START);
+  const today = dateAt(START, state.zone);
+  for (const [kind, due] of [['habit', null], ['task', today], ['task', addDays(today, -1)], ['task', null], ['quit', null]] as const) {
+    saveItem(state, { title: kind, kind, category: 'mind', days: [2], due }, START);
+  }
+  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), ['Due today', 'Due today', 'Overdue', null, null]);
+  complete(state, state.items[0].id, START);
+  complete(state, state.items[2].id, START);
+  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, 'Due today', null, null, null]);
+});
+
+test('return prompt requires a previous visit and a fully missed scheduled habit day', () => {
+  const state = emptyState(); state.zone = 'UTC'; startRun(state, START);
+  const yesterday = dateAt(START, state.zone), today = addDays(yesterday, 1);
+  saveItem(state, { title: 'Daily habit', kind: 'habit', category: 'mind', days: [2, 3], due: null }, START);
+  saveItem(state, { title: 'Tuesday habit', kind: 'habit', category: 'mind', days: [2], due: null }, START);
+  assert.equal(returningAfterMissedHabitDay(state, START + DAY), null);
+  state.introDay = yesterday;
+  assert.equal(returningAfterMissedHabitDay(state, START + DAY), today);
+  assert.equal(returningAfterMissedHabitDay(state, START + 3 * DAY), null);
+  state.introDay = today;
+  assert.equal(returningAfterMissedHabitDay(state, START + DAY), null);
+  state.introDay = yesterday;
+  complete(state, state.items[0].id, START);
+  assert.equal(returningAfterMissedHabitDay(state, START + DAY), null);
+});
 
 test('deleted tasks, habits and quits stay absent on every day after backup or account restore', () => {
   const state = emptyState(); state.zone = 'UTC'; startRun(state, START);

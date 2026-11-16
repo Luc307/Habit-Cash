@@ -25,9 +25,12 @@ export class RankedService {
       CREATE INDEX IF NOT EXISTS ranked_evidence_user ON ranked_evidence(user,at);
       CREATE TABLE IF NOT EXISTS ranked_movements(match TEXT NOT NULL REFERENCES ranked_matches(id), user TEXT NOT NULL, at INTEGER NOT NULL, amount REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS ranked_notices(user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, match TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user,match));
+      CREATE TABLE IF NOT EXISTS ranked_result_notices(user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, match TEXT NOT NULL REFERENCES ranked_matches(id), created_at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user,match));
       CREATE TABLE IF NOT EXISTS ranked_push_tokens(token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS ranked_push_jobs(token TEXT NOT NULL REFERENCES ranked_push_tokens(token) ON DELETE CASCADE, match TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(token,match));
     `);
+    const noticeColumns = db.prepare('PRAGMA table_info(ranked_notices)').all() as { name: string }[];
+    if (!noticeColumns.some(column => column.name === 'created_at')) db.exec('ALTER TABLE ranked_notices ADD COLUMN created_at INTEGER');
     const columns = db.prepare('PRAGMA table_info(ranked_evidence)').all() as { name: string }[];
     if (!columns.some(column => column.name === 'caption')) db.exec("ALTER TABLE ranked_evidence ADD COLUMN caption TEXT NOT NULL DEFAULT ''");
     if (!columns.some(column => column.name === 'completion')) db.exec('ALTER TABLE ranked_evidence ADD COLUMN completion TEXT');
@@ -82,7 +85,11 @@ export class RankedService {
     const queue = this.db.prepare('SELECT challenge,joined FROM ranked_queue WHERE user=?').get(user) as { challenge: string; joined: number } | undefined;
     const current = this.current(user);
     const history = this.db.prepare("SELECT r.* FROM ranked_matches r JOIN ranked_members m ON m.match=r.id WHERE m.user=? AND r.status IN ('finished','cancelled') ORDER BY r.starts DESC LIMIT 10").all(user) as MatchRow[];
-    return { rating: this.rating(user), unread: !!this.db.prepare('SELECT 1 FROM ranked_notices WHERE user=? AND seen=0').get(user), queue: queue ? { challenge: queue.challenge, joinedAt: queue.joined } : null,
+    const unreadResultIds = (this.db.prepare('SELECT match FROM ranked_result_notices WHERE user=? AND seen=0 ORDER BY created_at DESC').all(user) as { match: string }[]).map(notice => notice.match);
+    const recent = new Set(history.map(match => match.id));
+    for (const match of unreadResultIds) if (!recent.has(match)) history.push(this.match(match));
+    history.sort((a, b) => b.starts - a.starts);
+    return { rating: this.rating(user), unread: !!current && !!this.db.prepare('SELECT 1 FROM ranked_notices WHERE user=? AND match=? AND seen=0').get(user, current.id), unreadResultIds, queue: queue ? { challenge: queue.challenge, joinedAt: queue.joined } : null,
       match: current ? this.view(user, current) : null, history: history.map(match => this.view(user, match)) };
   }
   command(user: string, path: string, input: Record<string, unknown>) {
@@ -91,8 +98,10 @@ export class RankedService {
     if (prior) { if (prior.path !== path) throw new ApiError('Request identity was already used.', 409); return; }
     const now = this.clock();
     if (path === '/ranked/seen') {
-      // Acknowledge only the match actually displayed, never a later unseen match.
-      this.db.prepare('UPDATE ranked_notices SET seen=1 WHERE user=? AND match=?').run(user, String(input.match));
+      const seen = input.kind === 'result'
+        ? 'UPDATE ranked_result_notices SET seen=1 WHERE user=? AND match=?'
+        : 'UPDATE ranked_notices SET seen=1 WHERE user=? AND match=?';
+      this.db.prepare(seen).run(user, String(input.match));
     } else if (path === '/ranked/push-token') {
       if (typeof input.token !== 'string' || !/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{1,200}\]$/.test(input.token)) throw new ApiError('Invalid notification token.');
       const existing = this.db.prepare('SELECT user FROM ranked_push_tokens WHERE token=?').get(input.token) as { user: string } | undefined;
@@ -212,7 +221,7 @@ export class RankedService {
       for (const member of members) {
         this.db.prepare('INSERT INTO ranked_members(match,user,rating,code) VALUES(?,?,?,?)').run(id, member.user, member.rating, randomBytes(3).toString('hex').toUpperCase());
         this.db.prepare('DELETE FROM ranked_queue WHERE user=?').run(member.user);
-        this.db.prepare('INSERT INTO ranked_notices(user,match) VALUES(?,?)').run(member.user, id);
+        this.db.prepare('INSERT INTO ranked_notices(user,match,created_at) VALUES(?,?,?)').run(member.user, id, now);
         this.db.prepare('INSERT INTO ranked_push_jobs(token,match) SELECT token,? FROM ranked_push_tokens WHERE user=?').run(id, member.user);
       }
       queue.sort((a, b) => a.joined - b.joined);
@@ -240,6 +249,7 @@ export class RankedService {
         this.db.prepare('UPDATE ranked_members SET rank=?,change=? WHERE match=? AND user=?').run(scores.filter(score => score > scores[index]).length + 1, next - previous, match.id, member.user);
       });
       this.db.prepare("UPDATE ranked_matches SET status='finished' WHERE id=?").run(match.id);
+      this.db.prepare('INSERT INTO ranked_result_notices(user,match,created_at) SELECT m.user,m.match,? FROM ranked_members m JOIN accounts a ON a.id=m.user WHERE m.match=?').run(now, match.id);
     }
     this.db.prepare('UPDATE ranked_evidence SET photo=NULL WHERE photo IS NOT NULL AND match IN (SELECT id FROM ranked_matches WHERE review_ends<=?)').run(now - PHOTO_RETENTION);
   }

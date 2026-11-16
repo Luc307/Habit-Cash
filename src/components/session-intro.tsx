@@ -5,9 +5,11 @@ import { useFeedback } from './feedback';
 import { useTheme } from './theme';
 import { useStore } from '../data/store';
 import { claimDailyIntro } from '../domain/daily-intro';
+import { returningAfterMissedHabitDay } from '../domain/home-items';
 import { ENTRY, GROUND_REVEAL, IMPACT, TURN, fallProgress, flight, flightFractions, flightPath, flightTimes, groundY, pathLength, timeAtDistance } from '../domain/intro-flight';
 
 export const OpeningVisible = createContext(false);
+export const MissedHabitReturnDay = createContext<string | null>(null);
 const INTRO_TITLE = 'Safe yourself.';
 const SCENE_CUT = IMPACT + 260;
 const TITLE = SCENE_CUT;
@@ -26,6 +28,7 @@ const particles = Array.from({ length: 14 }, (_, i) => {
 });
 export function SessionIntro({ children, ready: loaded, preview = false, enabled = true }: { children: ReactNode; ready: boolean; preview?: boolean; enabled?: boolean }) {
   const [opening, setOpening] = useState<'pending' | 'daily' | 'quick' | null>('pending');
+  const [returnDay, setReturnDay] = useState<string | null>(null);
   const ready = loaded && enabled;
   const visible = enabled && opening !== null;
   const { state, update } = useStore();
@@ -79,12 +82,18 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     pendingOpen.current = false;
     const attempt = openingAttempt.current;
     let play = false;
+    let missedDay: string | null = null;
     // Claim in the storage transaction before playback, including interrupted intros.
     void update(s => {
-      if (foreground.current && openingAttempt.current === attempt) play = claimDailyIntro(s, Date.now());
+      if (foreground.current && openingAttempt.current === attempt) {
+        const now = Date.now();
+        missedDay = returningAfterMissedHabitDay(s, now);
+        play = claimDailyIntro(s, now);
+      }
     }).then(saved => {
       if (!mounted.current || !foreground.current || openingAttempt.current !== attempt) return;
       if (!saved) { dismiss(); return; }
+      setReturnDay(missedDay);
       progress.setValue(0);
       setOpening(play ? 'daily' : 'quick');
     });
@@ -164,7 +173,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   const paper = isDark ? colors.background : colors.surface;
   const quickPath = `M${-width * .12} ${height * .76}L${width * .15} ${height * .66}L${width * .32} ${height * .7}L${width * .57} ${height * .48}L${width * .73} ${height * .52}L${width * 1.12} ${height * .22}`;
   return <View style={{ flex: 1, backgroundColor: paper }}>
-    <View testID="opening-content" style={{ flex: 1, opacity: visible && opening === 'pending' ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}><OpeningVisible.Provider value={visible}>{children}</OpeningVisible.Provider></View>
+    <View testID="opening-content" style={{ flex: 1, opacity: visible && opening === 'pending' ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}><OpeningVisible.Provider value={visible}><MissedHabitReturnDay.Provider value={returnDay}>{children}</MissedHabitReturnDay.Provider></OpeningVisible.Provider></View>
     {visible && opening === 'pending' && <View testID="opening-cover" style={[styles.overlay, { backgroundColor: paper }]}><StatusBar hidden /></View>}
     {visible && opening === 'quick' && <Animated.View testID="quick-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, {
       backgroundColor: paper, opacity: interpolate([0, 1100, QUICK_DURATION], [1, 1, 0]),

@@ -38,6 +38,8 @@ try {
   New-Item -ItemType Directory -Force (Join-Path $stage 'app\server'),(Join-Path $stage 'app\src'),(Join-Path $stage 'web'),(Join-Path $stage 'deploy') | Out-Null
   Copy-Item (Join-Path $root '.server-build\server\*') (Join-Path $stage 'app\server') -Recurse -Force
   Copy-Item (Join-Path $root '.server-build\src\*') (Join-Path $stage 'app\src') -Recurse -Force
+  npm.cmd run server:bundle-push -- "--outfile=$(Join-Path $stage 'app\node_modules\web-push\index.js')"
+  if ($LASTEXITCODE -ne 0) { throw 'Push dependency bundling failed.' }
   Copy-Item (Join-Path $root 'server\deploy\*') (Join-Path $stage 'deploy') -Recurse -Force
   & $tar -czf $archive -C $stage .
   if ($LASTEXITCODE -ne 0) { throw 'Release archive creation failed.' }

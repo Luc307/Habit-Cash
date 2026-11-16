@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View 
 import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Divider, Button, Confirm, Copy, Field, Heading, Icon, Screen, useTheme } from '../components/ui';
+import { Divider, Button, Confirm, Copy, Field, FieldError, Heading, Icon, Screen, useTheme } from '../components/ui';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { exportBackup } from '../data/files';
@@ -23,6 +23,8 @@ export default function Account() {
   const account = useCompetitive(), { state, busy: saving, act } = useStore();
   const feedback = useFeedback();
   const [username, setUsername] = useState(''), [password, setPassword] = useState('');
+  const [attempted, setAttempted] = useState(false), [signInError, setSignInError] = useState('');
+  const [retryingSync, setRetryingSync] = useState(false);
   const [visible, setVisible] = useState(false), [notice, setNotice] = useState('');
   const [photoOptions, setPhotoOptions] = useState(false), [processingPhoto, setProcessingPhoto] = useState(false);
   const [editingName, setEditingName] = useState(false), [nameDraft, setNameDraft] = useState(''), [nameError, setNameError] = useState('');
@@ -32,13 +34,23 @@ export default function Account() {
   const disabled = account.busy || saving || processingPhoto || !account.ready || !account.configured;
   const user = state?.competitive?.snapshot?.user;
   const earnedTitles = state ? earnedGoals(state, state.lastSeen).map(goal => goal.title) : [];
+  const usernameError = !validUsername(username) ? 'Use 3–24 letters, numbers or underscores.' : '';
+  const passwordError = password.length < 5 || password.length > 50 ? 'Enter your password (5–50 characters).' : '';
   const submit = async () => {
-    if (disabled || !canSubmit) return;
-    const result = await account.submit(deletionMode ? '/login' : '/authenticate', { username: username.trim(), password });
-    if (result === 'signed-in') { setPassword(''); setNotice(''); setVisible(false); }
+    if (disabled) return;
+    setAttempted(true);
+    setSignInError('');
+    if (usernameError || passwordError) return;
+    const result = await account.submit(deletionMode ? '/login' : '/authenticate', { username: username.trim(), password }, setSignInError);
+    if (result === 'signed-in') { setPassword(''); setNotice(''); setVisible(false); setAttempted(false); }
   };
-  const canSubmit = validUsername(username) && password.length >= 5 && password.length <= 50;
-  const accessError = account.error || (!account.configured ? 'Account connection is unavailable in this build. Local tracking remains available.' : '');
+  const accessError = signInError || account.error || (!account.configured ? 'Account connection is unavailable in this build. Local tracking remains available.' : '');
+  const syncError = account.error || (account.offline ? 'Could not connect to sync your data.' : '');
+  const retrySync = async () => {
+    setRetryingSync(true);
+    try { await account.refresh(); }
+    finally { setRetryingSync(false); }
+  };
   const backup = async () => { try { if (state) await exportBackup(JSON.stringify(accountData(state), null, 2)); } catch { setNotice('Could not export your backup. Please retry.'); } };
   const changePhoto = async () => {
     const owner = user?.id;
@@ -66,7 +78,6 @@ export default function Account() {
   const syncLabel = account.conflict ? 'Sync needs attention' : account.offline ? 'Offline' : state?.cloud?.syncedAt ? `Last synced\n${new Date(state.cloud.syncedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : 'Sync pending';
   return <Screen title="Account" back fill showAccount={false}>
     {!account.ready && <ActivityIndicator color={colors.mint} />}
-    {account.signedIn && account.error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{account.error}</Copy><Copy small>Synchronization retries automatically when connected.</Copy></View> : null}
     {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View> : null}
     {account.signedIn ? <>
       <View style={accountStyles.profileRow}>
@@ -92,6 +103,10 @@ export default function Account() {
         <Text style={[styles.small, { flex: 1 }]}>Habits, tasks and progress belong to this account.</Text>
         <Text accessibilityLabel={state?.cloud?.syncedAt && !account.offline && !account.conflict ? `Last synced ${new Date(state.cloud.syncedAt).toLocaleString(undefined)}` : syncLabel} style={[styles.small, accountStyles.sync]}>{syncLabel}</Text>
       </View>
+      {syncError ? <View style={styles.tile}>
+        <FieldError>{syncError}</FieldError>
+        <Button disabled={disabled || retryingSync} onPress={retrySync}>{retryingSync ? 'Syncing…' : 'Retry'}</Button>
+      </View> : null}
       <Divider tight /><LeagueBadge rating={user?.rating} large /><Divider tight />
       <View style={{ gap: 8 }}><Heading>Titles</Heading><Copy small>Choose an earned title to show beside your name.</Copy>
         {GOALS.map(goal => { const earned = earnedTitles.includes(goal.title); return <Button key={goal.title} disabled={!earned || disabled} selected={state?.title === goal.title} onPress={() => { void act(s => { s.title = s.title === goal.title ? undefined : goal.title; }); }}>{earned ? goal.title : `🔒 ${goal.title} · $${goal.value}`}</Button>; })}
@@ -122,11 +137,11 @@ export default function Account() {
         <Button disabled={disabled} textColor={colors.danger} style={accountStyles.signOut} onPress={() => setConfirmation('logout')}>Sign out</Button>
       </View>}
     </> : <>
-      <Field label="Account name" value={username} onChangeText={setUsername} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} />
+      <Field label="Account name" value={username} onChangeText={value => { setUsername(value); setSignInError(''); }} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} error={attempted ? usernameError : ''} />
       <View style={{ gap: 8 }}>
         <Copy>Password</Copy>
         <View>
-          <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoComplete="current-password" autoCapitalize="none" autoCorrect={false} maxLength={50} editable={!account.busy} returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor={colors.mint} style={[styles.input, accountStyles.passwordInput]} />
+          <TextInput accessibilityLabel="Password" value={password} onChangeText={value => { setPassword(value); setSignInError(''); }} secureTextEntry={!visible} autoComplete="current-password" autoCapitalize="none" autoCorrect={false} maxLength={50} editable={!account.busy} returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor={colors.mint} style={[styles.input, accountStyles.passwordInput]} />
           <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} accessibilityState={{ disabled: account.busy }} disabled={account.busy} onPress={() => { feedback('tap'); setVisible(value => !value); }} style={({ pressed }) => [styles.control, accountStyles.passwordToggle, { opacity: account.busy ? .45 : pressed ? .65 : 1 }]}>
             <Svg width={22} height={22} viewBox="0 0 24 24" aria-hidden={true}>
               <Path d="M2 12C6 4 18 4 22 12C18 20 6 20 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12" fill="none" stroke={colors.text} strokeWidth={1.7} strokeLinejoin="round" />
@@ -134,11 +149,10 @@ export default function Account() {
             </Svg>
           </Pressable>
         </View>
+        {attempted && <FieldError>{passwordError}</FieldError>}
       </View>
-      <View style={accountStyles.accessActions}>
-        <Button disabled={disabled || !canSubmit} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
-        {accessError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.small, accountStyles.accessError]}>{accessError}</Text> : null}
-      </View>
+      <Button disabled={disabled} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
+      <FieldError>{accessError}</FieldError>
       {account.ready && linkedOwner && <View style={{ gap: 8 }}>
         {removeDeviceOwner ? <Confirm title="Remove the previous account from this device?" action="Remove from this device" onCancel={() => setRemoveDeviceOwner(null)} onConfirm={async () => {
           if (await account.removeDeviceAccount(removeDeviceOwner)) setRemoveDeviceOwner(null);
@@ -164,8 +178,6 @@ export default function Account() {
 const createAccountStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   passwordInput: { paddingRight: 60 },
   passwordToggle: { position: 'absolute', top: 2, bottom: 2, right: 2, width: 48, alignItems: 'center', justifyContent: 'center' },
-  accessActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  accessError: { flex: 1, minWidth: 0, color: colors.danger },
   accessInfo: { marginTop: 8, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.divider, gap: 10 },
   subtle: { color: colors.secondary },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },

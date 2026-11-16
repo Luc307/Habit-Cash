@@ -33,6 +33,7 @@ jobs:
         run: |
           mkdir -p release/app
           cp -R .server-build/server .server-build/src release/app/
+          npm run server:bundle-push -- --outfile=release/app/node_modules/web-push/index.js
           cp -R server/deploy release/deploy
           mv dist release/web
           printf '{"commit":"%s","run":%s,"attempt":%s}\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" > release/web/oracle-release.json

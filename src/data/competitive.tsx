@@ -10,15 +10,17 @@ import { syncAccount } from './account-sync';
 import { applyCourseEffects, localRunOffer, type Community, type CompetitiveSnapshot, type CourseEffect } from '../domain/competitive';
 
 type Preview = { name: string; duration: number; count: number; code: string };
+type ReportError = (message: string) => void;
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Please retry.';
 type CompetitiveContext = {
   ready: boolean; signedIn: boolean; busy: boolean; offline: boolean; error: string; configured: boolean;
-  refresh: () => Promise<boolean>; conflict: boolean; resolve: (choice: 'device' | 'account') => Promise<boolean>; submit: (path: string, body: Record<string, unknown>) => Promise<'signed-in' | 'ok' | null>;
-  perform: (path: string, body: Record<string, unknown>) => Promise<boolean>;
+  refresh: () => Promise<boolean>; conflict: boolean; resolve: (choice: 'device' | 'account') => Promise<boolean>; submit: (path: string, body: Record<string, unknown>, onError: ReportError) => Promise<'signed-in' | 'ok' | null>;
+  perform: (path: string, body: Record<string, unknown>, onError?: ReportError) => Promise<boolean>;
   develop: (action: string, target?: string) => Promise<boolean>;
   rename: (username: string) => Promise<string | null>;
   removeDeviceAccount: (owner: string) => Promise<boolean>;
   request: <T>(path: string, body?: Record<string, unknown>) => Promise<T>;
-  result: (community: string) => Promise<Community | null>; preview: (code: string) => Promise<Preview | null>; logout: (remove?: boolean) => Promise<boolean>;
+  result: (community: string) => Promise<Community | null>; preview: (code: string, onError: ReportError) => Promise<Preview | null>; logout: (remove?: boolean) => Promise<boolean>;
 };
 const Context = createContext<CompetitiveContext>(null!);
 export const useCompetitive = () => useContext(Context);
@@ -50,10 +52,11 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     if (!saved) throw Error('Could not save the server response. Retry to finish synchronization.');
     setSignedIn(true); setOffline(false); setError('');
   }, [update]);
-  const failed = (e: unknown) => { if (e instanceof NetworkError && e.status === 401) setSignedIn(false); setOffline(e instanceof NetworkError && e.status === 0); setError(e instanceof Error ? e.message : 'Please retry.'); };
-  const refresh = useCallback(async () => {
+  const failed = (e: unknown, report: ReportError = setError) => { if (e instanceof NetworkError && e.status === 401) setSignedIn(false); setOffline(e instanceof NetworkError && e.status === 0); report(errorMessage(e)); };
+  const refresh = useCallback(async (onError?: ReportError) => {
     if (lock.current || !competitiveConfigured) return false;
     lock.current = true;
+    let mutationApplied = false;
     let finished!: () => void;
     refreshing.current = new Promise<void>(resolve => { finished = resolve; });
     try {
@@ -76,6 +79,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
         try {
           const result = await competitiveRequest<CompetitiveSnapshot>(pending.path, token.current, pending.body);
           await saveSnapshot(result);
+          mutationApplied = true;
           if (!await update(s => { if (s.competitive && s.competitive.mutation?.body.requestId === pending.body.requestId) delete s.competitive.mutation; })) throw Error('Could not save the action. Retry.');
         } catch (e) {
           if (e instanceof NetworkError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) await update(s => { if (s.competitive) delete s.competitive.mutation; });
@@ -88,8 +92,10 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       // A first visit has no session yet; an anonymous /me response is expected.
       if (e instanceof NetworkError && e.status === 401 && !token.current && !stateRef.current?.competitive) {
         setSignedIn(false); setOffline(false); setError('');
-      } else if (e instanceof NetworkError && e.status === 0) setOffline(true);
-      else failed(e);
+      } else if (e instanceof NetworkError && e.status === 0) {
+        setOffline(true);
+        if (!mutationApplied) onError?.(errorMessage(e));
+      } else failed(e, mutationApplied ? undefined : onError);
       return false;
     }
     finally { lock.current = false; refreshing.current = null; finished(); }
@@ -117,9 +123,11 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => { void refresh(); }, pendingCount ? 0 : 1500);
     return () => clearTimeout(timer);
   }, [ready, signedIn, pendingCount, dirty, conflict, refresh]);
-  const submit: CompetitiveContext['submit'] = async (path, body) => {
+  const submit: CompetitiveContext['submit'] = async (path, body, onError) => {
     await refreshing.current;
-    if (lock.current) return null; lock.current = true; setBusy(true); setError('');
+    if (lock.current) { onError('Another account action is in progress. Please retry.'); return null; }
+    lock.current = true; setBusy(true); setError('');
+    let authenticated = false;
     try {
       const result = await competitiveRequest<{ token?: string; snapshot?: CompetitiveSnapshot }>(path, null, body);
 
@@ -128,11 +136,12 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
         if (owner && owner !== result.snapshot.user.id) throw Error('Sign out of your previous account first.');
         await saveSession(result.token); token.current = result.token;
         await saveSnapshot(result.snapshot);
+        authenticated = true;
         setConflict(!await syncAccount(result.snapshot.user.id, token.current, () => stateRef.current, commitAccount));
         return 'signed-in';
       }
       return 'ok';
-    } catch (e) { failed(e); return null; }
+    } catch (e) { failed(e, authenticated ? setError : onError); return authenticated ? 'signed-in' : null; }
     finally { lock.current = false; setBusy(false); }
   };
   const resolve = async (choice: 'device' | 'account') => {
@@ -147,11 +156,12 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     } catch (e) { failed(e); return false; }
     finally { lock.current = false; setBusy(false); }
   };
-  const perform = async (path: string, body: Record<string, unknown>) => {
+  const perform: CompetitiveContext['perform'] = async (path, body, onError) => {
     await refreshing.current;
-    if (lock.current) return false;
+    const report = onError ?? setError;
+    if (lock.current) { report('Another account action is in progress. Please retry.'); return false; }
     const pending = stateRef.current?.competitive?.mutation;
-    if (pending && pending.path !== path) { setError('A previous action is awaiting confirmation. Tap Refresh to finish it first.'); return false; }
+    if (pending && pending.path !== path) { report('A previous action is awaiting confirmation. Refresh your account, then try again.'); return false; }
     lock.current = true; setBusy(true);
     const runOffer = (path === '/create' || path === '/join') && stateRef.current ? localRunOffer(stateRef.current, Date.now()) : null;
     const mutation = pending ?? { path, body: { ...body, ...(runOffer ? { runOffer } : {}), requestId: id() } };
@@ -159,7 +169,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     // State publication can lag a React render; use the durable mutation directly.
     if (stateRef.current?.competitive) stateRef.current = { ...stateRef.current, competitive: { ...stateRef.current.competitive, mutation } };
     lock.current = false;
-    try { return await refresh(); } finally { setBusy(false); }
+    try { return await refresh(onError); } finally { setBusy(false); }
   };
   const develop = async (action: string, target?: string) => {
     await refreshing.current;
@@ -185,11 +195,12 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     } catch (error) { return error instanceof Error ? error.message : 'Could not change your account name. Please retry.'; }
     finally { lock.current = false; setBusy(false); }
   };
-  const preview = async (code: string) => {
+  const preview: CompetitiveContext['preview'] = async (code, onError) => {
     await refreshing.current;
-    if (lock.current) return null; lock.current = true; setBusy(true);
+    if (lock.current) { onError('Another account action is in progress. Please retry.'); return null; }
+    lock.current = true; setBusy(true);
     try { const result = await competitiveRequest<Preview>('/preview', token.current, { code }); setError(''); return result; }
-    catch (e) { failed(e); return null; } finally { lock.current = false; setBusy(false); }
+    catch (e) { failed(e, onError); return null; } finally { lock.current = false; setBusy(false); }
   };
   const result = async (community: string) => {
     await refreshing.current;

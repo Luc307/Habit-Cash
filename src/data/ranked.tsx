@@ -1,11 +1,11 @@
 import { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { router, usePathname } from 'expo-router';
+import { router } from 'expo-router';
 import { AppState } from 'react-native';
 import { useCompetitive } from './competitive';
 import { useStore } from './store';
 import { id } from '../domain/model';
 import type { RankedSnapshot } from '../domain/ranked';
-import { enableRankedNotifications, listenRankedNotifications, showRankedNotification } from './ranked-notifications';
+import { enableRankedNotifications, listenRankedNotifications } from './ranked-notifications';
 
 const RankedContext = createContext<ReturnType<typeof useRankedState>>(null!);
 export function RankedProvider({ children }: { children: ReactNode }) {
@@ -22,20 +22,39 @@ function useRankedState() {
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const accountRef = useRef(account), ownerRef = useRef(owner), lock = useRef(false);
   const generation = useRef(0);
-  const pathname = usePathname();
-  const notified = useRef(new Set<string>());
+  const [seen, setSeen] = useState(() => new Set<string>());
+  const acknowledgements = useRef(new Map<string, { kind: 'match' | 'result'; match: string; requestId: string; sending: boolean }>());
   useEffect(() => listenRankedNotifications(() => router.push('/competitive')), []);
   useEffect(() => () => { ownerRef.current = undefined; generation.current++; }, []);
   useEffect(() => { accountRef.current = account; ownerRef.current = owner; }, [account, owner]);
+  const syncSeen = useCallback(() => {
+    if (!ownerRef.current || AppState.currentState !== 'active') return;
+    for (const [key, notice] of acknowledgements.current) {
+      if (notice.sending) continue;
+      notice.sending = true;
+      const { kind, match, requestId } = notice;
+      void accountRef.current.request('/ranked/seen', { kind, match, requestId })
+        .then(() => { acknowledgements.current.delete(key); })
+        .catch(() => { notice.sending = false; });
+    }
+  }, []);
+  const markSeen = useCallback((kind: 'match' | 'result', match: string) => {
+    const key = `${kind}:${match}`;
+    if (acknowledgements.current.has(key)) return;
+    acknowledgements.current.set(key, { kind, match, requestId: id(), sending: false });
+    setSeen(seen => new Set(seen).add(key));
+    syncSeen();
+  }, [syncSeen]);
   const refresh = useCallback(async () => {
     const expected = ownerRef.current;
     if (!expected || lock.current || AppState.currentState !== 'active') return;
+    syncSeen();
     const version = ++generation.current;
     try {
       const next = await accountRef.current.request<RankedSnapshot>('/ranked/me');
       if (ownerRef.current === expected && version === generation.current) { setSnapshot(next); setError(''); }
     } catch (error) { if (ownerRef.current === expected && version === generation.current) setError(error instanceof Error ? error.message : 'Could not refresh. Try again.'); }
-  }, []);
+  }, [syncSeen]);
   useEffect(() => {
     if (!owner) return;
     void refresh();
@@ -57,17 +76,8 @@ function useRankedState() {
     } catch (error) { if (ownerRef.current === expected) setError(error instanceof Error ? error.message : 'Could not save. Try again.'); return false; }
     finally { lock.current = false; setBusy(false); }
   };
-  const matchId = snapshot?.match?.id ?? snapshot?.history[0]?.id;
-  useEffect(() => {
-    if (!owner || !snapshot?.unread || !matchId) return;
-    if (!notified.current.has(matchId)) {
-      notified.current.add(matchId);
-      void showRankedNotification(matchId).catch(() => {});
-    }
-    if (pathname === '/competitive' && !lock.current) void act('/ranked/seen', { match: matchId });
-    // act reads the latest account and snapshot; dependencies describe the acknowledgement.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner, snapshot?.unread, matchId, pathname, busy]);
+  const unreadMatchId = snapshot?.unread && snapshot.match && !seen.has(`match:${snapshot.match.id}`) ? snapshot.match.id : null;
+  const unreadResultIds = snapshot?.unreadResultIds?.filter(match => !seen.has(`result:${match}`)) ?? [];
   const enableNotifications = async () => {
     const expected = owner;
     try {
@@ -75,5 +85,5 @@ function useRankedState() {
       if (token && ownerRef.current === expected) await accountRef.current.request('/ranked/push-token', { token, requestId: id() });
     } catch { setError('System notifications are unavailable. Your match will still appear in Competitive.'); }
   };
-  return { snapshot, busy, error, act, refresh, enableNotifications };
+  return { snapshot, unreadMatchId, unreadResultIds, markSeen, busy, error, act, refresh, enableNotifications };
 }

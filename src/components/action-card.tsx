@@ -15,7 +15,7 @@ export function CategoryIcon({ categoryId }: { categoryId?: string }) {
   return <View accessibilityLabel={category.name} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: `${color}25`, borderWidth: 1, borderColor: `${color}28`, boxShadow: 'inset 0 1px 4px #9AC7FF25', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, lineHeight: 32 }}>{category.icon}</Text></View>;
 }
 
-export function ActionCard({ item, categoryId, date, onComplete }: { item: Item; categoryId?: string; date?: string; onComplete?: () => void }) {
+export function ActionCard({ item, categoryId, date, onComplete, dueBadge, suggested }: { item: Item; categoryId?: string; date?: string; onComplete?: () => void; dueBadge?: 'Due today' | 'Overdue' | null; suggested?: boolean }) {
   const { state, now, busy, act } = useStore();
   const { colors, styles, isDark } = useTheme();
   const feedback = useFeedback();
@@ -31,9 +31,9 @@ export function ActionCard({ item, categoryId, date, onComplete }: { item: Item;
   const bonus = kind === 'habit' && run ? habitBoost(state.milestoneRewards, run.id, completion?.at ?? now) : 0;
   const amount = relapse ? version.penalty ?? 5 : version.reward ?? 5;
   const disabled = busy || !canEditCompletionDate(completion?.date ?? selectedDate, today) || !canEditCompletionDate(selectedDate, today) || (!checked && (version.archived || (kind === 'habit' && !planFor(state, selectedDate).entries.some(e => e.item === item.id))));
-  return <View style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+  return <View style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }, suggested && { borderColor: ink }]}>
     <CategoryIcon categoryId={categoryId ?? version.category} />
-    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({
+    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityHint={dueBadge ?? undefined} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({
       flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10,
       backgroundColor: isDark ? 'rgba(136,172,255,0.04)' : 'rgba(24,39,65,0.025)',
       flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? .65 : 1,
@@ -41,6 +41,7 @@ export function ActionCard({ item, categoryId, date, onComplete }: { item: Item;
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
       <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{item.title}</Text>
       <Text style={styles.small}>{kind === 'quit' ? `Quit · ${cleanDays} clean days · +${version.reward ?? 5}% after ${version.quitDays ?? 7} clean days` : kind === 'habit' ? 'Habit' : 'Task'}</Text>
+      {dueBadge && <Text style={[styles.small, { alignSelf: 'flex-start', paddingHorizontal: 8, borderRadius: 8, overflow: 'hidden', color: dueBadge === 'Overdue' ? colors.danger : colors.text, backgroundColor: dueBadge === 'Overdue' ? colors.dangerSurface : colors.selected }]}>{dueBadge}</Text>}
       </View>
     <Text accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={{ color: relapse ? colors.danger : ink, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Text>
     </Pressable>
