@@ -17,7 +17,7 @@ const lightColors: ThemeColors = {
   background: '#F7F1E6', surface: '#FFFBF3', text: '#182741', secondary: '#51617B',
   divider: '#DED8CE', grid: '#E7E1D8', accent: '#234FBD', mint: '#234FBD',
   highlight: '#B22B3D', danger: '#77511B', dangerSurface: '#F3E8D1', empty: '#EAE6DE',
-  goal: '#8A550C', goalGlow: '#D79525',
+  goal: '#765F39', goalGlow: '#C8BBA3',
   glass: 'rgba(255,251,243,0.82)', selected: '#BFDAFF',
 };
 export const goalDash = '5 8';
