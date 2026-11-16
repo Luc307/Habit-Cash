@@ -8,6 +8,7 @@ const darkColors = {
   background: '#101A2D', surface: '#182741', text: '#F8F0E1', secondary: '#B4C2D8',
   divider: '#334563', grid: '#2A3B56', accent: '#88ACFF', mint: '#88ACFF',
   highlight: '#FF4D57', danger: '#EAC78B', dangerSurface: '#3A3023',
+  goal: '#F6CA70', goalGlow: '#F0AD36',
   empty: '#23334F', glass: 'rgba(18,29,49,0.82)', selected: '#263E69',
 };
 export type ThemeColors = typeof darkColors;
@@ -16,8 +17,15 @@ const lightColors: ThemeColors = {
   background: '#F7F1E6', surface: '#FFFBF3', text: '#182741', secondary: '#51617B',
   divider: '#DED8CE', grid: '#E7E1D8', accent: '#234FBD', mint: '#234FBD',
   highlight: '#B22B3D', danger: '#77511B', dangerSurface: '#F3E8D1', empty: '#EAE6DE',
+  goal: '#8A550C', goalGlow: '#D79525',
   glass: 'rgba(255,251,243,0.82)', selected: '#BFDAFF',
 };
+export const goalDash = '5 8';
+export const goalStrokeLayers = [
+  { color: 'goalGlow', width: 8, opacity: .12 },
+  { color: 'goalGlow', width: 4.5, opacity: .28 },
+  { color: 'goal', width: 1.8, opacity: 1 },
+] as const;
 function createStyles(colors: ThemeColors) {
   const control = {
     backgroundColor: colors.controlSurface, borderWidth: 1, borderColor: colors.controlBorder,

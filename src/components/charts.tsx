@@ -6,6 +6,7 @@ import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, includ
 import { type ChartViewport } from '../domain/chart-motion';
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
+import { goalDash, goalStrokeLayers } from './theme';
 import { PagerGestureBoundary } from './pager-gestures';
 
 export type Point = { at: number; value: number };
@@ -29,7 +30,6 @@ export function Chart(props: ComponentProps<typeof ChartPlot>) { return props.po
 function ChartPlot({ points, history = points, explorable = false, resetTime = 0, resetScale = 0, onViewportMatchChange, zero = false, zone = 'UTC', accessible = false, nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale }: { points: Point[]; history?: Point[]; explorable?: boolean; resetTime?: number; resetScale?: number; onViewportMatchChange?: (matches: { time: boolean; scale: boolean }) => void; zero?: boolean; zone?: string; accessible?: boolean; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number } }) {
   const { colors, styles } = useTheme();
   const accent = suppliedAccent ?? colors.accent;
-  const goalColor = colors.secondary;
   const [width, setWidth] = useState(320), [selection, setSelection] = useState<Point | null>(null);
   const [resets, setResets] = useState({ time: resetTime, scale: resetScale });
   const [camera, setCamera] = useState<ChartViewport | null>(null);
@@ -144,7 +144,14 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
         {[0, 1, 2, 3, 4].map(i => <Line key={`grid-${i}`} x1={g.left + (g.right - g.left) * i / 4} x2={g.left + (g.right - g.left) * i / 4} y1={g.top} y2={g.bottom} stroke={colors.grid} strokeDasharray="3 4" />)}
         <Line x1={g.left} x2={g.left} y1={g.top} y2={g.bottom} stroke={colors.divider} /><Line x1={g.left} x2={g.right} y1={g.bottom} y2={g.bottom} stroke={colors.divider} />
         <ViewSvg clipPath={`url(#${plotId})`}>
-          {goals.filter(goal => goal.value >= g.min && goal.value <= g.max).map(goal => { const y = g.bottom - (goal.value - g.min) / (g.max - g.min) * (g.bottom - g.top); return <ViewSvg key={goal.value}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={goalColor} strokeWidth={1.5} strokeDasharray="5 5" />{goalLabels && <SvgText x={g.right - 4} y={y - 6} textAnchor="end" fill={goalColor} fontSize={12} fontWeight="600">${goal.value.toLocaleString()} · {goal.title}</SvgText>}</ViewSvg>; })}
+          {goals.filter(goal => goal.value >= g.min && goal.value <= g.max).map(goal => {
+            const y = g.bottom - (goal.value - g.min) / (g.max - g.min) * (g.bottom - g.top);
+            return <ViewSvg key={goal.value}>
+              {goalStrokeLayers.map(({ color, width, opacity }) => <Line key={width} x1={g.left} x2={g.right} y1={y} y2={y}
+                stroke={colors[color]} strokeWidth={width} strokeOpacity={opacity} strokeLinecap="round" strokeDasharray={goalDash} />)}
+              {goalLabels && <SvgText x={g.right - 4} y={y - 6} textAnchor="end" fill={colors.goal} fontSize={12} fontWeight="600">${goal.value.toLocaleString()} · {goal.title}</SvgText>}
+            </ViewSvg>;
+          })}
           <Path d={`${path} L${vertices.at(-1)!.x} ${g.bottom} L${vertices[0].x} ${g.bottom} Z`} fill={`url(#${plotId}area)`} />
           <Circle cx={tip.x} cy={tip.y} r={30} fill={`url(#${plotId}glow)`} />
           <Path d={path} fill="none" stroke={accent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
