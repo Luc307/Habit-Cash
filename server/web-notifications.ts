@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import webPush from 'web-push';
+import { generateVAPIDKeys, sendNotification, type PushSubscription, type RequestOptions } from 'web-push';
 import { boundaryFor, dateAt, done, planFor, versionAt, type State } from '../src/domain/model';
 import { ApiError, type CompetitiveService } from './service';
 
@@ -61,7 +61,7 @@ export class WebNotifications {
 
   constructor(
     private readonly service: CompetitiveService,
-    private readonly push: (subscription: webPush.PushSubscription, payload: string, options: webPush.RequestOptions) => Promise<unknown> = webPush.sendNotification,
+    private readonly push: (subscription: PushSubscription, payload: string, options: RequestOptions) => Promise<unknown> = sendNotification,
   ) {
     service.db.exec(`
       CREATE TABLE IF NOT EXISTS web_push_key(id INTEGER PRIMARY KEY CHECK(id=1), public_key TEXT NOT NULL, private_key TEXT NOT NULL);
@@ -78,7 +78,7 @@ export class WebNotifications {
       );
     `);
     if (!service.db.prepare('SELECT 1 FROM web_push_key WHERE id=1').get()) {
-      const keys = webPush.generateVAPIDKeys();
+      const keys = generateVAPIDKeys();
       service.db.prepare('INSERT OR IGNORE INTO web_push_key VALUES(1,?,?)').run(keys.publicKey, keys.privateKey);
     }
   }
