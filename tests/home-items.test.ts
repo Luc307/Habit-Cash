@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { homeItems } from '../src/domain/home-items';
-import { addDays, complete, dateAt, deleteItem, emptyState, saveItem, startRun } from '../src/domain/model';
+import { addDays, complete, dateAt, deleteItem, emptyState, saveItem, startRun, toggleCompletion } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 
 const START = Date.parse('2023-10-24T08:00:00Z'), DAY = 86400000;
@@ -16,7 +16,7 @@ test('deleted tasks, habits and quits stay absent on every day after backup or a
     }
   }
   const date = dateAt(START, state.zone), now = START + 2 * DAY;
-  assert.equal(homeItems(state, now, date).length, 6);
+  assert.equal(homeItems(state, START, date).length, 6);
   for (const item of state.items) deleteItem(state, item.id, now);
   for (const restored of [state, parseBackup(JSON.stringify(state))]) {
     for (const selected of [addDays(date, -1), date, addDays(date, 1), dateAt(now, state.zone), addDays(dateAt(now, state.zone), 1)]) {
@@ -26,7 +26,7 @@ test('deleted tasks, habits and quits stay absent on every day after backup or a
   }
 });
 
-test('active tasks follow due dates and show completed tasks only on their completion day', () => {
+test('active tasks follow due dates and completed tasks disappear at the end of their planning day', () => {
   const state = emptyState(); state.zone = 'UTC'; startRun(state, START);
   const date = dateAt(START, state.zone), next = addDays(date, 1);
   saveItem(state, { title: 'Task', kind: 'task', category: 'mind', days: [], due: next }, START);
@@ -34,6 +34,32 @@ test('active tasks follow due dates and show completed tasks only on their compl
   assert.deepEqual(homeItems(state, START, date), []);
   assert.deepEqual(homeItems(state, START + DAY, next).map(i => i.id), [item.id]);
   complete(state, item.id, START + DAY);
-  assert.deepEqual(homeItems(state, START + 2 * DAY, next).map(i => i.id), [item.id]);
+  const midnight = Date.parse('2023-10-26T00:00:00Z');
+  assert.deepEqual(homeItems(state, midnight - 1).map(i => i.id), [item.id]);
+  assert.deepEqual(homeItems(state, midnight, next), []);
   assert.deepEqual(homeItems(state, START + 2 * DAY), []);
+});
+
+test('a late task stays checked and can be undone for five minutes across local midnight', () => {
+  const state = emptyState(); state.zone = 'Europe/Berlin'; startRun(state, START);
+  saveItem(state, { title: 'Late task', kind: 'task', category: 'mind', days: [], due: null }, START);
+  const item = state.items[0];
+  const midnight = Date.parse('2023-10-24T22:00:00Z'), checkedAt = midnight - 20_000;
+  complete(state, item.id, checkedAt);
+  const restored = parseBackup(JSON.stringify(state));
+  for (const date of ['2023-10-24', '2023-10-25']) {
+    assert.deepEqual(homeItems(restored, checkedAt + 299_999, date).map(i => i.id), [item.id]);
+    assert.deepEqual(homeItems(restored, checkedAt + 300_000, date), []);
+  }
+  toggleCompletion(state, item.id, midnight + 30_000, '2023-10-25');
+  assert.deepEqual(homeItems(state, midnight + DAY).map(i => i.id), [item.id]);
+});
+
+test('a backdated task gets five minutes from the time it was checked', () => {
+  const state = emptyState(); state.zone = 'UTC'; startRun(state, START);
+  saveItem(state, { title: 'Backdated task', kind: 'task', category: 'mind', days: [], due: null }, START);
+  const checkedAt = START + DAY;
+  complete(state, state.items[0].id, checkedAt, '2023-10-24');
+  assert.equal(homeItems(state, checkedAt + 299_999).length, 1);
+  assert.equal(homeItems(state, checkedAt + 300_000).length, 0);
 });

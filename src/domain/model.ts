@@ -44,6 +44,12 @@ export function dayStart(date: string, zone: string, boundaryFrom: DayBoundary =
 }
 export function versionAt<T extends { from: string }>(versions: T[], date: string): T | undefined { return versions.filter(v => v.from <= date).at(-1); }
 export function dueAt(item: Item, date: string) { const v = versionAt(item.versions, date); return v?.due !== undefined ? v.due : item.due; }
+export function taskExpired(state: State, item: Item, now: number) {
+  if (item.kind !== 'task') return false;
+  const completion = state.completions.find(c => c.item === item.id && !c.undone && (c.kind ?? item.kind) === 'task');
+  return !!completion && now >= (completion.recordedAt ?? completion.at) + 5 * 60_000
+    && dateAt(now, state.zone, boundaryFor(state)) > completion.date;
+}
 export function planFor(state: State, date: string): Plan {
   const stored = state.plans.find(p => p.date === date);
   if (stored) return stored;
