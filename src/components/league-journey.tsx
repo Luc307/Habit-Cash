@@ -9,21 +9,20 @@ import { useFeedback } from './feedback';
 import { LeagueEmblem } from './league-badge';
 import { Button, Icon, useTheme } from './ui';
 
-export function LeagueOverview({ rating, onPress }: { rating: number; onPress: () => void }) {
+export function LeagueOverview({ rating, onPress, onShortcut }: { rating: number; onPress: () => void; onShortcut: () => void }) {
   const { colors, styles } = useTheme(), feedback = useFeedback();
   const { width, height } = useWindowDimensions();
-  const rank = rankFor(rating), size = Math.max(112, Math.min(228, width - 80, (height - 380) * .55));
+  const rank = rankFor(rating), size = Math.max(52, Math.min(148, width - 80, (height - 320) * .4));
   const circumference = 2 * Math.PI * 88;
   return <View style={{ alignItems: 'center', gap: 6 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`View leagues. ${rank.name}, ${rating} Elo. ${rank.next ? `${Math.floor(rank.progress * 100)} percent to ${rank.next.name}` : 'Highest league'}`} onPress={() => { feedback('tap'); onPress(); }} style={({ pressed }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .72 : 1 })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`View leagues. ${rank.name}, ${rating} Elo. ${rank.next ? `${Math.floor(rank.progress * 100)} percent to ${rank.next.name}` : 'Highest league'}`} onLongPress={onShortcut} onPress={() => { feedback('tap'); onPress(); }} style={({ pressed }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .72 : 1 })}>
       <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 200 200" style={{ position: 'absolute' }}>
         <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.divider} strokeWidth="8" />
         {rank.progress > 0 && <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.accent} strokeWidth="8" strokeLinecap="round" strokeDasharray={[circumference * rank.progress, circumference]} transform="rotate(-90 100 100)" />}
       </Svg>
       <LeagueEmblem rating={rating} size={size * .68} />
     </Pressable>
-    <Text style={[styles.title, { fontSize: Math.min(38, width * .10), letterSpacing: -1, fontVariant: ['tabular-nums'] }]}>{rating} Elo</Text>
-    <Text style={[styles.subheading, { color: colors.secondary }]}>{rank.name}</Text>
+    <Text style={styles.small}>{rank.name} · {rating} Elo</Text>
   </View>;
 }
 

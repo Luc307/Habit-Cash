@@ -1,29 +1,19 @@
-import { useState } from 'react';
-import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Copy, Icon, useTheme } from './ui';
-import { useFeedback } from './feedback';
+import { Text, View } from 'react-native';
+import { Button, Copy, useTheme } from './ui';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 
-export function CompetitiveDevTools() {
+export function CompetitiveDevTools({ onSignIn }: { onSignIn: () => void }) {
   const { colors, styles } = useTheme();
-  const feedback = useFeedback();
-  const [expanded, setExpanded] = useState(false);
   const account = useCompetitive();
   const { state, busy: saving } = useStore();
   const local = state?.competitive, snapshot = local?.snapshot, community = snapshot?.community;
   const disabled = !account.ready || !account.configured || account.busy || saving || account.offline || account.conflict;
   const testing = account.signedIn && community?.testing;
   const pending = local?.outbox.length ?? 0, rejected = local?.rejected.length ?? 0;
-  return <View style={{ borderTopWidth: 1, borderColor: colors.divider }}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Developer tools" accessibilityState={{ expanded }} onPress={() => { feedback('tap'); setExpanded(value => !value); }} style={({ pressed }) => [styles.control, { minHeight: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? .65 : 1 }]}>
-      <Text style={[styles.small, { flex: 1, fontWeight: '500' }]}>Developer tools</Text>
-      <View style={{ transform: [{ rotate: expanded ? '90deg' : '0deg' }] }}><Icon name="Chevron" size={14} color={colors.secondary} /></View>
-    </Pressable>
-    {expanded && <View style={{ gap: 12, paddingBottom: 4 }}>
+  return <View style={{ gap: 12 }}>
       <Copy small>Private test rounds. Your saved stock stays unchanged.</Copy>
-      {!account.signedIn ? <ToolButton disabled={!account.ready} onPress={() => router.push('/account')}>Sign in to test</ToolButton> : <>
+      {!account.signedIn ? <ToolButton disabled={!account.ready} onPress={onSignIn}>Sign in to test</ToolButton> : <>
       {!community ? <ToolButton disabled={disabled} onPress={() => { void account.develop('create'); }}>Create test community</ToolButton> : !testing ? <Copy small>Testing needs a free community slot. Leaving an active real round costs 10%.</Copy> : <>
         {community.status === 'lobby' && <ToolButton disabled={disabled} onPress={() => { void account.develop('add-player'); }}>Add test opponent</ToolButton>}
         {community.status === 'active' && <>
@@ -43,7 +33,6 @@ export function CompetitiveDevTools() {
         <Button quiet label="Refresh and sync" disabled={disabled} style={{ minHeight: 44, paddingVertical: 8 }} textColor={colors.secondary} onPress={() => { void account.refresh(); }}><Text style={{ fontSize: 13, fontWeight: '400' }}>Sync now</Text></Button>
       </View>
       </>}
-    </View>}
   </View>;
 }
 

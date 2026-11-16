@@ -13,6 +13,15 @@ Track habits, tasks, and goals. Watch your fictional stock grow and join optiona
 | [Competitive](https://tracker.130-61-72-172.sslip.io/competitive) | Ranked matches |
 | [Introduction preview](https://tracker.130-61-72-172.sslip.io/introduction-preview) | Replay the first-use introduction |
 
+## App shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `6` on web | Replay the first-use introduction. |
+| `7` on desktop web | Toggle light and dark appearance for the session. |
+| Two taps, clicks, or web key presses during the opening | Skip the daily or quick opening. |
+| Hold the center icon on Community or Competitive, or press `Shift+D` on web | Open that tab’s test tools. Competitive requires a signed-in account with ranked data loaded. |
+
 ## Run locally
 
 Install Node.js 24, then run `npm ci`. Copy [`.env.example`](.env.example) to `.env.local`.
