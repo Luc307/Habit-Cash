@@ -204,7 +204,7 @@ test('health endpoint is public and proxy rate limits separate real client addre
   const oldStatusFile = process.env.COMPETITIVE_BACKUP_STATUS;
   process.env.COMPETITIVE_BACKUP_STATUS = statusFile;
   writeFileSync(statusFile, new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString());
-  const server = createApi(service);
+  const server = createApi(service, [], false, true);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = server.address(); assert.ok(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}`;

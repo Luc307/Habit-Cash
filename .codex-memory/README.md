@@ -21,3 +21,5 @@ Community and Competitive tabs are fixed-height entry screens. Open round or mat
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/OPERATIONS.md.
 
 Optional product analytics lives in Settings. The first-use introduction runs without an analytics prompt.
+
+The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/OPERATIONS.md for thresholds and Caddy's trusted proxy setup.
