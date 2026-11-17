@@ -33,6 +33,36 @@ function ColorWash({ id, color, strength = .22 }: { id: string; color: string; s
   </View>;
 }
 
+const rhythmColors = ['#ADC4FF', '#C1AFFF', '#F1ADEC', '#FF9A92', '#FFC18F', '#F7DA9E', '#8EF5C2'];
+const rhythmHeights = [36, 62, 49, 88, 68, 46, 73];
+
+function RhythmBeat({ index, selected, reduced }: { index: number; selected: boolean; reduced: boolean }) {
+  const [level] = useState(() => new Animated.Value(reduced && selected ? 1 : 0));
+  const color = rhythmColors[index];
+
+  useEffect(() => {
+    const animation = Animated.timing(level, {
+      toValue: selected ? 1 : 0,
+      duration: reduced ? 0 : 340,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [level, reduced, selected]);
+
+  return <View pointerEvents="none" aria-hidden style={styles.beatLane}>
+    <Animated.View style={[styles.beat, {
+      height: rhythmHeights[index],
+      backgroundColor: color,
+      opacity: level.interpolate({ inputRange: [0, 1], outputRange: [.27, 1] }),
+      transform: [{ scaleY: level.interpolate({ inputRange: [0, 1], outputRange: [10 / rhythmHeights[index], 1] }) }],
+    }]}>
+      <ColorWash id={`rhythm-beat-${index}`} color="#FFFFFF" strength={.38} />
+    </Animated.View>
+  </View>;
+}
+
 export const useFirstUseTour = () => useContext(TourContext);
 
 export function FirstUseTourProvider({ children, preview = false, enabled = true }: { children: ReactNode; preview?: boolean; enabled?: boolean }) {
@@ -199,10 +229,13 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
           </View>
           {step === 0 && <TextInput accessibilityLabel="Objective name" placeholder="Read 5 pages" placeholderTextColor={muted} value={title} onChangeText={setTitle} maxLength={80} autoCapitalize="sentences" selectionColor={blue} style={styles.input} />}
           {step === 1 && <View style={styles.rhythm}>
-            <ColorWash id="rhythm-wash" color={coral} />
-            <View style={styles.choices}>{days.map(day => {
+            <ColorWash id="rhythm-wash" color="#8F78FF" strength={.28} />
+            <View style={styles.beatRow}>{days.map((day, index) =>
+              <RhythmBeat key={day.id} index={index} selected={schedule.includes(day.id)} reduced={reduced} />
+            )}</View>
+            <View style={styles.choices}>{days.map((day, index) => {
               const selected = schedule.includes(day.id);
-              return <Pressable key={day.id} accessibilityRole="checkbox" accessibilityLabel={day.label} aria-checked={selected} accessibilityState={{ checked: selected }} onPress={() => { feedback('tap'); setSchedule(value => value.includes(day.id) ? value.filter(id => id !== day.id) : [...value, day.id]); }} style={({ pressed }) => [styles.choice, styles.day, selected && styles.daySelected, { transform: [{ scale: pressed && !reduced ? .94 : 1 }] }]}>
+              return <Pressable key={day.id} accessibilityRole="checkbox" accessibilityLabel={day.label} aria-checked={selected} accessibilityState={{ checked: selected }} onPress={() => { feedback('tap'); setSchedule(value => value.includes(day.id) ? value.filter(id => id !== day.id) : [...value, day.id]); }} style={({ pressed }) => [styles.choice, styles.day, selected && { backgroundColor: rhythmColors[index], borderColor: rhythmColors[index] }, { transform: [{ scale: pressed && !reduced ? .94 : 1 }] }]}>
                 <View style={styles.dayMark}>{selected && <Icon name="Check" size={13} color={navy} />}</View>
                 <Text style={[styles.option, { color: selected ? navy : ink }]}>{day.label.slice(0, 2)}</Text>
               </Pressable>;
@@ -290,9 +323,11 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', gap: 5 },
   choice: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   option: { fontSize: 14, fontWeight: '700' },
-  rhythm: { overflow: 'hidden', borderRadius: 16, backgroundColor: '#192640', paddingHorizontal: 7, paddingVertical: 7 },
+  rhythm: { overflow: 'hidden', borderRadius: 16, backgroundColor: '#192640', paddingHorizontal: 8, paddingBottom: 8, gap: 7 },
+  beatRow: { height: 112, flexDirection: 'row', gap: 5 },
+  beatLane: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  beat: { width: '47%', maxWidth: 26, borderRadius: 13, overflow: 'hidden' },
   day: { minWidth: 0, gap: 4, paddingVertical: 8, borderWidth: 1, borderColor: '#6D637D', backgroundColor: '#292B46' },
-  daySelected: { backgroundColor: coral, borderColor: '#FFC0B9' },
   dayMark: { height: 14, alignItems: 'center', justifyContent: 'center' },
   reward: { overflow: 'hidden', borderWidth: 1, backgroundColor: '#192640', paddingHorizontal: 4, paddingTop: 16, paddingBottom: 5, gap: 5 },
   rewardValue: { fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
