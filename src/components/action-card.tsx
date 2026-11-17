@@ -39,9 +39,11 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { i
       flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? .65 : 1,
     })}>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-      {dueBadge && <Text style={[styles.small, { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', color: colors.background, backgroundColor: colors.highlight, fontWeight: '700' }]}>{dueBadge}</Text>}
-      <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{item.title}</Text>
-      <Text style={styles.small}>{kind === 'quit' ? `Quit · ${cleanDays} clean days · +${version.reward ?? 5}% after ${version.quitDays ?? 7} clean days` : kind === 'habit' ? 'Habit' : 'Task'}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1, minWidth: 0 }}>{item.title}</Text>
+          {dueBadge && <Text style={[styles.small, { maxWidth: '60%', flexShrink: 0, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', color: colors.background, backgroundColor: colors.highlight, fontWeight: '700' }]}>{dueBadge}</Text>}
+        </View>
+        <Text style={styles.small}>{kind === 'quit' ? `Quit · ${cleanDays} clean days · +${version.reward ?? 5}% after ${version.quitDays ?? 7} clean days` : kind === 'habit' ? 'Habit' : 'Task'}</Text>
       </View>
     <Text accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={{ color: relapse ? colors.danger : ink, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Text>
     </Pressable>
