@@ -19,3 +19,5 @@ Completed tasks leave the task lists after their planning day and a five-minute 
 Community and Competitive tabs are fixed-height entry screens. Open round or match details to see longer content. Hold the center icon or press Shift+D on web to open test tools. README lists the app shortcuts.
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/OPERATIONS.md.
+
+Optional product analytics lives in Settings. The first-use introduction runs without an analytics prompt.

@@ -2,8 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { Animated, AppState, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { AnalyticsChoice } from './analytics-choice';
-import { analyticsAvailable, recordAnalytics, useAnalyticsPreference } from '../data/analytics';
+import { recordAnalytics } from '../data/analytics';
 import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
 import { completeIntroduction, createIntroDemo, shouldReplayIntroduction, type IntroHabit } from '../domain/first-use-intro';
@@ -27,7 +26,6 @@ export const useFirstUseTour = () => useContext(TourContext);
 export function FirstUseTourProvider({ children, preview = false, enabled = true }: { children: ReactNode; preview?: boolean; enabled?: boolean }) {
   const { state, act, error } = useStore();
   const opening = useContext(OpeningVisible);
-  const analytics = useAnalyticsPreference();
   const reduced = useReducedMotion();
   const [replaying, setReplaying] = useState(preview);
   const [cutsceneDone, setCutsceneDone] = useState(false);
@@ -38,7 +36,6 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
   const active = enabled && !!state && (!!exit || replaying || (!preview && !state.tourCompleted));
   const practice = exit?.practice ?? (preview || !!state?.tourCompleted);
   const visible = active && !opening;
-  const ask = !preview && !replaying && analyticsAvailable && (analytics.status === 'ask' || analytics.status === 'loading');
   const finishCutscene = useCallback(() => setCutsceneDone(true), []);
   const replay = useCallback(() => {
     if (!enabled || exit) return;
@@ -70,7 +67,7 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
     <View style={{ flex: 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}>{children}</View>
     {active && <Modal visible={visible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
       <Animated.View style={{ flex: 1, backgroundColor: navy, opacity: cover }} pointerEvents={exit ? 'none' : 'auto'}>
-      {!cutsceneDone ? <FirstUseCutscene key={generation} playing={visible && foreground} onDone={finishCutscene} /> : ask ? <AnalyticsChoice firstUse /> : <Tour key={generation} practice={practice} foreground={visible && foreground} error={practice ? '' : error} onFinish={async habit => {
+      {!cutsceneDone ? <FirstUseCutscene key={generation} playing={visible && foreground} onDone={finishCutscene} /> : <Tour key={generation} practice={practice} foreground={visible && foreground} error={practice ? '' : error} onFinish={async habit => {
         setExit({ practice });
         if (!practice && !await act((draft, at) => { completeIntroduction(draft, habit, at); })) {
           setExit(null);
