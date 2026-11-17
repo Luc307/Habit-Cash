@@ -87,8 +87,11 @@ export function smoothChartPath(points: CurvePoint[]) {
 }
 
 export function includeChartGoal(scale: { min: number; max: number }, goal?: number) {
-  if (goal === undefined || goal < scale.min) return scale;
-  return { min: scale.min, max: Math.max(scale.max, goal * 1.08) };
+  if (goal === undefined || goal <= scale.max) return scale;
+  const span = scale.max - scale.min;
+  const max = goal + span * .03;
+  if (max > scale.max + span * .12) return scale;
+  return { min: scale.min, max };
 }
 
 export function chartScale(values: number[], zero: boolean) {

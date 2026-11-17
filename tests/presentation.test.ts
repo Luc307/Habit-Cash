@@ -6,12 +6,16 @@ import { categoryChoices, categoryStyle } from '../src/domain/categories';
 import { emptyState, money, touch } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 
-test('chart scale keeps the next goal visible in Auto and From zero', () => {
+test('chart scale fits nearby goals without flattening the stock history', () => {
   for (const zero of [false, true]) {
     const base = chartScale([100, 105], zero);
-    const scale = includeChartGoal(base, 200);
+    const nearbyGoal = base.max + (base.max - base.min) * .05;
+    const scale = includeChartGoal(base, nearbyGoal);
     assert.equal(scale.min, base.min);
-    assert.ok(scale.max > 200);
+    assert.ok(scale.max > nearbyGoal);
+    assert.ok(scale.max - base.max <= (base.max - base.min) * .12);
+    assert.equal(includeChartGoal(base, 500), base);
+    assert.equal(includeChartGoal(base, base.max - 1), base);
     assert.equal(includeChartGoal(base), base);
   }
 });

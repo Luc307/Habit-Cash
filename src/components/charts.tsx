@@ -45,8 +45,11 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const base = chartGeometry(points, width, zero);
   const high = points.reduce((max, point) => Math.max(max, point.value), 0);
   const nextGoal = goals.find(goal => goal.value > high);
-  const goal = zoomable ? nextGoal?.value : goals[0]?.value;
-  const overview = { start: base.start, end: Math.max(base.end, base.start + 60000), ...includeChartGoal({ min: base.min, max: base.max }, goal) };
+  const goal = goals[0]?.value;
+  const baseScale = zoomable
+    ? { min: base.min, max: Math.max(base.max, (nextGoal?.value ?? 0) * 1.08) }
+    : includeChartGoal(base, goal);
+  const overview = { start: base.start, end: Math.max(base.end, base.start + 60000), min: baseScale.min, max: baseScale.max };
   const historyScale = chartScale(history.map(point => point.value), zero);
   const bounds = { ...overview, start: Math.min(overview.start, history[0]?.at ?? overview.start), minValueSpan: Math.max(explorable ? .000001 : 2, (overview.max - overview.min) / 20), min: 0, max: Math.max(overview.max, historyScale.max, ...(zoomable ? goals.map(goal => goal.value * 1.1) : [])) + (explorable ? (overview.max - overview.min) * 2 : 0) };
   if (resets.time !== resetTime || resets.scale !== resetScale) {
