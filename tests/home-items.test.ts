@@ -6,16 +6,16 @@ import { parseBackup } from '../src/data/validate';
 
 const START = Date.parse('2023-10-24T08:00:00Z'), DAY = 86400000;
 
-test('due badges appear only on unfinished tasks due today or earlier', () => {
+test('the overdue badge appears only on unfinished tasks past their due date', () => {
   const state = emptyState(); state.zone = 'UTC'; startRun(state, START);
   const today = dateAt(START, state.zone);
-  for (const [kind, due] of [['habit', null], ['task', today], ['task', addDays(today, -1)], ['task', null], ['quit', null]] as const) {
+  for (const [kind, due] of [['habit', null], ['task', today], ['task', addDays(today, -1)], ['task', null], ['quit', null], ['task', addDays(today, 1)]] as const) {
     saveItem(state, { title: kind, kind, category: 'mind', days: [2], due }, START);
   }
-  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, 'Due today', 'Overdue', null, null]);
+  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, null, 'Overdue', null, null, null]);
   complete(state, state.items[0].id, START);
   complete(state, state.items[2].id, START);
-  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, 'Due today', null, null, null]);
+  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, null, null, null, null, null]);
 });
 
 test('return prompt requires a previous visit and a fully missed scheduled habit day', () => {

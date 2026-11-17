@@ -15,14 +15,13 @@ export function homeItems(state: State, now: number, date = dateAt(now, state.zo
   }), state, now, date);
 }
 
-export function homeDueBadge(state: State, item: Item, today: string): 'Due today' | 'Overdue' | null {
+export function homeDueBadge(state: State, item: Item, today: string): 'Overdue' | null {
   const version = versionAt(item.versions, today);
   if (!version || version.archived || item.deleted || done(state, item, today)) return null;
   const kind = version.kind ?? item.kind;
   if (kind !== 'task') return null;
   const due = dueAt(item, today);
-  if (!due || due > today) return null;
-  return due === today ? 'Due today' : 'Overdue';
+  return due && due < today ? 'Overdue' : null;
 }
 
 export function returningAfterMissedHabitDay(state: State, now: number) {

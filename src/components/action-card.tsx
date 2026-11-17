@@ -15,7 +15,7 @@ export function CategoryIcon({ categoryId }: { categoryId?: string }) {
   return <View accessibilityLabel={category.name} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: `${color}25`, borderWidth: 1, borderColor: `${color}28`, boxShadow: 'inset 0 1px 4px #9AC7FF25', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, lineHeight: 32 }}>{category.icon}</Text></View>;
 }
 
-export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { item: Item; categoryId?: string; date?: string; onComplete?: () => void; dueBadge?: 'Due today' | 'Overdue' | null }) {
+export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { item: Item; categoryId?: string; date?: string; onComplete?: () => void; dueBadge?: 'Overdue' | null }) {
   const { state, now, busy, act } = useStore();
   const { colors, styles, isDark } = useTheme();
   const feedback = useFeedback();
