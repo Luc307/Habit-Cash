@@ -19,7 +19,6 @@ export function homeDueBadge(state: State, item: Item, today: string): 'Due toda
   const version = versionAt(item.versions, today);
   if (!version || version.archived || item.deleted || done(state, item, today)) return null;
   const kind = version.kind ?? item.kind;
-  if (kind === 'habit' && planFor(state, today).entries.some(entry => entry.item === item.id)) return 'Due today';
   if (kind !== 'task') return null;
   const due = dueAt(item, today);
   if (!due || due > today) return null;

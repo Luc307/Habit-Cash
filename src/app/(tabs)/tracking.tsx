@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react';
-import { router } from 'expo-router';
 import { earnedGoals, GOALS } from '../../domain/goals';
 import { Text, View } from 'react-native';
-import { Button, Copy, Icon, Divider, Heading, Screen, useTheme } from '../../components/ui';
+import { Copy, Icon, Divider, Heading, Screen, useTheme } from '../../components/ui';
 import { Chart, Radar } from '../../components/charts';
 import { ShareControls } from '../../components/share-controls';
 import { GoalHint } from '../../components/goal-journey';
@@ -86,10 +85,9 @@ export default function Tracking() {
         </View>
       </View>;
     })}
-    </View><Divider /><Heading>Share</Heading><ShareControls inspect={inspect} onInspectChange={setInspect} days={preset.days} zero={preset.zero} timeMatches={matches.time} scaleMatches={matches.scale}
+    </View><Divider /><Heading>Stock chart</Heading><ShareControls inspect={inspect} onInspectChange={setInspect} days={preset.days} zero={preset.zero} timeMatches={matches.time} scaleMatches={matches.scale}
       onDaysChange={days => { setPreset(p => ({ ...p, days, time: p.time + 1 })); setMatches(m => ({ ...m, time: true })); }}
       onZeroChange={zero => { setPreset(p => ({ ...p, zero, scale: p.scale + 1 })); setMatches(m => ({ ...m, scale: true })); }} />{run && <><Chart key={run.id} explorable resetTime={preset.time} resetScale={preset.scale}
-      onViewportMatchChange={updateMatches} history={chartPoints(state, run, now, Infinity)} accent={colors.accent} points={chartPoints(state, run, now, preset.days)} zero={preset.zero} zone={run.zone} selectable={inspect} nowLabel goals={nextGoal ? [nextGoal] : []} goalLabels={false} /><GoalHint state={state} now={now} value={stockValue} />
-      <Button quiet style={{ alignSelf: 'flex-start' }} onPress={() => router.push({ pathname: '/share', params: { run: run.id } })}>Share chart</Button></>}
+      onViewportMatchChange={updateMatches} history={chartPoints(state, run, now, Infinity)} accent={colors.accent} points={chartPoints(state, run, now, preset.days)} zero={preset.zero} zone={run.zone} selectable={inspect} nowLabel goals={nextGoal ? [nextGoal] : []} goalLabels={false} /><GoalHint state={state} now={now} value={stockValue} /></>}
   </Screen>;
 }

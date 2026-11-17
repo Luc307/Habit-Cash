@@ -6,13 +6,13 @@ import { parseBackup } from '../src/data/validate';
 
 const START = Date.parse('2023-10-24T08:00:00Z'), DAY = 86400000;
 
-test('due badges distinguish scheduled habits and dated tasks from open-ended or finished tasks', () => {
+test('due badges appear only on unfinished tasks due today or earlier', () => {
   const state = emptyState(); state.zone = 'UTC'; startRun(state, START);
   const today = dateAt(START, state.zone);
   for (const [kind, due] of [['habit', null], ['task', today], ['task', addDays(today, -1)], ['task', null], ['quit', null]] as const) {
     saveItem(state, { title: kind, kind, category: 'mind', days: [2], due }, START);
   }
-  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), ['Due today', 'Due today', 'Overdue', null, null]);
+  assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, 'Due today', 'Overdue', null, null]);
   complete(state, state.items[0].id, START);
   complete(state, state.items[2].id, START);
   assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, 'Due today', null, null, null]);
