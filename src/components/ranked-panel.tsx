@@ -200,7 +200,7 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
       </View>}
-      <Button disabled={!match && (disabled || !!testSnapshot)} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight }} onPress={() => {
+      <Button disabled={!match && (disabled || !!testSnapshot)} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!match && !snapshot.queue && { minHeight: 78 }) }} onPress={() => {
         if (match) { setDialog('match'); return; }
         if (!snapshot.queue) void ranked.enableNotifications();
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
