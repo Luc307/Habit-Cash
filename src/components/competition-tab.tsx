@@ -1,6 +1,7 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Modal, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useReducedMotion } from './motion';
 import { Button, Icon, Screen, useTheme } from './ui';
 
 export function useDeveloperShortcut(open: () => void, enabled = true) {
@@ -41,12 +42,28 @@ export function CompetitionCaption({ children }: { children: ReactNode }) {
   return <Text style={[styles.text, { color: colors.secondary, textAlign: 'center', fontSize: height < 480 ? 14 : 17, lineHeight: height < 480 ? 19 : 24 }]} numberOfLines={2}>{children}</Text>;
 }
 
+export function BreathingEmblem({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const reduced = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  useFocusEffect(useCallback(() => {
+    if (reduced) return;
+    const timing = { easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web', isInteraction: false };
+    const breath = Animated.loop(Animated.sequence([
+      Animated.timing(scale, { ...timing, toValue: 1.024, duration: 3200 }),
+      Animated.timing(scale, { ...timing, toValue: 1, duration: 3800 }),
+    ]));
+    breath.start();
+    return () => { breath.stop(); scale.setValue(1); };
+  }, [reduced, scale]));
+  return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
+}
+
 export function CompetitionEmblem({ name, onShortcut }: { name: string; onShortcut?: () => void }) {
   const { colors, isDark } = useTheme();
   const size = useCompetitionEmblemSize();
-  const icon = <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: isDark ? colors.selected : colors.text, alignItems: 'center', justifyContent: 'center' }}>
+  const icon = <BreathingEmblem style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: isDark ? colors.selected : colors.text, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name={name} size={size * .48} color={isDark ? colors.text : colors.surface} />
-  </View>;
+  </BreathingEmblem>;
   return onShortcut ? <Pressable accessible accessibilityLabel={name} accessibilityHint="Touch and hold to open developer tools" onLongPress={onShortcut}>{icon}</Pressable> : icon;
 }
 

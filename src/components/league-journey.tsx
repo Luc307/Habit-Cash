@@ -7,7 +7,7 @@ import { shouldDismissSheet } from '../domain/gestures';
 import { useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { LeagueEmblem } from './league-badge';
-import { CompetitionCaption, useCompetitionEmblemSize } from './competition-tab';
+import { BreathingEmblem, CompetitionCaption, useCompetitionEmblemSize } from './competition-tab';
 import { Button, Icon, useTheme } from './ui';
 
 export function LeagueOverview({ rating, onPress, onShortcut }: { rating: number; onPress: () => void; onShortcut: () => void }) {
@@ -16,11 +16,13 @@ export function LeagueOverview({ rating, onPress, onShortcut }: { rating: number
   const circumference = 2 * Math.PI * 88;
   return <View style={{ alignItems: 'center', gap: 6 }}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View leagues. ${rank.name}, ${rating} Elo. ${rank.next ? `${Math.floor(rank.progress * 100)} percent to ${rank.next.name}` : 'Highest league'}`} onLongPress={onShortcut} onPress={() => { feedback('tap'); onPress(); }} style={({ pressed }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .72 : 1 })}>
-      <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 200 200" style={{ position: 'absolute' }}>
-        <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.divider} strokeWidth="8" />
-        {rank.progress > 0 && <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.accent} strokeWidth="8" strokeLinecap="round" strokeDasharray={[circumference * rank.progress, circumference]} transform="rotate(-90 100 100)" />}
-      </Svg>
-      <LeagueEmblem rating={rating} size={size * .68} />
+      <BreathingEmblem style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 200 200" style={{ position: 'absolute' }}>
+          <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.divider} strokeWidth="8" />
+          {rank.progress > 0 && <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.accent} strokeWidth="8" strokeLinecap="round" strokeDasharray={[circumference * rank.progress, circumference]} transform="rotate(-90 100 100)" />}
+        </Svg>
+        <LeagueEmblem rating={rating} size={size * .68} />
+      </BreathingEmblem>
     </Pressable>
     <CompetitionCaption>{rank.name} · {rating} Elo</CompetitionCaption>
   </View>;
