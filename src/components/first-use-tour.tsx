@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { Animated, AppState, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { recordAnalytics } from '../data/analytics';
+import { analyticsAvailable, recordAnalytics, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
 import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
 import { completeIntroduction, createIntroDemo, shouldReplayIntroduction, type IntroHabit } from '../domain/first-use-intro';
@@ -18,7 +18,7 @@ const days = [{ id: 1, label: 'Monday' }, { id: 2, label: 'Tuesday' }, { id: 3, 
 const rewards = [{ value: 5, label: 'Easy' }, { value: 12, label: 'Medium' }, { value: 20, label: 'Hard' }];
 const titles = ['Make it yours.', 'Find your rhythm.', 'Pick your reward.', 'Try a check-in.'];
 const accents = [blue, coral, mint, mint];
-const rise = 'M0 112H87C143 112 146 94 181 84S218 65 251 50S285 29 314 22L360 10';
+const rise = 'M0 112H87C143 112 146 94 181 84S218 65 251 50S285 29 314 22L345 14';
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 function ColorWash({ id, color, strength = .22 }: { id: string; color: string; strength?: number }) {
@@ -107,6 +107,9 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
   const [price, setPrice] = useState(RULES.initial);
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
+  const analytics = useAnalyticsPreference();
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState(false);
   const savingRef = useRef(false);
   const heading = useRef<Text>(null);
   const reported = useRef(new Set<number>());
@@ -197,13 +200,11 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
           {step === 0 && <TextInput accessibilityLabel="Objective name" placeholder="Read 5 pages" placeholderTextColor={muted} value={title} onChangeText={setTitle} maxLength={80} autoCapitalize="sentences" selectionColor={blue} style={styles.input} />}
           {step === 1 && <View style={styles.rhythm}>
             <ColorWash id="rhythm-wash" color={coral} />
-            <View style={styles.choices}>{days.map((day, index) => {
+            <View style={styles.choices}>{days.map(day => {
               const selected = schedule.includes(day.id);
-              const next = days[index + 1];
-              return <Pressable key={day.id} accessibilityRole="checkbox" accessibilityLabel={day.label} aria-checked={selected} accessibilityState={{ checked: selected }} onPress={() => { feedback('tap'); setSchedule(value => value.includes(day.id) ? value.filter(id => id !== day.id) : [...value, day.id]); }} style={({ pressed }) => [styles.choice, styles.day, { opacity: pressed ? .75 : 1 }]}>
-                {selected && next && schedule.includes(next.id) && <View pointerEvents="none" style={styles.dayLink} />}
-                <View style={[styles.dayDot, selected && styles.dayDotSelected]} />
-                <Text style={[styles.option, { color: selected ? coral : muted }]}>{day.label.slice(0, 2)}</Text>
+              return <Pressable key={day.id} accessibilityRole="checkbox" accessibilityLabel={day.label} aria-checked={selected} accessibilityState={{ checked: selected }} onPress={() => { feedback('tap'); setSchedule(value => value.includes(day.id) ? value.filter(id => id !== day.id) : [...value, day.id]); }} style={({ pressed }) => [styles.choice, styles.day, selected && styles.daySelected, { transform: [{ scale: pressed && !reduced ? .94 : 1 }] }]}>
+                <View style={styles.dayMark}>{selected && <Icon name="Check" size={13} color={navy} />}</View>
+                <Text style={[styles.option, { color: selected ? navy : ink }]}>{day.label.slice(0, 2)}</Text>
               </Pressable>;
             })}</View>
           </View>}
@@ -215,7 +216,8 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
               <Text style={[styles.rewardValue, { color: selected ? mint : ink }]}>+{option.value}%</Text>
               <Text style={[styles.option, { color: selected ? ink : muted }]}>{option.label}</Text>
               <Svg aria-hidden width="100%" height={36} viewBox="0 0 84 42">
-                <Path d={`M5 36H20C35 36 47 ${peak + 5} 77 ${peak}`} fill="none" stroke={selected ? mint : blue} strokeOpacity={selected ? 1 : .55} strokeWidth="2" strokeLinecap="round" />
+                <Path d={`M5 36H20C35 36 47 ${peak + 5} 77 ${peak}`} fill="none" stroke={selected ? mint : blue} strokeOpacity={selected ? 1 : .55} strokeWidth={selected ? 3 : 2} strokeLinecap="round" />
+                {selected && <Path d={`M5 36H20C35 36 47 ${peak + 5} 77 ${peak}V42H5Z`} fill={mint} opacity=".16" />}
                 <Circle cx="77" cy={peak} r="3" fill={selected ? mint : blue} opacity={selected ? 1 : .55} />
               </Svg>
             </Pressable>;
@@ -236,6 +238,8 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
                 <Path d="M0 112H87" stroke={mint} strokeWidth="3" />
                 {checked && <>
                   <AnimatedPath d={rise + 'V124H0Z'} fill="url(#area)" opacity={growth} />
+                  <AnimatedPath d="M345 14m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0" fill={mint} opacity={growth.interpolate({ inputRange: [0, .8, 1], outputRange: [0, 0, .22] })} />
+                  <AnimatedPath d="M345 14m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" fill={mint} opacity={growth.interpolate({ inputRange: [0, .8, 1], outputRange: [0, 0, 1] })} />
                   <AnimatedPath d={rise} fill="none" stroke={mint} strokeWidth="3" strokeLinecap="round" strokeDasharray={[420, 420]} strokeDashoffset={growth.interpolate({ inputRange: [0, 1], outputRange: [420, 0] })} />
                 </>}
               </Svg>
@@ -245,6 +249,18 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
               <View style={{ flex: 1 }}><Text style={styles.objectiveTitle}>{habit.title}</Text><Text style={styles.copy}>Habit · +{reward}%</Text></View>
               <Animated.View style={[styles.checkbox, checked && { backgroundColor: mint, transform: [{ scale: reduced ? 1 : growth.interpolate({ inputRange: [0, .55, 1], outputRange: [.88, 1.13, 1] }) }] }]}>{checked && <Icon name="Check" color={navy} />}</Animated.View>
             </Pressable>
+        {last && !practice && analyticsAvailable && (analytics.status === 'ask' || analytics.status === 'on') && <View style={styles.sharing}>
+          <Text style={styles.sharingTitle}>Optional usage sharing</Text>
+          {analytics.status === 'on' ? <Text style={styles.footnote}>Sharing is on. Manage it in Safety and privacy.</Text> : <>
+            <Text style={styles.footnote}>Share usage and error events with a random installation ID. Habit text, account details and photos stay private.</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: sharing }} disabled={sharing} style={({ pressed }) => [styles.shareButton, { opacity: pressed || sharing ? .65 : 1 }]} onPress={async () => {
+              setSharing(true);
+              setShareError(!await setAnalyticsConsent(true));
+              setSharing(false);
+            }}><Text style={styles.sharingTitle}>{sharing ? 'Turning on sharing…' : 'I’m 18+ and agree to share'}</Text></Pressable>
+            {shareError && <Text accessibilityRole="alert" style={styles.footnote}>Could not turn on sharing. You can try again or start tracking.</Text>}
+          </>}
+        </View>}
           </>}
         </Animated.View>
       </ScrollView>
@@ -274,11 +290,10 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', gap: 5 },
   choice: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   option: { fontSize: 14, fontWeight: '700' },
-  rhythm: { overflow: 'hidden', borderRadius: 16, backgroundColor: '#192640', paddingHorizontal: 5, paddingVertical: 12 },
-  day: { minWidth: 0, gap: 9, paddingVertical: 8 },
-  dayDot: { width: 13, height: 13, borderRadius: 7, borderWidth: 1, borderColor: '#8898B5', backgroundColor: '#192640' },
-  dayDotSelected: { backgroundColor: coral, borderColor: coral },
-  dayLink: { position: 'absolute', height: 2, top: 14, left: '50%', right: '-70%', backgroundColor: '#BE7779' },
+  rhythm: { overflow: 'hidden', borderRadius: 16, backgroundColor: '#192640', paddingHorizontal: 7, paddingVertical: 7 },
+  day: { minWidth: 0, gap: 4, paddingVertical: 8, borderWidth: 1, borderColor: '#6D637D', backgroundColor: '#292B46' },
+  daySelected: { backgroundColor: coral, borderColor: '#FFC0B9' },
+  dayMark: { height: 14, alignItems: 'center', justifyContent: 'center' },
   reward: { overflow: 'hidden', borderWidth: 1, backgroundColor: '#192640', paddingHorizontal: 4, paddingTop: 16, paddingBottom: 5, gap: 5 },
   rewardValue: { fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
   stock: { gap: 2, overflow: 'hidden', backgroundColor: '#182742', borderRadius: 16, paddingTop: 10 },
@@ -290,6 +305,9 @@ const styles = StyleSheet.create({
   objectiveTitle: { color: ink, fontSize: 18, fontWeight: '800' },
   checkbox: { width: 30, height: 30, borderWidth: 1.5, borderColor: mint, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   bottom: { paddingHorizontal: 24, paddingBottom: 18, gap: 8 },
+  sharing: { gap: 4, paddingHorizontal: 12, paddingTop: 9, borderRadius: 14, backgroundColor: '#1B2A42' },
+  sharingTitle: { color: blue, fontSize: 14, fontWeight: '700' },
+  shareButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   footnote: { color: muted, fontSize: 13, lineHeight: 19 },
   action: { minHeight: 58, borderRadius: 18, paddingHorizontal: 19, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   actionText: { color: navy, fontSize: 17, fontWeight: '800' },
