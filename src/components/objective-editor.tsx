@@ -66,13 +66,13 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     ? <Field label="Duration in days (1–365)" labelStyle={styles.subheading} value={quitDays} onChangeText={setQuitDays} keyboardType="number-pad" maxLength={3} error={attempted ? durationError : ''} />
     : <View style={{ gap: 12 }}>
       <Text style={styles.subheading}>On these days</Text>
+      {attempted && <FieldError>{daysError}</FieldError>}
       <View style={{ flexDirection: 'row', gap: 4 }}>{weekdays.map((day, index) => {
         const value = (index + 1) % 7;
         const selected = days.includes(value);
         return <Button key={day} label={day} selected={selected} onPress={() => setDays(selected ? days.filter(saved => saved !== value) : [...days, value])}
           style={{ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 0, alignItems: 'center' }}>{day[0]}</Button>;
       })}</View>
-      {attempted && <FieldError>{daysError}</FieldError>}
     </View>;
   const quit = kind === 'quit';
   const customQuitStake = quit && !stakes.some(({ percent }) => percent === penalty && percent * 2 === quitReward);

@@ -24,10 +24,10 @@ export default function CommunityForm() {
     {action === 'create' ? <>
       <Field label="Name" maxLength={40} value={name} onChangeText={setName} />
       <Field label="Duration (days)" value={duration} onChangeText={setDuration} keyboardType="number-pad" maxLength={2} />
-      <Button disabled={disabled || !name.trim() || !Number.isInteger(Number(duration)) || Number(duration) < 1 || Number(duration) > 30} onPress={() => { void submit('/create', { name, duration: Number(duration) }); }}>Create community</Button>
       <FieldError>{submitError}</FieldError>
+      <Button disabled={disabled || !name.trim() || !Number.isInteger(Number(duration)) || Number(duration) < 1 || Number(duration) > 30} onPress={() => { void submit('/create', { name, duration: Number(duration) }); }}>Create community</Button>
     </> : <>
-      <Field label="Community code" value={code} autoCapitalize="characters" autoCorrect={false} editable={!disabled} onChangeText={value => { setCode(value); setPreview(null); setCodeError(''); setSubmitError(''); }} maxLength={30} />
+      <Field label="Community code" value={code} error={codeError} autoCapitalize="characters" autoCorrect={false} editable={!disabled} onChangeText={value => { setCode(value); setPreview(null); setCodeError(''); setSubmitError(''); }} maxLength={30} />
       <Button disabled={disabled} onPress={async () => {
         setCodeError('');
         setSubmitError('');
@@ -37,8 +37,7 @@ export default function CommunityForm() {
         try { setPreview(await account.preview(code.trim(), setCodeError)); }
         finally { setPreviewing(false); }
       }}>{previewing ? 'Checking code…' : 'Preview community'}</Button>
-      <FieldError>{codeError}</FieldError>
-      {preview && <View style={styles.tile}><Heading>{preview.name}</Heading><Copy>{preview.duration} days · {preview.count} {preview.count === 1 ? 'player' : 'players'}</Copy><Button disabled={disabled} onPress={() => { void submit('/join', { code: preview.code }); }}>Join community</Button><FieldError>{submitError}</FieldError></View>}
+      {preview && <View style={styles.tile}><Heading>{preview.name}</Heading><Copy>{preview.duration} days · {preview.count} {preview.count === 1 ? 'player' : 'players'}</Copy><FieldError>{submitError}</FieldError><Button disabled={disabled} onPress={() => { void submit('/join', { code: preview.code }); }}>Join community</Button></View>}
     </>}
   </Screen>;
 }

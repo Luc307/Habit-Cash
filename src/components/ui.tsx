@@ -56,9 +56,9 @@ export function Button({ children, onPress, selected, disabled, quiet = false, l
 }
 export function FieldError({ children }: { children?: string }) {
   const { colors, styles } = useTheme();
-  return children ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.small, { color: colors.danger }]}>{children}</Text> : null;
+  return children ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.text, { color: colors.highlight, fontWeight: '700', borderLeftWidth: 3, borderLeftColor: colors.highlight, paddingLeft: 10 }]}>{children}</Text> : null;
 }
-export function Field({ label, labelStyle, error, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle; error?: string }) { const { colors, styles } = useTheme(); return <View style={{ gap: 8 }}><Text style={[styles.text, labelStyle]}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor={colors.secondary} selectionColor={colors.mint} style={styles.input} {...props} /><FieldError>{error}</FieldError></View>; }
+export function Field({ label, labelStyle, error, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle; error?: string }) { const { colors, styles } = useTheme(); return <View style={{ gap: 8 }}><Text style={[styles.text, labelStyle]}>{label}</Text><FieldError>{error}</FieldError><TextInput accessibilityLabel={label} aria-invalid={!!error || undefined} placeholderTextColor={colors.secondary} selectionColor={colors.mint} style={styles.input} {...props} /></View>; }
 export function Back() { return <Button quiet onPress={() => router.canGoBack() ? router.back() : router.replace('/')} label="Go back">Back</Button>; }
 export function Screen({ children, title, back = false, fill = false, showAccount = true, plain = false, scrollEnabled = true, scrollRef }: { children?: ReactNode; title?: string; back?: boolean; compact?: boolean; fill?: boolean; showAccount?: boolean; plain?: boolean; scrollEnabled?: boolean; scrollRef?: Ref<ScrollView> }) { const { colors, styles, isDark } = useTheme();
   const entrance = usePageEntrance();

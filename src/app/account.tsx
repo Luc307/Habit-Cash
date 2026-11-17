@@ -140,6 +140,7 @@ export default function Account() {
       <Field label="Account name" value={username} onChangeText={value => { setUsername(value); setSignInError(''); }} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} error={attempted ? usernameError : ''} />
       <View style={{ gap: 8 }}>
         <Copy>Password</Copy>
+        {attempted && <FieldError>{passwordError}</FieldError>}
         <View>
           <TextInput accessibilityLabel="Password" value={password} onChangeText={value => { setPassword(value); setSignInError(''); }} secureTextEntry={!visible} autoComplete="current-password" autoCapitalize="none" autoCorrect={false} maxLength={50} editable={!account.busy} returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor={colors.mint} style={[styles.input, accountStyles.passwordInput]} />
           <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} accessibilityState={{ disabled: account.busy }} disabled={account.busy} onPress={() => { feedback('tap'); setVisible(value => !value); }} style={({ pressed }) => [styles.control, accountStyles.passwordToggle, { opacity: account.busy ? .45 : pressed ? .65 : 1 }]}>
@@ -149,10 +150,9 @@ export default function Account() {
             </Svg>
           </Pressable>
         </View>
-        {attempted && <FieldError>{passwordError}</FieldError>}
       </View>
-      <Button disabled={disabled} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
       <FieldError>{accessError}</FieldError>
+      <Button disabled={disabled} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
       {account.ready && linkedOwner && <View style={{ gap: 8 }}>
         {removeDeviceOwner ? <Confirm title="Remove the previous account from this device?" action="Remove from this device" onCancel={() => setRemoveDeviceOwner(null)} onConfirm={async () => {
           if (await account.removeDeviceAccount(removeDeviceOwner)) setRemoveDeviceOwner(null);

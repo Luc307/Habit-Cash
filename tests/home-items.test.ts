@@ -13,6 +13,7 @@ test('the overdue badge appears only on unfinished tasks past their due date', (
     saveItem(state, { title: kind, kind, category: 'mind', days: [2], due }, START);
   }
   assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, null, 'Overdue', null, null, null]);
+  assert.deepEqual(homeItems(state, START).slice(0, 2).map(item => item.id), [state.items[2].id, state.items[1].id]);
   complete(state, state.items[0].id, START);
   complete(state, state.items[2].id, START);
   assert.deepEqual(state.items.map(item => homeDueBadge(state, item, today)), [null, null, null, null, null, null]);

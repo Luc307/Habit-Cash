@@ -20,7 +20,7 @@ Community and Competitive tabs are fixed-height entry screens. Open round or mat
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/OPERATIONS.md.
 
-Home motivation appears only as a five-second missed-day message. Home shows a badge for overdue tasks. Home and Tracking have no Share chart button.
+Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges. Inline errors use red above the affected field or action. Home and Tracking have no Share chart button.
 
 Optional product analytics is off by default. First-use onboarding offers an optional opt-in on the final check-in screen. Settings and Safety and privacy manage sharing.
 

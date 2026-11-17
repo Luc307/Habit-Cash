@@ -3,7 +3,7 @@ import { sortActionItems } from './item-order';
 
 export function homeItems(state: State, now: number, date = dateAt(now, state.zone, boundaryFor(state))) {
   const today = dateAt(now, state.zone, boundaryFor(state)), plan = planFor(state, date);
-  return sortActionItems(state.items.filter(item => {
+  const items = sortActionItems(state.items.filter(item => {
     if (item.deleted || taskExpired(state, item, now)) return false;
     const version = versionAt(item.versions, date), completion = done(state, item, date);
     if (!version) return false;
@@ -13,6 +13,10 @@ export function homeItems(state: State, now: number, date = dateAt(now, state.zo
     const due = dueAt(item, date);
     return !version.archived && (due ? due <= date : date <= today);
   }), state, now, date);
+  if (date !== today) return items;
+  const overdue: Item[] = [], remaining: Item[] = [];
+  for (const item of items) (homeDueBadge(state, item, today) ? overdue : remaining).push(item);
+  return [...overdue, ...remaining];
 }
 
 export function homeDueBadge(state: State, item: Item, today: string): 'Overdue' | null {
