@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, AppState, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { recordAnalytics } from '../data/analytics';
 import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
@@ -20,6 +20,18 @@ const titles = ['Make it yours.', 'Find your rhythm.', 'Pick your reward.', 'Try
 const accents = [blue, coral, mint, mint];
 const rise = 'M0 112H87C143 112 146 94 181 84S218 65 251 50S285 29 314 22L360 10';
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+function ColorWash({ id, color, strength = .22 }: { id: string; color: string; strength?: number }) {
+  return <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
+    <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="90%">
+        <Stop offset="0" stopColor={color} stopOpacity={strength} />
+        <Stop offset="1" stopColor={color} stopOpacity={0} />
+      </LinearGradient></Defs>
+      <Rect width="100" height="100" fill={`url(#${id})`} />
+    </Svg>
+  </View>;
+}
 
 export const useFirstUseTour = () => useContext(TourContext);
 
@@ -183,21 +195,37 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
             <Text style={styles.copy}>{['Name one small thing you want to do.', 'Choose the days you’ll do it.', 'Checking it off raises your fictional stock.', 'Tap the checkbox to see your fictional stock rise.'][step]}</Text>
           </View>
           {step === 0 && <TextInput accessibilityLabel="Objective name" placeholder="Read 5 pages" placeholderTextColor={muted} value={title} onChangeText={setTitle} maxLength={80} autoCapitalize="sentences" selectionColor={blue} style={styles.input} />}
-          {step === 1 && <View style={styles.choices}>{days.map(day => {
-            const selected = schedule.includes(day.id);
-            return <Pressable key={day.id} accessibilityRole="checkbox" accessibilityLabel={day.label} accessibilityState={{ checked: selected }} onPress={() => { feedback('tap'); setSchedule(value => value.includes(day.id) ? value.filter(id => id !== day.id) : [...value, day.id]); }} style={[styles.choice, { backgroundColor: selected ? coral : '#233650' }]}>
-              <Text style={[styles.option, { color: selected ? navy : ink }]}>{day.label.slice(0, 2)}</Text>
-            </Pressable>;
-          })}</View>}
-          {step === 2 && <View style={styles.choices}>{rewards.map(option => {
+          {step === 1 && <View style={styles.rhythm}>
+            <ColorWash id="rhythm-wash" color={coral} />
+            <View style={styles.choices}>{days.map((day, index) => {
+              const selected = schedule.includes(day.id);
+              const next = days[index + 1];
+              return <Pressable key={day.id} accessibilityRole="checkbox" accessibilityLabel={day.label} aria-checked={selected} accessibilityState={{ checked: selected }} onPress={() => { feedback('tap'); setSchedule(value => value.includes(day.id) ? value.filter(id => id !== day.id) : [...value, day.id]); }} style={({ pressed }) => [styles.choice, styles.day, { opacity: pressed ? .75 : 1 }]}>
+                {selected && next && schedule.includes(next.id) && <View pointerEvents="none" style={styles.dayLink} />}
+                <View style={[styles.dayDot, selected && styles.dayDotSelected]} />
+                <Text style={[styles.option, { color: selected ? coral : muted }]}>{day.label.slice(0, 2)}</Text>
+              </Pressable>;
+            })}</View>
+          </View>}
+          {step === 2 && <View style={styles.choices}>{rewards.map((option, index) => {
             const selected = reward === option.value;
-            return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} accessibilityLabel={`${option.label}, plus ${option.value} percent`} onPress={() => { feedback('tap'); setReward(option.value); }} style={[styles.choice, styles.reward, { backgroundColor: selected ? mint : '#233650' }]}>
-              <Text style={[styles.rewardValue, { color: selected ? navy : ink }]}>+{option.value}%</Text>
-              <Text style={[styles.option, { color: selected ? navy : ink }]}>{option.label}</Text>
+            const peak = 28 - index * 9;
+            return <Pressable key={option.value} accessibilityRole="radio" aria-checked={selected} accessibilityState={{ checked: selected }} accessibilityLabel={`${option.label}, plus ${option.value} percent`} onPress={() => { feedback('tap'); setReward(option.value); }} style={({ pressed }) => [styles.choice, styles.reward, { borderColor: selected ? mint : '#354867', opacity: pressed ? .8 : 1 }]}>
+              <ColorWash id={`reward-wash-${option.value}`} color={selected ? mint : blue} strength={selected ? .28 : .12} />
+              <Text style={[styles.rewardValue, { color: selected ? mint : ink }]}>+{option.value}%</Text>
+              <Text style={[styles.option, { color: selected ? ink : muted }]}>{option.label}</Text>
+              <Svg aria-hidden width="100%" height={36} viewBox="0 0 84 42">
+                <Path d={`M5 36H20C35 36 47 ${peak + 5} 77 ${peak}`} fill="none" stroke={selected ? mint : blue} strokeOpacity={selected ? 1 : .55} strokeWidth="2" strokeLinecap="round" />
+                <Circle cx="77" cy={peak} r="3" fill={selected ? mint : blue} opacity={selected ? 1 : .55} />
+              </Svg>
             </Pressable>;
           })}</View>}
           {last && demo && <>
             <View style={styles.stock}>
+              <ColorWash id="stock-wash" color={blue} strength={.13} />
+              {checked && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: growth }]}>
+                <ColorWash id="stock-growth-wash" color={mint} strength={.24} />
+              </Animated.View>}
               <View style={styles.stockHeader}>
                 <Text style={styles.price} aria-hidden>{`$${price.toFixed(2)}`}</Text>
                 <Text accessibilityLiveRegion="polite" accessibilityLabel={checked ? `Fictional stock: $${demo.after.toFixed(2)}, up ${reward} percent` : `Fictional stock: $${demo.before.toFixed(2)}`} style={styles.change}>{checked ? `+${reward}% fictional stock` : 'Fictional stock'}</Text>
@@ -215,7 +243,7 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
             <Pressable accessibilityRole="checkbox" accessibilityLabel={`Test check-in for ${habit.title}`} accessibilityHint={`Stock rises from ${demo.before} to ${demo.after} fictional dollars`} accessibilityState={{ checked }} onPress={() => { if (!checked) { feedback('success'); setChecked(true); } }} style={({ pressed }) => [styles.objective, { opacity: pressed ? .8 : 1 }]}>
               <View style={styles.objectiveIcon}><Icon name="Habits" color={blue} /></View>
               <View style={{ flex: 1 }}><Text style={styles.objectiveTitle}>{habit.title}</Text><Text style={styles.copy}>Habit · +{reward}%</Text></View>
-              <View style={[styles.checkbox, checked && { backgroundColor: mint }]}>{checked && <Icon name="Check" color={navy} />}</View>
+              <Animated.View style={[styles.checkbox, checked && { backgroundColor: mint, transform: [{ scale: reduced ? 1 : growth.interpolate({ inputRange: [0, .55, 1], outputRange: [.88, 1.13, 1] }) }] }]}>{checked && <Icon name="Check" color={navy} />}</Animated.View>
             </Pressable>
           </>}
         </Animated.View>
@@ -246,10 +274,15 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', gap: 5 },
   choice: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   option: { fontSize: 14, fontWeight: '700' },
-  reward: { paddingHorizontal: 4, paddingVertical: 18, gap: 5 },
+  rhythm: { overflow: 'hidden', borderRadius: 16, backgroundColor: '#192640', paddingHorizontal: 5, paddingVertical: 12 },
+  day: { minWidth: 0, gap: 9, paddingVertical: 8 },
+  dayDot: { width: 13, height: 13, borderRadius: 7, borderWidth: 1, borderColor: '#8898B5', backgroundColor: '#192640' },
+  dayDotSelected: { backgroundColor: coral, borderColor: coral },
+  dayLink: { position: 'absolute', height: 2, top: 14, left: '50%', right: '-70%', backgroundColor: '#BE7779' },
+  reward: { overflow: 'hidden', borderWidth: 1, backgroundColor: '#192640', paddingHorizontal: 4, paddingTop: 16, paddingBottom: 5, gap: 5 },
   rewardValue: { fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  stock: { gap: 2 },
-  stockHeader: { gap: 2 },
+  stock: { gap: 2, overflow: 'hidden', backgroundColor: '#182742', borderRadius: 16, paddingTop: 10 },
+  stockHeader: { gap: 2, paddingHorizontal: 16 },
   price: { color: ink, fontSize: 57, lineHeight: 66, letterSpacing: -2, fontWeight: '900', fontVariant: ['tabular-nums'] },
   change: { color: mint, fontSize: 15, fontWeight: '700' },
   objective: { minHeight: 76, padding: 12, gap: 12, flexDirection: 'row', alignItems: 'center', borderRadius: 16, backgroundColor: '#233650' },
