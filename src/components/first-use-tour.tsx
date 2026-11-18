@@ -7,7 +7,7 @@ import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
 import { completeIntroduction, createIntroDemo, type IntroHabit } from '../domain/first-use-intro';
 import { Icon } from './ui';
-import { introHandoffMs, PageEntranceEnabled, useReducedMotion } from './motion';
+import { openingHandoffMs, PageEntranceEnabled, useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { OpeningVisible } from './session-intro';
 import { TourContext } from './tour-context';
@@ -104,7 +104,7 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
           return false;
         }
         const fade = Animated.timing(cover, { toValue: 0, duration: reduced ? 0 : 440, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
-        await new Promise<void>(resolve => Animated.sequence([fade, Animated.delay(introHandoffMs)]).start(() => resolve()));
+        await new Promise<void>(resolve => Animated.sequence([fade, Animated.delay(openingHandoffMs)]).start(() => resolve()));
         setReplaying(false);
         setExit(null);
         return true;

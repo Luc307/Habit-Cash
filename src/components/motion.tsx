@@ -5,8 +5,7 @@ import { useFeedback } from './feedback';
 
 const ReducedMotion = createContext(true);
 export const PageEntranceEnabled = createContext(true);
-export const PageEntranceCycle = createContext(0);
-export const introHandoffMs = 80;
+export const openingHandoffMs = 80;
 export const checkInSettleMs = 620;
 export const motionDuration = 180;
 export const motionEasing = Easing.out(Easing.cubic);
@@ -34,13 +33,11 @@ export function useReducedMotion() { return useContext(ReducedMotion); }
 export function usePageEntrance(ready: boolean, sound = true, count = 6, initialDelay = 0) {
   const reduced = useReducedMotion();
   const enabled = useContext(PageEntranceEnabled);
-  const cycle = useContext(PageEntranceCycle);
   const feedback = useFeedback();
   const cue = useRef(feedback);
   useEffect(() => { cue.current = feedback; }, [feedback]);
   const [groups] = useState(() => Array.from({ length: count }, () => new Animated.Value(1)));
   const focused = useIsFocused();
-  // The cycle changes on foreground returns that keep the same route focused.
   useLayoutEffect(() => {
     if (reduced || !ready || !focused) return;
     groups.forEach(progress => progress.setValue(0));
@@ -58,7 +55,7 @@ export function usePageEntrance(ready: boolean, sound = true, count = 6, initial
       animation.stop();
       groups.forEach(progress => progress.setValue(1));
     };
-  }, [cycle, enabled, focused, groups, initialDelay, ready, reduced, sound]);
+  }, [enabled, focused, groups, initialDelay, ready, reduced, sound]);
 
   return (index: number, blurTitle = false) => {
     const progress = groups[index];

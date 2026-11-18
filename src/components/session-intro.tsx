@@ -1,7 +1,7 @@
 import { createContext, forwardRef, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { introHandoffMs, PageEntranceCycle, PageEntranceEnabled } from './motion';
+import { openingHandoffMs, PageEntranceEnabled } from './motion';
 import { useFeedback } from './feedback';
 import { useTheme } from './theme';
 import { useStore } from '../data/store';
@@ -29,7 +29,6 @@ const particles = Array.from({ length: 14 }, (_, i) => {
 });
 export function SessionIntro({ children, ready: loaded, preview = false, enabled = true }: { children: ReactNode; ready: boolean; preview?: boolean; enabled?: boolean }) {
   const [opening, setOpening] = useState<'pending' | 'daily' | 'blank' | ReturnType<typeof introPreviewForKey>>('pending');
-  const [entranceCycle, setEntranceCycle] = useState(0);
   const [returnDay, setReturnDay] = useState<string | null>(null);
   const ready = loaded && enabled;
   const visible = enabled && opening !== null;
@@ -94,15 +93,14 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     }
     if (!current.current.state) { pendingOpen.current = false; dismiss(); return; }
     if (!current.current.state.tourCompleted) { pendingOpen.current = false; dismiss(); return; }
+    if (current.current.reduced === null) return;
     const at = Date.now();
     if (!needsDailyIntro(current.current.state, at, lastBackgroundAt.current)) {
       pendingOpen.current = false;
       setReturnDay(returningAfterMissedHabitDay(current.current.state, at));
-      setEntranceCycle(cycle => cycle + 1);
-      dismiss();
+      setOpening(current.current.reduced === true ? null : 'blank');
       return;
     }
-    if (current.current.reduced === null) { setOpening('pending'); return; }
     setOpening('pending');
     pendingOpen.current = false;
     const attempt = openingAttempt.current;
@@ -121,7 +119,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
       setReturnDay(missedDay);
       progress.setValue(0);
       if (play) setOpening('daily');
-      else dismiss();
+      else setOpening(current.current.reduced === true ? null : 'blank');
     });
   }, [update, progress, dismiss, preview]);
   useEffect(() => { checkOpening(); }, [loaded, enabled, state, reduced, checkOpening]);
@@ -150,7 +148,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   }, []);
   useEffect(() => {
     if (opening === 'blank') {
-      const handoff = setTimeout(() => setOpening(null), introHandoffMs);
+      const handoff = setTimeout(() => setOpening(null), openingHandoffMs);
       return () => clearTimeout(handoff);
     }
     if (!visible || opening === 'pending' || !ready || reduced === null) return;
@@ -180,12 +178,9 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   return <View style={{ flex: 1, backgroundColor: paper }}>
     <View testID="opening-content" style={{ flex: 1, opacity: visible ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}>
       <PageEntranceEnabled.Provider value={!visible}>
-        <PageEntranceCycle.Provider value={entranceCycle}>
-          <OpeningVisible.Provider value={visible}><MissedHabitReturnDay.Provider value={returnDay}>{children}</MissedHabitReturnDay.Provider></OpeningVisible.Provider>
-        </PageEntranceCycle.Provider>
+        <OpeningVisible.Provider value={visible}><MissedHabitReturnDay.Provider value={returnDay}>{children}</MissedHabitReturnDay.Provider></OpeningVisible.Provider>
       </PageEntranceEnabled.Provider>
     </View>
-    {visible && opening === 'blank' && <StatusBar hidden />}
     {visible && opening === 'pending' && <View testID="opening-cover" style={[styles.overlay, { backgroundColor: paper }]}><StatusBar hidden /></View>}
     {visible && opening === 'quick-preview' && <QuickScene progress={progress} reduced={reduced} registerInput={registerInput} />}
     {visible && (opening === 'daily' || opening === 'daily-preview') && <DailyScene progress={progress} untraced={untraced} reduced={reduced} registerInput={registerInput} />}
