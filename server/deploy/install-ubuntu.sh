@@ -267,6 +267,9 @@ test -d /etc/iptables
 iptables-save > /etc/iptables/rules.v4
 systemctl is-active tracker-api.service caddy.service
 bash "$release_root/deploy/install-operations.sh"
+# Production has passed its checks. Let the playtest installer roll back its own service.
+trap - EXIT
+rm -f "$config_backup"
 if [[ -d "$source_release/playtest-web" ]]; then
   playtest_id="habit-cash-playtest-$release_id"
   playtest_release="/opt/tracker-playtest/releases/$playtest_id"
@@ -275,6 +278,10 @@ if [[ -d "$source_release/playtest-web" ]]; then
   install -d -m 755 "$playtest_release/web"
   cp -R "$source_release/playtest-web/." "$playtest_release/web/"
   install -m 600 "$source_release/playtest-dashboard-digest" "$playtest_release/dashboard-digest"
+  export PLAYTEST_INSTALL_STATUS="$release_root/web/playtest-deploy-status.json"
+  printf '{"status":"installing"}\n' > "$PLAYTEST_INSTALL_STATUS"
+  chmod 644 "$PLAYTEST_INSTALL_STATUS"
   TRACKER_INSTALL_LOCKED=1 bash "$playtest_release/deploy/install-playtest.sh" play.130-61-72-172.sslip.io "$playtest_id"
+  printf '{"status":"ok"}\n' > "$PLAYTEST_INSTALL_STATUS"
 fi
 echo "Installed Habit Cash release $release_id"

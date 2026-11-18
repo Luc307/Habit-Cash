@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+phase=package
+report_failure() {
+  if [[ -n ${PLAYTEST_INSTALL_STATUS:-} ]]; then
+    printf '{"status":"failed","phase":"%s"}\n' "$phase" > "$PLAYTEST_INSTALL_STATUS"
+    chmod 644 "$PLAYTEST_INSTALL_STATUS"
+  fi
+}
+trap report_failure ERR
 if [[ ${TRACKER_INSTALL_LOCKED:-0} != 1 ]]; then
   exec 8>/run/tracker-install.lock
   flock 8
@@ -26,6 +34,7 @@ if grep -Fq "$hostname {" /etc/caddy/Caddyfile; then
   exit 1
 fi
 
+phase=service-setup
 id tracker-playtest >/dev/null 2>&1 || useradd --system --home /var/lib/tracker-playtest --shell /usr/sbin/nologin tracker-playtest
 install -d -m 700 -o tracker-playtest -g tracker-playtest /var/lib/tracker-playtest
 install -d -m 755 "$site_dir"
@@ -88,14 +97,17 @@ ReadWritePaths=/var/lib/tracker-playtest
 [Install]
 WantedBy=multi-user.target
 EOF
+phase=api-start
 ln -sfn "$release" "$base/current.next"
 mv -Tf "$base/current.next" "$base/current"
 systemctl daemon-reload
 systemctl enable tracker-playtest.service
 systemctl restart tracker-playtest.service
+phase=api-health
 curl --fail --silent --retry 6 --retry-connrefused --retry-delay 1 http://127.0.0.1:3011/healthz | grep -q '"ok"'
 test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3011/analytics/playtest-dashboard)" = 401
 
+phase=proxy-config
 cat > "$site" <<EOF
 $hostname {
   header X-Robots-Tag "noindex, nofollow"
@@ -121,8 +133,11 @@ EOF
 grep -Fxq "$import_line" /etc/caddy/Caddyfile || printf '\n%s\n' "$import_line" >> /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile
 systemctl reload caddy.service
+phase=public-https
 curl --fail --silent --retry 8 --retry-all-errors --retry-delay 4 --max-time 8 "https://$hostname/api/healthz" | grep -q '"ok"'
+phase=public-dashboard
 test "$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$hostname/api/analytics/playtest-dashboard")" = 401
+phase=public-pages
 curl --fail --silent "https://$hostname/?source=oracle-smoke" | grep -F 'Habit Cash' >/dev/null
 curl --fail --silent "https://$hostname/playtest-feedback" | grep -F 'Habit Cash' >/dev/null
 curl --fail --silent "https://$hostname/oracle-release.json" | cmp - "$release/web/oracle-release.json"
