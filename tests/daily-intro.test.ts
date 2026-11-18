@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claimDailyIntro } from '../src/domain/daily-intro';
+import { claimDailyIntro, claimSessionIntro } from '../src/domain/daily-intro';
 import { emptyState } from '../src/domain/model';
 
 test('only the first opening of the planning day plays before four hours away', () => {
@@ -47,4 +47,28 @@ test('brief returns stay short and a later four-hour absence plays the full intr
   assert.equal(claimDailyIntro(state, at + 2000), false);
   state.introClosedAt = at + 3000;
   assert.equal(claimDailyIntro(state, at + 3000 + 4 * 3600000), true);
+});
+
+test('short intro requires strictly more than five minutes away', () => {
+  const at = Date.parse('2026-11-03T12:00:00Z');
+  const state = emptyState(); state.zone = 'UTC';
+  claimSessionIntro(state, at);
+  delete state.introPending;
+  for (const away of [0, 1, 5 * 60_000, 5 * 60_000 + 1, 4 * 3600_000 - 1, 4 * 3600_000]) {
+    const returned = { ...structuredClone(state), introClosedAt: at };
+    assert.equal(claimSessionIntro(returned, at + away), away >= 4 * 3600_000 ? 'daily' : away > 5 * 60_000 ? 'quick' : null);
+    assert.equal(returned.introClosedAt, undefined);
+  }
+  assert.equal(claimSessionIntro(state, at + 1000), null);
+});
+
+test('first daily launch and interrupted full intros keep priority over a brief absence', () => {
+  const state = emptyState(); state.zone = 'UTC';
+  const at = Date.parse('2026-11-03T12:00:00Z');
+  assert.equal(claimSessionIntro(state, at), 'daily');
+  state.introClosedAt = at;
+  assert.equal(claimSessionIntro(state, at + 1000), 'daily');
+  delete state.introPending;
+  state.introClosedAt = at + 1000;
+  assert.equal(claimSessionIntro(state, Date.parse('2026-11-04T00:00:00Z')), 'daily');
 });

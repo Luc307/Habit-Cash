@@ -4,7 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import { useFeedback } from './feedback';
 import { useTheme } from './theme';
 import { useStore } from '../data/store';
-import { claimDailyIntro } from '../domain/daily-intro';
+import { claimSessionIntro } from '../domain/daily-intro';
 import { returningAfterMissedHabitDay } from '../domain/home-items';
 import { ENTRY, GROUND_REVEAL, IMPACT, TURN, fallProgress, flight, flightFractions, flightPath, flightTimes, groundY, pathLength, timeAtDistance } from '../domain/intro-flight';
 
@@ -37,8 +37,8 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   const mounted = useRef(true);
   const openingAttempt = useRef(0);
   const [reduced, setReduced] = useState<boolean | null>(null);
-  const current = useRef({ state, ready, reduced });
-  useEffect(() => { current.current = { state, ready, reduced }; }, [state, ready, reduced]);
+  const current = useRef({ state, ready, reduced, loaded, enabled });
+  useEffect(() => { current.current = { state, ready, reduced, loaded, enabled }; }, [state, ready, reduced, loaded, enabled]);
   const [progress] = useState(() => new Animated.Value(0));
   const [untraced] = useState(() => new Animated.Value(pathLength));
   const feedback = useFeedback();
@@ -68,7 +68,13 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [opening, registerInput, visible]);
   const checkOpening = useCallback(() => {
-    if (!pendingOpen.current || !foreground.current || !current.current.ready) return;
+    if (!pendingOpen.current) return;
+    if (current.current.loaded && !current.current.enabled) {
+      pendingOpen.current = false;
+      dismiss();
+      return;
+    }
+    if (!foreground.current || !current.current.ready) return;
     if (preview) {
       if (current.current.reduced === null) return;
       pendingOpen.current = false;
@@ -81,21 +87,22 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     if (current.current.reduced === null) return;
     pendingOpen.current = false;
     const attempt = openingAttempt.current;
-    let play = false;
+    let play: 'daily' | 'quick' | null = null;
     let missedDay: string | null = null;
     // Claim in the storage transaction before playback, including interrupted intros.
     void update(s => {
       if (foreground.current && openingAttempt.current === attempt) {
         const now = Date.now();
         missedDay = returningAfterMissedHabitDay(s, now);
-        play = claimDailyIntro(s, now);
+        play = claimSessionIntro(s, now);
       }
     }).then(saved => {
       if (!mounted.current || !foreground.current || openingAttempt.current !== attempt) return;
       if (!saved) { dismiss(); return; }
       setReturnDay(missedDay);
       progress.setValue(0);
-      setOpening(play ? 'daily' : 'quick');
+      if (play === null) dismiss();
+      else setOpening(play);
     });
   }, [update, progress, dismiss, preview]);
   useEffect(() => { checkOpening(); }, [ready, state, reduced, checkOpening]);
