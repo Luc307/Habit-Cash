@@ -38,7 +38,7 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { i
       backgroundColor: isDark ? 'rgba(136,172,255,0.04)' : 'rgba(24,39,65,0.025)',
       flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? .65 : 1,
     })}>
-      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flexShrink: 1, minWidth: 0, gap: 4 }}>
           <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{item.title}</Text>
           <Text style={styles.small}>{kind === 'quit' ? `Quit · ${cleanDays} clean days · +${version.reward ?? 5}% after ${version.quitDays ?? 7} clean days` : kind === 'habit' ? 'Habit' : 'Task'}</Text>
