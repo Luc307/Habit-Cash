@@ -31,3 +31,5 @@ Short session intros require more than five minutes away. The full daily/four-ho
 Returning openings that do not qualify for the full intro reveal the app without an additional storage write. Shared entrance motion starts after the daily or first-use intro clears.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
+
+Perfect day lasts 2.9 seconds with its original entrance pace. Quit has a separate chain-release animation and shows only Quit complete plus the saved objective name. Shift+Q previews an existing Quit name or Smoking as sample text.

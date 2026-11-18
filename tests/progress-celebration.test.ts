@@ -36,7 +36,9 @@ test('a newly earned Quit milestone takes priority; old milestones stay quiet', 
   saveItem(state, { title: 'Smoking', kind: 'quit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, quitDays: 1 }, NOW);
   const before = structuredClone(state);
   initializeTracking(state, NOW + 86400000);
-  assert.equal(claimProgressCelebration(before, state, NOW + 86400000)?.kind, 'quit');
+  assert.deepEqual(claimProgressCelebration(before, state, NOW + 86400000), {
+    kind: 'quit', title: 'Quit complete.', detail: 'Smoking',
+  });
   delete state.celebrationDay;
   assert.equal(claimProgressCelebration(before, state, NOW + 4 * 86400000), null);
 });

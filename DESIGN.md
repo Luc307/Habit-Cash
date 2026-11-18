@@ -83,4 +83,4 @@ The opening now uses an uppercase cobalt market headline, a cream lead and red m
 
 Screen headings and the first content groups enter in 28 ms steps with slight spring overshoot. The first group has a brief blur on web and a quiet landing sound when audio is allowed. Reduced motion shows the screen immediately.
 
-Progress milestones use one quiet 2.6-second scene: a cobalt chart draws upward, a raised checkmark settles over it, then the title rises into view. The scene uses the current cream/navy theme, dismisses on tap or back, and reduces to a still composition with a fade for reduced motion. No extra audio or confetti.
+Perfect day keeps its cobalt chart and raised checkmark, with 300 ms more hold time (2.9 seconds total). Quit uses two chain links pulling apart with a small gold spark, followed by Quit complete and the objective name alone. Quit lasts 2.6 seconds and omits the footer hint. Both scenes use the current theme, dismiss on tap or back, and keep a still composition with reduced motion.

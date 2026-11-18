@@ -13,7 +13,7 @@ export function claimProgressCelebration(before: State, state: State, now: numbe
   let result: ProgressCelebration | null = null;
   if (milestone) {
     const item = state.items.find(i => i.id === milestone.item);
-    result = { kind: 'quit', title: 'You kept going.', detail: `${item?.title ?? 'Quit objective'} · clean-day goal reached.` };
+    result = { kind: 'quit', title: 'Quit complete.', detail: item?.title ?? 'Quit objective' };
   } else if (fresh.some(c => c.date === today && !c.quitOutcome && (c.recordedAt ?? c.at) >= planFor(state, today).start)) {
     const plan = planFor(state, today);
     const objectives = state.items.filter(item => {
