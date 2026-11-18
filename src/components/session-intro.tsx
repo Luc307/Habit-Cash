@@ -1,7 +1,7 @@
 import { createContext, forwardRef, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { openingHandoffMs, PageEntranceEnabled } from './motion';
+import { openingHandoffMs, PageEntranceEnabled, PreparingEntranceWithoutIntro } from './motion';
 import { useFeedback } from './feedback';
 import { useTheme } from './theme';
 import { useStore } from '../data/store';
@@ -16,6 +16,7 @@ const SCENE_CUT = IMPACT + 260;
 const TITLE = SCENE_CUT;
 const DURATION = TITLE + 1900;
 const QUICK_DURATION = 1450;
+const NO_INTRO_HANDOFF_MS = 200;
 const AnimatedPath = Animated.createAnimatedComponent(forwardRef<Path, ComponentProps<typeof Path> & { collapsable?: boolean }>(function IntroPath(props, ref) {
   // Animated adds this native View prop; SVG elements on web must not receive it.
   const pathProps = { ...props };
@@ -28,7 +29,7 @@ const particles = Array.from({ length: 14 }, (_, i) => {
   return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, rotation: `${Math.random() * 180}deg`, length: 6 + Math.random() * 26 };
 });
 export function SessionIntro({ children, ready: loaded, preview = false, enabled = true }: { children: ReactNode; ready: boolean; preview?: boolean; enabled?: boolean }) {
-  const [opening, setOpening] = useState<'pending' | 'daily' | 'blank' | ReturnType<typeof introPreviewForKey>>('pending');
+  const [opening, setOpening] = useState<'pending' | 'daily' | 'blank' | 'no-intro-blank' | ReturnType<typeof introPreviewForKey>>('pending');
   const [returnDay, setReturnDay] = useState<string | null>(null);
   const ready = loaded && enabled;
   const visible = enabled && opening !== null;
@@ -56,7 +57,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   }, [opening, preview, update]);
   const skipInputs = useRef(0);
   const registerInput = useCallback(() => {
-    if (opening === null || opening === 'pending' || opening === 'blank') return;
+    if (opening === null || opening === 'pending' || opening === 'blank' || opening === 'no-intro-blank') return;
     skipInputs.current += 1;
     if (skipInputs.current >= 2) finish();
   }, [opening, finish]);
@@ -98,7 +99,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     if (!needsDailyIntro(current.current.state, at, lastBackgroundAt.current)) {
       pendingOpen.current = false;
       setReturnDay(returningAfterMissedHabitDay(current.current.state, at));
-      setOpening(current.current.reduced === true ? null : 'blank');
+      setOpening(current.current.reduced === true ? null : 'no-intro-blank');
       return;
     }
     setOpening('pending');
@@ -119,7 +120,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
       setReturnDay(missedDay);
       progress.setValue(0);
       if (play) setOpening('daily');
-      else setOpening(current.current.reduced === true ? null : 'blank');
+      else setOpening(current.current.reduced === true ? null : 'no-intro-blank');
     });
   }, [update, progress, dismiss, preview]);
   useEffect(() => { checkOpening(); }, [loaded, enabled, state, reduced, checkOpening]);
@@ -147,8 +148,9 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     return () => { active = false; subscription.remove(); };
   }, []);
   useEffect(() => {
-    if (opening === 'blank') {
-      const handoff = setTimeout(() => setOpening(null), openingHandoffMs);
+    if (opening === 'blank' || opening === 'no-intro-blank') {
+      const delay = opening === 'no-intro-blank' ? NO_INTRO_HANDOFF_MS : openingHandoffMs;
+      const handoff = setTimeout(() => setOpening(null), delay);
       return () => clearTimeout(handoff);
     }
     if (!visible || opening === 'pending' || !ready || reduced === null) return;
@@ -178,7 +180,9 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   return <View style={{ flex: 1, backgroundColor: paper }}>
     <View testID="opening-content" style={{ flex: 1, opacity: visible ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}>
       <PageEntranceEnabled.Provider value={!visible}>
-        <OpeningVisible.Provider value={visible}><MissedHabitReturnDay.Provider value={returnDay}>{children}</MissedHabitReturnDay.Provider></OpeningVisible.Provider>
+        <PreparingEntranceWithoutIntro.Provider value={visible && opening === 'no-intro-blank'}>
+          <OpeningVisible.Provider value={visible}><MissedHabitReturnDay.Provider value={returnDay}>{children}</MissedHabitReturnDay.Provider></OpeningVisible.Provider>
+        </PreparingEntranceWithoutIntro.Provider>
       </PageEntranceEnabled.Provider>
     </View>
     {visible && opening === 'pending' && <View testID="opening-cover" style={[styles.overlay, { backgroundColor: paper }]}><StatusBar hidden /></View>}

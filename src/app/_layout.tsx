@@ -1,3 +1,4 @@
+import '../components/page-entrance.css';
 import { usePathname } from 'expo-router';
 import Head from 'expo-router/head';
 import { CompetitiveProvider } from '../data/competitive';
