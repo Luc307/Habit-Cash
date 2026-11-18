@@ -1,7 +1,7 @@
 import { TabList, TabTrigger, useTabsWithChildren } from 'expo-router/ui';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Keyboard, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePageEntrance } from '../../components/motion';
 import { useFeedback } from '../../components/feedback';
@@ -15,12 +15,14 @@ import { liveCompetitionResult, pendingCompetitionResult } from '../../domain/co
 
 function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: Animated.Value }) {
   const { colors, isDark } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width: viewportWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
   const feedback = useFeedback();
   const { state: stored } = useStore();
   const arrival = usePageEntrance(!!stored, false, 1, 112);
+  // Match the static web markup until local data loads and the viewport is available.
+  const width = Platform.OS === 'web' && !stored ? 320 : viewportWidth;
   const account = useCompetitive();
   const ranked = useRanked();
   const margin = Math.max(12, (width - 592) / 2);
