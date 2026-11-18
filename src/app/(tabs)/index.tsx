@@ -57,7 +57,9 @@ export default function Home() {
       const text = quit ? (undoing ? 'Relapse undone.' : 'Relapse saved.') : (undoing ? 'Check-in undone.' : 'Check-in saved.');
       setNotice({ itemId, date, text });
       if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+      return !quit && !undoing;
     }
+    return false;
   };
   if (!last || !result) return <Screen showAccount={false} />;
   const stockPoints = chartPoints(state, last, now, 1.5);
@@ -78,7 +80,7 @@ export default function Home() {
     {showReturnNotice && <View accessibilityLiveRegion="polite"><Copy>Yesterday’s done. Do one habit today.</Copy></View>}
     <View style={{ gap: 12 }}>
       {rows.map(({ item, badge }) => <View key={item.id}>
-        <ActionCard item={item} date={date} dueBadge={badge} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => { void check(item.id); }} />
+        <ActionCard item={item} date={date} dueBadge={badge} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => check(item.id)} />
         <View accessibilityLiveRegion="polite">
           {notice?.itemId === item.id && notice.date === date && <Text style={styles.small}>{notice.text}</Text>}
         </View>

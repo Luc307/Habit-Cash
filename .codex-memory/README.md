@@ -36,4 +36,4 @@ Progress celebrations use src/domain/progress-celebration.ts and the device-only
 
 Perfect day lasts 2.9 seconds with its original entrance pace. Quit has a separate chain-release animation and shows only Quit complete plus the saved objective name. Shift+Q previews an existing Quit name or Smoking as sample text.
 
-Objective checkbox motion follows the saved completion state. Perfect day celebrations give that checkmark time to settle before taking over the screen.
+Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the card and reward amount. Perfect day waits for the card reward.
