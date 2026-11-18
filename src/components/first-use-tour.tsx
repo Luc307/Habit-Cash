@@ -7,7 +7,7 @@ import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
 import { completeIntroduction, createIntroDemo, type IntroHabit } from '../domain/first-use-intro';
 import { Icon } from './ui';
-import { PageEntranceEnabled, useReducedMotion } from './motion';
+import { introHandoffMs, PageEntranceEnabled, useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { OpeningVisible } from './session-intro';
 import { TourContext } from './tour-context';
@@ -94,7 +94,7 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
   }, []);
 
   return <TourContext.Provider value={{ replay }}>
-    <View style={{ flex: 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}><PageEntranceEnabled.Provider value={entranceEnabled && !active}>{children}</PageEntranceEnabled.Provider></View>
+    <View style={{ flex: 1, opacity: active ? 0 : 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}><PageEntranceEnabled.Provider value={entranceEnabled && !active}>{children}</PageEntranceEnabled.Provider></View>
     {active && <Modal visible={visible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
       <Animated.View style={{ flex: 1, backgroundColor: navy, opacity: cover }} pointerEvents={exit ? 'none' : 'auto'}>
       {!cutsceneDone ? <FirstUseCutscene key={generation} playing={visible && foreground} onDone={finishCutscene} /> : <Tour key={generation} practice={practice} foreground={visible && foreground} error={practice ? '' : error} onFinish={async habit => {
@@ -103,7 +103,8 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
           setExit(null);
           return false;
         }
-        await new Promise<void>(resolve => Animated.timing(cover, { toValue: 0, duration: reduced ? 0 : 440, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start(() => resolve()));
+        const fade = Animated.timing(cover, { toValue: 0, duration: reduced ? 0 : 440, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+        await new Promise<void>(resolve => Animated.sequence([fade, Animated.delay(introHandoffMs)]).start(() => resolve()));
         setReplaying(false);
         setExit(null);
         return true;

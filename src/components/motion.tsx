@@ -6,6 +6,7 @@ import { useFeedback } from './feedback';
 const ReducedMotion = createContext(true);
 export const PageEntranceEnabled = createContext(true);
 export const PageEntranceCycle = createContext(0);
+export const introHandoffMs = 80;
 export const checkInSettleMs = 240;
 export const motionDuration = 180;
 export const motionEasing = Easing.out(Easing.cubic);
@@ -41,8 +42,9 @@ export function usePageEntrance(ready: boolean, sound = true, count = 6, initial
   const focused = useIsFocused();
   // The cycle changes on foreground returns that keep the same route focused.
   useLayoutEffect(() => {
-    if (reduced || !enabled || !ready || !focused) return;
+    if (reduced || !ready || !focused) return;
     groups.forEach(progress => progress.setValue(0));
+    if (!enabled) return;
     const springs = groups.map(progress => Animated.spring(progress, {
       toValue: 1, stiffness: 205, damping: 20, mass: .82,
       useNativeDriver: Platform.OS !== 'web', isInteraction: false,

@@ -30,7 +30,7 @@ The full daily intro also plays after at least four hours away. Public Account r
 
 On web, 5 previews the full four-hour opening and 6 previews the original short opening. Both previews leave saved intro state alone. The first-use introduction has its own preview page.
 
-Returning openings that do not qualify for the full intro reveal the app without an additional storage write. Shared entrance motion starts after the daily or first-use intro clears.
+Returning openings that do not qualify for the full intro reveal the app without an additional storage write. Daily, short preview, and first-use intros fade to a brief blank screen before the app enters.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
 
