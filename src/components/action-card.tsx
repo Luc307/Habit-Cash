@@ -17,34 +17,66 @@ export function CategoryIcon({ categoryId }: { categoryId?: string }) {
   return <View accessibilityLabel={category.name} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: `${color}25`, borderWidth: 1, borderColor: `${color}28`, boxShadow: 'inset 0 1px 4px #9AC7FF25', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24, lineHeight: 32 }}>{category.icon}</Text></View>;
 }
 
+const web = Platform.OS === 'web';
+
+function playWebMotion(view: View | Text | null, frames: Keyframe[], duration: number) {
+  const node = view as unknown as HTMLElement | null;
+  return node?.animate?.(frames, { duration });
+}
+
 function ObjectiveCheck({ checked, ink, paper }: { checked: boolean; ink: string; paper: string }) {
   const reduced = useReducedMotion();
   const target = checked ? 1 : 0;
   const [progress] = useState(() => new Animated.Value(target));
   const previousTarget = useRef(target);
+  const fill = useRef<View>(null);
+  const mark = useRef<View>(null);
+  const running = useRef<(Animation | undefined)[]>([]);
+
+  useLayoutEffect(() => () => {
+    running.current.forEach(animation => animation?.cancel());
+  }, []);
 
   useLayoutEffect(() => {
     const changed = previousTarget.current !== target;
     previousTarget.current = target;
+    if (web) {
+      const fillNode = fill.current as unknown as HTMLElement | null;
+      const markNode = mark.current as unknown as HTMLElement | null;
+      // Sample an interrupted transition before replacing it.
+      const active = running.current.some(animation => animation?.playState === 'running');
+      const opacity = active && fillNode ? getComputedStyle(fillNode).opacity : String(1 - target);
+      const transform = active && markNode ? getComputedStyle(markNode).transform : checked ? 'scale(.64)' : 'scale(1)';
+      running.current.forEach(animation => animation?.cancel());
+      if (!changed || reduced) return;
+      const ease = 'cubic-bezier(.22,.7,.28,1)';
+      running.current = [
+        playWebMotion(fill.current, [{ opacity, easing: ease }, { opacity: target }], 210),
+        playWebMotion(mark.current, checked
+          ? [{ transform, easing: ease }, { transform: 'scale(1.07)', offset: .7, easing: 'ease-in-out' }, { transform: 'scale(1)' }]
+          : [{ transform, easing: ease }, { transform: 'scale(.64)' }], checked ? 295 : 210),
+      ];
+      return;
+    }
     if (reduced) {
       progress.setValue(target);
       return;
     }
     if (!changed) return;
     const animation = Animated.spring(progress, {
-      toValue: target, stiffness: 245, damping: 13, mass: .7,
-      useNativeDriver: Platform.OS !== 'web', isInteraction: false,
+      toValue: target, stiffness: 300, damping: 21, mass: .7,
+      useNativeDriver: true, isInteraction: false,
     });
     animation.start();
     return () => animation.stop();
-  }, [progress, reduced, target]);
+  }, [checked, progress, reduced, target]);
 
   const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
-  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [.45, 1], extrapolateLeft: 'clamp' });
+  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [.64, 1], extrapolateLeft: 'clamp' });
 
   return <View pointerEvents="none" style={[checkStyles.frame, { borderColor: ink }]}>
-    <Animated.View style={[checkStyles.fill, { backgroundColor: ink, opacity }]}>
-      <Animated.View style={{ transform: [{ scale }] }}><Icon name="Check" color={paper} /></Animated.View>
+    <Animated.View ref={fill} style={[checkStyles.fill, { backgroundColor: ink, opacity: web ? target : opacity }]}>
+      <Animated.View ref={mark} style={{ transform: [{ scale: web ? (checked ? 1 : .64) : scale }] }}><Icon name="Check" color={paper} /></Animated.View>
     </Animated.View>
   </View>;
 }
@@ -61,16 +93,21 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { i
   const reduced = useReducedMotion();
   const [reward] = useState(() => new Animated.Value(0));
   const attempt = useRef(0);
+  const card = useRef<View>(null);
+  const accent = useRef<View>(null);
+  const amountLabel = useRef<Text>(null);
+  const webReward = useRef<(Animation | undefined)[]>([]);
   const today = state ? dateAt(now, state.zone, boundaryFor(state)) : '';
   const selectedDate = date ?? today;
   const rewardMotion = useMemo(() => ({
     lift: reward.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }),
-    cardScale: reward.interpolate({ inputRange: [0, 1], outputRange: [1, 1.022] }),
-    rewardScale: reward.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }),
+    cardScale: reward.interpolate({ inputRange: [0, 1], outputRange: [1, 1.015] }),
+    rewardScale: reward.interpolate({ inputRange: [0, 1], outputRange: [1, 1.13] }),
   }), [reward]);
 
   useLayoutEffect(() => () => {
     attempt.current++;
+    webReward.current.forEach(animation => animation?.cancel());
     reward.stopAnimation();
     reward.setValue(0);
   }, [item.id, selectedDate, reduced, reward]);
@@ -86,9 +123,11 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { i
   const run = state.runs.find(run => run.id === completion?.run) ?? state.runs.find(run => run.ended === null);
   const bonus = kind === 'habit' && run ? habitBoost(state.milestoneRewards, run.id, completion?.at ?? now) : 0;
   const amount = relapse ? version.penalty ?? 5 : version.reward ?? 5;
-  const disabled = busy || !canEditCompletionDate(completion?.date ?? selectedDate, today) || !canEditCompletionDate(selectedDate, today) || (!checked && (version.archived || (kind === 'habit' && !planFor(state, selectedDate).entries.some(e => e.item === item.id))));
+  const locked = !canEditCompletionDate(completion?.date ?? selectedDate, today) || !canEditCompletionDate(selectedDate, today) || (!checked && (version.archived || (kind === 'habit' && !planFor(state, selectedDate).entries.some(e => e.item === item.id))));
+  const disabled = busy || locked;
   const toggle = async () => {
     const current = ++attempt.current;
+    webReward.current.forEach(animation => animation?.cancel());
     reward.stopAnimation();
     reward.setValue(0);
     let earned = false;
@@ -98,16 +137,32 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { i
       earned = !checked && !relapse;
     }
     if (!earned || reduced || attempt.current !== current) return;
-    const animation = { useNativeDriver: Platform.OS !== 'web', isInteraction: false };
+    if (web) {
+      const duration = 600;
+      const peak = 180 / duration;
+      const ease = 'cubic-bezier(.37,0,.63,1)';
+      const move = (view: View | Text | null, transform: string) => playWebMotion(view, [
+        { transform: 'translateY(0px) scale(1)', easing: ease },
+        { transform, offset: peak, easing: ease },
+        { transform: 'translateY(0px) scale(1)' },
+      ], duration);
+      webReward.current = [
+        move(card.current, 'translateY(-3px) scale(1.015)'),
+        move(amountLabel.current, 'translateY(-2px) scale(1.13)'),
+        playWebMotion(accent.current, [{ opacity: 0, easing: ease }, { opacity: 1, offset: peak, easing: ease }, { opacity: 0 }], duration),
+      ];
+      return;
+    }
+    const animation = { useNativeDriver: true, isInteraction: false, easing: Easing.inOut(Easing.sin) };
     Animated.sequence([
-      Animated.timing(reward, { ...animation, toValue: 1, duration: 145, easing: Easing.out(Easing.cubic) }),
-      Animated.timing(reward, { ...animation, toValue: 0, duration: 560, easing: Easing.inOut(Easing.quad) }),
+      Animated.timing(reward, { ...animation, toValue: 1, duration: 180 }),
+      Animated.timing(reward, { ...animation, toValue: 0, duration: 420 }),
     ]).start();
   };
 
-  return <Animated.View style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }, !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.cardScale }] }]}>
-    {!reduced && !relapse && <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, {
-      borderRadius: 16, borderWidth: 2, borderColor: colors.goal, backgroundColor: `${colors.goalGlow}38`, opacity: reward,
+  return <Animated.View ref={card} style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }, !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.cardScale }] }]}>
+    {!reduced && !relapse && <Animated.View ref={accent} pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, {
+      borderRadius: 16, borderWidth: 2, borderColor: colors.goal, backgroundColor: `${colors.goalGlow}38`, opacity: web ? 0 : reward,
     }]} />}
     <CategoryIcon categoryId={categoryId ?? version.category} />
     <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityHint={dueBadge ?? undefined} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({
@@ -122,9 +177,9 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { i
         </View>
         {dueBadge && <Text style={[styles.small, { maxWidth: '60%', flexShrink: 0, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', color: colors.background, backgroundColor: colors.highlight, fontWeight: '700' }]}>{dueBadge}</Text>}
       </View>
-    <Animated.Text accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={[{ color: relapse ? colors.danger : ink, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }, !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.rewardScale }] }]}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Animated.Text>
+    <Animated.Text ref={amountLabel} accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={[{ color: relapse ? colors.danger : ink, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }, !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.rewardScale }] }]}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Animated.Text>
     </Pressable>
-    <Pressable accessibilityRole="checkbox" accessibilityLabel={`${relapse ? checked ? 'Undo relapse for' : 'Record relapse for' : checked ? 'Undo completion of' : 'Complete'} ${item.title}`} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle} style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .45 : pressed ? .65 : 1 })}>
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={`${relapse ? checked ? 'Undo relapse for' : 'Record relapse for' : checked ? 'Undo completion of' : 'Complete'} ${item.title}`} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle} style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: locked ? .45 : pressed ? .82 : 1 })}>
       <ObjectiveCheck key={selectedDate} checked={checked} ink={ink} paper={colors.background} />
     </Pressable>
   </Animated.View>;

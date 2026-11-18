@@ -23,17 +23,12 @@ export default function Home() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [journey, setJourney] = useState(false);
   const [expiredReturnDay, setExpiredReturnDay] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ itemId: string; date: string; text: string } | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     if (!focused || opening || !returnDay || returnDay === expiredReturnDay || (selectedDate && selectedDate !== returnDay)) return;
     const timer = setTimeout(() => setExpiredReturnDay(returnDay), 5000);
     return () => clearTimeout(timer);
   }, [focused, opening, returnDay, expiredReturnDay, selectedDate]);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 3000);
-    return () => clearTimeout(timer);
-  }, [notice]);
   if (!state) return <Screen showAccount={false} />;
   const today = dateAt(now, state.zone, boundaryFor(state)), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
   const run = activeRun(state), last = run ?? state.runs.at(-1), result = last ? results[last.id] : null;
@@ -47,16 +42,19 @@ export default function Home() {
   const check = async (itemId: string) => {
     let undoing = false;
     let quit = false;
+    let title = '';
     if (await act((s, at) => {
       const item = s.items.find(i => i.id === itemId);
+      title = item?.title ?? '';
       undoing = !!item && !!done(s, item, date);
       quit = !!item && (versionAt(item.versions, date)?.kind ?? item.kind) === 'quit';
       toggleCompletion(s, itemId, at, date);
     })) {
       feedback(quit && !undoing ? 'tap' : 'success');
       const text = quit ? (undoing ? 'Relapse undone.' : 'Relapse saved.') : (undoing ? 'Check-in undone.' : 'Check-in saved.');
-      setNotice({ itemId, date, text });
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+      const message = title ? `${title}. ${text}` : text;
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+      else setAnnouncement(message);
       return !quit && !undoing;
     }
     return false;
@@ -79,11 +77,9 @@ export default function Home() {
     {date < today && !canEditCompletionDate(date, today) && <Copy small>Only today and yesterday can be edited.</Copy>}
     {showReturnNotice && <View accessibilityLiveRegion="polite"><Copy>Yesterday’s done. Do one habit today.</Copy></View>}
     <View style={{ gap: 12 }}>
+      {Platform.OS !== 'ios' && <View accessibilityLiveRegion="polite" aria-live="polite" pointerEvents="none" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}><Text>{announcement}</Text></View>}
       {rows.map(({ item, badge }) => <View key={item.id}>
         <ActionCard item={item} date={date} dueBadge={badge} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => check(item.id)} />
-        <View accessibilityLiveRegion="polite">
-          {notice?.itemId === item.id && notice.date === date && <Text style={styles.small}>{notice.text}</Text>}
-        </View>
       </View>)}
     </View>
   </Screen>;
