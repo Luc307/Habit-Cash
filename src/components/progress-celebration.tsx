@@ -3,7 +3,7 @@ import { Animated, AppState, Easing, Modal, Platform, Pressable, StyleSheet, Tex
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useStore } from '../data/store';
 import { useTheme } from './theme';
-import { useReducedMotion } from './motion';
+import { checkInSettleMs, useReducedMotion } from './motion';
 import { OpeningVisible } from './session-intro';
 import type { ProgressCelebration as Celebration } from '../domain/progress-celebration';
 
@@ -26,7 +26,18 @@ export function ProgressCelebration() {
   const reduced = useReducedMotion();
   const { colors } = useTheme();
   const [time] = useState(() => new Animated.Value(0));
-  const visible = !!celebration && !opening && state?.tourCompleted === true;
+  const [settled, setSettled] = useState<Celebration | null>(null);
+  const ready = !opening && state?.tourCompleted === true;
+  const visible = ready && !!celebration && (!!preview || reduced || celebration.kind !== 'perfect' || settled === earned);
+
+  useEffect(() => {
+    if (!ready || !earned || earned.kind !== 'perfect' || reduced || settled === earned) return;
+    const timer = setTimeout(() => setSettled(earned), checkInSettleMs);
+    const subscription = AppState.addEventListener('change', value => {
+      if (value !== 'active') dismissEarned();
+    });
+    return () => { clearTimeout(timer); subscription.remove(); };
+  }, [ready, earned, reduced, settled, dismissEarned]);
   useEffect(() => {
     if (Platform.OS !== 'web' || opening || !state?.tourCompleted || celebration) return;
     const onKey = (event: KeyboardEvent) => {

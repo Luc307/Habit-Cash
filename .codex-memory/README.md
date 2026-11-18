@@ -26,10 +26,12 @@ Optional product analytics is off by default. First-use onboarding offers an opt
 
 The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/OPERATIONS.md for thresholds and Caddy's trusted proxy setup.
 
-Short session intros require more than five minutes away. The full daily/four-hour intro rules keep priority. Public Account routes consume pending intro checks so returning to the app does not replay an opening.
+The full daily intro also plays after at least four hours away. Public Account routes consume pending intro checks so returning to the app does not replay an opening.
 
 Returning openings that do not qualify for the full intro reveal the app without an additional storage write. Shared entrance motion starts after the daily or first-use intro clears.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
 
 Perfect day lasts 2.9 seconds with its original entrance pace. Quit has a separate chain-release animation and shows only Quit complete plus the saved objective name. Shift+Q previews an existing Quit name or Smoking as sample text.
+
+Objective checkbox motion follows the saved completion state. Perfect day celebrations give that checkmark time to settle before taking over the screen.

@@ -6,6 +6,7 @@ import { useFeedback } from './feedback';
 const ReducedMotion = createContext(true);
 export const PageEntranceEnabled = createContext(true);
 export const PageEntranceCycle = createContext(0);
+export const checkInSettleMs = 240;
 export const motionDuration = 180;
 export const motionEasing = Easing.out(Easing.cubic);
 
@@ -43,12 +44,12 @@ export function usePageEntrance(ready: boolean, sound = true, count = 6, initial
     if (reduced || !enabled || !ready || !focused) return;
     groups.forEach(progress => progress.setValue(0));
     const springs = groups.map(progress => Animated.spring(progress, {
-      toValue: 1, stiffness: 360, damping: 23, mass: .75,
+      toValue: 1, stiffness: 205, damping: 20, mass: .82,
       useNativeDriver: Platform.OS !== 'web', isInteraction: false,
     }));
-    const stagger = Animated.stagger(28, springs);
+    const stagger = Animated.stagger(46, springs);
     const animation = initialDelay ? Animated.sequence([Animated.delay(initialDelay), stagger]) : stagger;
-    const landing = sound ? setTimeout(() => cue.current('arrival'), 105) : undefined;
+    const landing = sound ? setTimeout(() => cue.current('arrival'), 180) : undefined;
     animation.start();
     return () => {
       clearTimeout(landing);
@@ -57,17 +58,17 @@ export function usePageEntrance(ready: boolean, sound = true, count = 6, initial
     };
   }, [cycle, enabled, focused, groups, initialDelay, ready, reduced, sound]);
 
-  return (index: number) => {
+  return (index: number, blurTitle = false) => {
     const progress = groups[index];
     if (!progress || reduced || !enabled || !ready) return undefined;
     return {
-      opacity: progress.interpolate({ inputRange: [0, .78], outputRange: [.16, 1], extrapolate: 'clamp' }),
+      opacity: progress.interpolate({ inputRange: [0, .85], outputRange: [.58, 1], extrapolate: 'clamp' }),
       transform: [
-        { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [index === 0 ? 24 : 17, 0] }) },
-        { scaleY: progress.interpolate({ inputRange: [0, .8], outputRange: [1.015, 1], extrapolate: 'clamp' }) },
+        { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [index === 0 ? 18 : 13, 0] }) },
+        { scaleY: progress.interpolate({ inputRange: [0, .8], outputRange: [1.005, 1], extrapolate: 'clamp' }) },
       ],
-      ...(Platform.OS === 'web' && index === 0 && sound ? {
-        filter: progress.interpolate({ inputRange: [0, .65], outputRange: ['blur(1.4px)', 'blur(0px)'], extrapolate: 'clamp' }),
+      ...(Platform.OS === 'web' && blurTitle ? {
+        filter: progress.interpolate({ inputRange: [0, .65], outputRange: ['blur(0.7px)', 'blur(0px)'], extrapolate: 'clamp' }),
       } : null),
     };
   };
