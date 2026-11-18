@@ -1,4 +1,4 @@
-# Habit Cash server operations
+# Oracle recovery
 
 ## Production layout
 
@@ -15,60 +15,11 @@ Use `https://tracker.130-61-72-172.sslip.io/api` for signed release candidates. 
 
 Luc deferred the owned domain. The existing IP-based DNS service remains a dependency of installed builds. For a future move, Luc supplies a hostname he controls and sets its DNS-only A record to `130.61.72.172`. Add the hostname to Caddy and the API's allowed web origins; keep serving the current `/api/*` directly over HTTPS. Verify both names before changing EAS URLs, public links or monitors. The current installer writes a single hostname into Caddy, so do not run it with only the new hostname.
 
-### SSH through Oracle Bastion
+## Release recovery
 
-Public TCP 22 is closed. The Habit Cash subnet allows SSH only from the private endpoint of `trackeradmin` in Frankfurt (`10.0.0.163/32` at cutover). Public ports 80 and 443 remain open. The VM still requires the deployment key for `ubuntu`.
+Use the [GitHub Actions deployment instructions](../AGENTS.md#deploy-web-and-api-changes) for routine releases. If the workflow succeeds and the live manifest still shows an older release after the Oracle poll, check `sudo journalctl -u tracker-release.service -n 60 --no-pager` on the VM. Check `tracker-release.timer` and the GitHub artifact download. Trigger a new workflow run to retry a release that rolled back.
 
-1. In Oracle Cloud, open **Identity & Security → Bastion → trackeradmin**. If your public IP changed, update the Bastion's client allowlist to your current IP with `/32`. Keep the VM's public SSH rule closed.
-2. Create an [SSH port forwarding session](https://docs.oracle.com/en-us/iaas/Content/Bastion/Tasks/create-session-port-forwarding.htm) to `10.0.0.183:22` for up to one hour. Use the existing deployment **public** key. If you need to display it, run `ssh-keygen -y -f "$env:USERPROFILE\.ssh\tracker-oracle-2026-11"` in PowerShell.
-3. When the session is active, use **Copy SSH command**. Replace the key placeholder with your local private key path and use `-L 127.0.0.1:22022:10.0.0.183:22`. Keep strict host verification enabled. Leave the tunnel open in its own terminal during deployment.
-4. In a second terminal, run `ssh -i "$env:USERPROFILE\.ssh\tracker-oracle-2026-11" -o StrictHostKeyChecking=yes tracker-oracle-bastion "sudo -n true"`. The alias is already configured in Luc's Windows SSH config. On another machine, add the following to its SSH config and verify both host keys before connecting:
-
-   ```sshconfig
-   Host tracker-oracle-bastion
-       HostName 127.0.0.1
-       Port 22022
-       HostKeyAlias 130.61.72.172
-       User ubuntu
-   ```
-
-The host key alias uses the VM's existing trusted key, even through the tunnel. If the Bastion resource is replaced, verify its new private endpoint and update the port 22 source in the Habit Cash subnet security list. For recovery, use the Oracle console to review the rules and restore access. The pre-cutover ingress rules were saved privately in Luc's Cloud Shell.
-
-## Deploy from GitHub
-
-Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. GitHub runs the checks and packages the exact commit. Oracle checks for a successful release about every two minutes. Check [the live release manifest](https://tracker.130-61-72-172.sslip.io/oracle-release.json) for the installed commit and run number. GitHub's green check confirms the package is ready. Oracle's journal shows the install result.
-
-### One-time VM setup
-
-1. Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) scoped to **Luc307/Expo** with **Actions: Read-only**. Store it in your password manager and record the expiry date.
-2. Open the [Bastion tunnel](#ssh-through-oracle-bastion). From the repo in PowerShell, run these commands. The installer prompts for the token without displaying it.
-
-   ```powershell
-   ssh -o StrictHostKeyChecking=yes tracker-oracle-bastion "mkdir -p ~/tracker-release-setup"
-   scp -o StrictHostKeyChecking=yes server/deploy/setup-oracle-pull.sh server/deploy/pull-oracle-release.sh tracker-oracle-bastion:tracker-release-setup/
-   ssh -t -o StrictHostKeyChecking=yes tracker-oracle-bastion "sudo bash ~/tracker-release-setup/setup-oracle-pull.sh"
-   ```
-
-3. Dispatch **Deploy to Oracle** on `main` and verify the live manifest. For details on the VM, run `sudo journalctl -u tracker-release.service -n 60 --no-pager`.
-
-The VM stores the token in `/etc/tracker/github-deploy-token` with root-only access. To rotate it, replace the file contents using `sudoedit`, then run `sudo systemctl start tracker-release.service`. If an install fails and rolls back, rerun the GitHub workflow or dispatch a new release. Download errors retry automatically. If an artifact expired, dispatch again to rebuild it. Pause automatic installs with `sudo systemctl disable --now tracker-release.timer`.
-
-## Deploy manually through Bastion
-
-Deployment credentials stay outside Git. The default key is `%USERPROFILE%\.ssh\tracker-oracle-2026-11`; override with `TRACKER_SSH_KEY` or `-IdentityFile`. The old tracked key was revoked after replacement SSH and sudo access were verified. Its historical copies no longer grant server access. Keep the replacement readable only by your Windows account. Server host keys must already be trusted in `known_hosts`; never disable host verification.
-
-Git includes source, assets, templates and lockfiles, never deployment credentials or runtime databases. Copy `.env.example` to `.env.local` for local settings. See [security and privacy operations](SECURITY-PRIVACY.md) for moderation, alerts, OCI recovery and remaining launch decisions.
-
-```powershell
-npm.cmd run lint
-npm.cmd run typecheck
-npm.cmd test
-npm.cmd run server:build
-npx.cmd expo export --platform web
-powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1 -Server tracker-oracle-bastion
-```
-
-The deploy script creates a release archive, transfers it over SSH, takes a database backup, opens a temporary restored copy, switches the active release, restarts the API, and runs API, CORS, and unauthenticated-access smoke checks. If backup, restore, smoke, or health checks fail, the previous release is restored. The app data directory and existing API environment are preserved. Pass `-Domain` and `-Server` to target a different host.
+For VM recovery, Oracle Cloud → Identity & Security → Bastion → `trackeradmin` provides time-limited port forwarding to the private SSH endpoint. Use the existing deployment key and known host verification. The release pull service reads its GitHub Actions token from `/etc/tracker/github-deploy-token`. Keep the file root-owned with mode `600`. If the journal reports expired or invalid credentials, replace the token with `sudoedit` and start `tracker-release.service`.
 
 ## Health and alerts
 
@@ -109,9 +60,6 @@ node /opt/tracker/current/deploy/restore-check.mjs /var/lib/tracker/backups/comp
 
 To restore: stop `tracker-api`; preserve the current database and its `-wal`/`-shm` sidecars; copy the chosen verified snapshot to `/var/lib/tracker/competitive.sqlite`; set owner `tracker:tracker` and mode `600`; start the API; check `/api/healthz`. Keep the old release and database copy until the restored app is confirmed.
 
-## Local development
-
-Requires Node.js 24 LTS. Install dependencies with `npm ci`, start the API with `npm run server`, and start Expo in a second terminal with `npm start`. Use `.env.example` as the public client URL template; keep local environment files out of Git. Never add private keys or local environment files to Git.
 
 
 ## Balanced loss curve rollout

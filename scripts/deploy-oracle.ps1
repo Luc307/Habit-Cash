@@ -13,7 +13,7 @@ $scp = (Get-Command scp.exe -ErrorAction Stop).Source
 $tar = (Get-Command tar.exe -ErrorAction Stop).Source
 $common = @('-i', $IdentityFile, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10')
 & $ssh @common "ubuntu@$Server" 'sudo -n true'
-if ($LASTEXITCODE -ne 0) { throw 'Oracle SSH or sudo check failed. Open the Bastion tunnel and check docs/OPERATIONS.md.' }
+if ($LASTEXITCODE -ne 0) { throw 'Oracle SSH or sudo check failed. Open the Bastion tunnel and check docs/ORACLE-RECOVERY.md.' }
 $stage = Join-Path $root ".server-build\$releaseId"
 $archive = "$stage.tar.gz"
 $remoteArchive = "/tmp/$releaseId.tar.gz"

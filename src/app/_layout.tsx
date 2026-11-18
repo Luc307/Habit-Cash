@@ -11,11 +11,12 @@ import { FeedbackProvider, useFeedback } from '../components/feedback';
 import { SessionIntro } from '../components/session-intro';
 import { ProgressCelebration } from '../components/progress-celebration';
 import { useEffect } from 'react';
-import { recordAnalytics, startAnalytics, useAnalyticsPreference } from '../data/analytics';
+import { isPlaytest, recordAnalytics, startAnalytics, useAnalyticsPreference } from '../data/analytics';
 import { MotionProvider } from '../components/motion';
 import { AppStack } from '../components/app-stack';
 import { FirstUseTourProvider } from '../components/first-use-tour';
 import { shouldShowIntroOnRoute } from '../domain/first-use-intro';
+import { Playtest } from '../components/playtest';
 
 function SaveFeedback({ error }: { error: string }) {
   const feedback = useFeedback();
@@ -26,13 +27,17 @@ function SaveFeedback({ error }: { error: string }) {
 function AppExperience() {
   const pathname = usePathname();
   const analytics = useAnalyticsPreference();
-  useEffect(startAnalytics, []);
+  const previewingPlaytest = pathname === '/playtest-preview';
+  useEffect(() => { if (!previewingPlaytest) return startAnalytics(); }, [previewingPlaytest]);
   useEffect(() => {
     if (pathname === '/editor' && analytics.status === 'on') recordAnalytics('objective_editor_open');
+    if (isPlaytest && analytics.status === 'on' && ['/community', '/communities'].includes(pathname)) recordAnalytics('community_open');
+    if (isPlaytest && analytics.status === 'on' && pathname === '/competitive') recordAnalytics('competitive_open');
   }, [pathname, analytics.status]);
   const introPreview = pathname === '/intro-preview' || pathname === '/introduction-preview';
-  const showIntro = shouldShowIntroOnRoute(Platform.OS, pathname);
+  const showIntro = !['/playtest-feedback', '/playtest-preview'].includes(pathname) && shouldShowIntroOnRoute(Platform.OS, pathname);
   const { state, error } = useStore();
+  const ready = (!!state || !!error) && (!isPlaytest || !['loading', 'ask'].includes(analytics.status));
   const { colors, isDark } = useTheme();
   useEffect(() => {
     const scheme = isDark ? 'dark' : 'light';
@@ -44,9 +49,10 @@ function AppExperience() {
   return <FeedbackProvider sounds={state?.preferences.sounds} haptics={state?.preferences.haptics}>
     <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
     <SaveFeedback error={error} />
+    <Playtest />
     {introPreview
       ? <AppStack />
-      : <SessionIntro ready={!!state || !!error} enabled={showIntro}><FirstUseTourProvider enabled={showIntro}><AppStack /><ProgressCelebration /></FirstUseTourProvider></SessionIntro>}
+      : <SessionIntro ready={ready} enabled={showIntro}><FirstUseTourProvider enabled={showIntro && (!isPlaytest || ready)}><AppStack /><ProgressCelebration /></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }
 

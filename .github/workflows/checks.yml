@@ -28,9 +28,20 @@ jobs:
         env:
           EXPO_PUBLIC_COMPETITIVE_API_URL: https://tracker.130-61-72-172.sslip.io/api
           EXPO_PUBLIC_TRACKER_RELEASE: ${{ github.sha }}
+          EXPO_PUBLIC_PLAYTEST: '0'
+      - name: Export playtest from the same commit
+        if: inputs.package-oracle-release
+        run: npx expo export --platform web --output-dir dist-playtest
+        env:
+          EXPO_PUBLIC_COMPETITIVE_API_URL: https://play.130-61-72-172.sslip.io/api
+          EXPO_PUBLIC_TRACKER_RELEASE: ${{ github.sha }}
+          EXPO_PUBLIC_PLAYTEST: '1'
       - name: Package Oracle release
         if: inputs.package-oracle-release
+        env:
+          PLAYTEST_DASHBOARD_DIGEST: ${{ vars.PLAYTEST_DASHBOARD_DIGEST }}
         run: |
+          [[ "$PLAYTEST_DASHBOARD_DIGEST" =~ ^[a-f0-9]{64}$ ]]
           mkdir -p release/app
           cp -R .server-build/server .server-build/src release/app/
           npm run server:bundle-push -- --outfile=release/app/node_modules/web-push/index.js
@@ -38,6 +49,9 @@ jobs:
           cp -R server/deploy release/deploy
           mv dist release/web
           printf '{"commit":"%s","run":%s,"attempt":%s}\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" > release/web/oracle-release.json
+          mv dist-playtest release/playtest-web
+          cp release/web/oracle-release.json release/playtest-web/oracle-release.json
+          printf '%s\n' "$PLAYTEST_DASHBOARD_DIGEST" > release/playtest-dashboard-digest
           tar -czf oracle-release.tar.gz -C release .
           sha256sum oracle-release.tar.gz > oracle-release.tar.gz.sha256
       - uses: actions/upload-artifact@v4

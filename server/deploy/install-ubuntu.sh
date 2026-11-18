@@ -178,6 +178,8 @@ RandomizedDelaySec=300
 WantedBy=multi-user.target
 EOF
 cat > /etc/caddy/Caddyfile <<EOF
+import /etc/caddy/tracker-sites/*.caddy
+
 $hostname {
   request_body {
     max_size 2MB
@@ -265,4 +267,14 @@ test -d /etc/iptables
 iptables-save > /etc/iptables/rules.v4
 systemctl is-active tracker-api.service caddy.service
 bash "$release_root/deploy/install-operations.sh"
+if [[ -d "$source_release/playtest-web" ]]; then
+  playtest_id="habit-cash-playtest-$release_id"
+  playtest_release="/opt/tracker-playtest/releases/$playtest_id"
+  install -d -m 755 "$playtest_release"
+  cp -R "$source_release/app" "$source_release/deploy" "$playtest_release/"
+  install -d -m 755 "$playtest_release/web"
+  cp -R "$source_release/playtest-web/." "$playtest_release/web/"
+  install -m 600 "$source_release/playtest-dashboard-digest" "$playtest_release/dashboard-digest"
+  TRACKER_INSTALL_LOCKED=1 bash "$playtest_release/deploy/install-playtest.sh" play.130-61-72-172.sslip.io "$playtest_id"
+fi
 echo "Installed Habit Cash release $release_id"

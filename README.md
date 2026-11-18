@@ -37,4 +37,4 @@ Run `npm run lint`, `npm run typecheck`, and `npm test` before pushing. PowerShe
 
 Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. Once GitHub finishes, check the [live release](https://tracker.130-61-72-172.sslip.io/oracle-release.json) for the deployed commit.
 
-[Oracle operations](docs/OPERATIONS.md) covers deployment and recovery. [Native release checklist](docs/RELEASE.md) covers EAS and app stores.
+See [Oracle recovery](docs/ORACLE-RECOVERY.md) and [playtest operations](docs/PLAYTEST-OPERATIONS.md).

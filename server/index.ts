@@ -6,13 +6,14 @@ import { createAnalytics } from './analytics';
 import { competitiveTestAction } from './competitive-tools';
 import { statfs } from 'node:fs/promises';
 import { WebNotifications } from './web-notifications';
+import { showPlaytestDashboard } from './playtest-dashboard';
 import { authPaths, clientNetwork, createRateLimiter, rejectRateLimit, routePolicy } from './rate-limits';
 
 
-export function createApi(service: CompetitiveService, origins = ['http://localhost:8081'], secureCookies = false, trustLocalProxy = false) {
+export function createApi(service: CompetitiveService, origins = ['http://localhost:8081'], secureCookies = false, trustLocalProxy = false, playtestCredential = '') {
   const accounts = new AccountService(service);
   const webNotifications = new WebNotifications(service);
-  const analytics = createAnalytics(service);
+  const analytics = createAnalytics(service, !!playtestCredential);
   const limit = createRateLimiter(service.clock);
   let authInFlight = 0;
   const server = createServer(async (request, response) => {
@@ -62,6 +63,10 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
         return;
       }
       if (request.method === 'POST' && !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) throw new ApiError('Use application/json.', 415);
+      if (request.method === 'GET' && path === '/analytics/playtest-dashboard' && playtestCredential) {
+        showPlaytestDashboard(request, response, analytics, playtestCredential);
+        return;
+      }
       if (analyticsPath) {
         if (request.method !== 'POST') throw new ApiError('Endpoint not found.', 404);
         response.end(JSON.stringify(analytics.post(path, await readBody(request, 8192), request.headers.authorization)));
@@ -149,9 +154,14 @@ async function readBody(request: IncomingMessage, maxBytes = 2_000_000): Promise
   catch { throw new ApiError('Invalid JSON request.'); }
 }
 if (require.main === module) {
-  const service = new CompetitiveService(process.env.COMPETITIVE_DB ?? 'competitive.sqlite');
+  const playtestCredential = process.env.PLAYTEST_DASHBOARD_DIGEST ?? '';
+  if (playtestCredential && (!/^[a-f0-9]{64}$/.test(playtestCredential) || !process.env.COMPETITIVE_DB || Number(process.env.PORT ?? 3001) === 3001 ||
+      !process.env.COMPETITIVE_ORIGINS?.trim())) {
+    throw new Error('Playtest requires a strong dashboard password, dedicated database, port and origin.');
+  }
+  const service = new CompetitiveService(process.env.COMPETITIVE_DB ?? 'competitive.sqlite', Date.now, !!playtestCredential);
   const production = process.env.NODE_ENV === 'production';
-  const server = createApi(service, (process.env.COMPETITIVE_ORIGINS ?? 'http://localhost:8081').split(','), production, production);
+  const server = createApi(service, (process.env.COMPETITIVE_ORIGINS ?? 'http://localhost:8081').split(','), production, production, playtestCredential);
   server.requestTimeout = 15000; server.headersTimeout = 10000;
   server.listen(Number(process.env.PORT ?? 3001), process.env.HOST ?? '127.0.0.1', () => console.log('Habit Cash API listening'));
 }

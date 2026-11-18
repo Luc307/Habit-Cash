@@ -3,10 +3,12 @@ import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { analyticsConsentVersion, type AnalyticsEvent, type AnalyticsName } from '../domain/analytics';
 import { readAnalyticsPreference, watchAnalyticsPreference, writeAnalyticsPreference } from './analytics-preference';
+import { validPlaytestSource, type PlaytestFeedback } from '../domain/playtest';
 
 type Preference = { status: 'loading' | 'ask' | 'off' } | { status: 'on' | 'withdrawing'; token: string };
 const base = (process.env.EXPO_PUBLIC_COMPETITIVE_API_URL ?? '').replace(/\/$/, '');
 const platform = Platform.OS;
+export const isPlaytest = platform === 'web' && process.env.EXPO_PUBLIC_PLAYTEST === '1';
 export const analyticsAvailable = (platform === 'web' || platform === 'android' || platform === 'ios') &&
   !!base && (__DEV__ || base.startsWith('https://'));
 const version = process.env.EXPO_PUBLIC_TRACKER_RELEASE ?? Constants.expoConfig?.version ?? 'unknown';
@@ -43,6 +45,37 @@ async function request(path: string, body: unknown, token?: string) {
   } finally { clearTimeout(timeout); }
 }
 
+export function rememberPlaytestSource() {
+  if (!isPlaytest || typeof window === 'undefined') return 'direct';
+  try {
+    const saved = localStorage.getItem('habit-cash-playtest-source');
+    if (validPlaytestSource(saved)) return saved;
+    const source = new URLSearchParams(window.location.search).get('source');
+    if (!validPlaytestSource(source)) return 'direct';
+    localStorage.setItem('habit-cash-playtest-source', source);
+    return source;
+  } catch {
+    const source = new URLSearchParams(window.location.search).get('source');
+    return validPlaytestSource(source) ? source : 'direct';
+  }
+}
+
+export async function playtestSurvey(answers?: Record<string, string>) {
+  if (!isPlaytest || preference.status !== 'on') throw new Error('Playtest consent is required.');
+  const response = await request(answers ? 'playtest-survey' : 'playtest-status', answers ?? {}, preference.token);
+  if (!response.ok) throw new Error('Playtest request failed.');
+  return await response.json() as { dueAt: number; answered: boolean };
+}
+
+export async function sendPlaytestFeedback(feedback: Omit<PlaytestFeedback, 'version'>) {
+  if (!isPlaytest || preference.status !== 'on') throw new Error('Playtest consent is required.');
+  const response = await request('playtest-feedback', { ...feedback, version }, preference.token);
+  if (!response.ok) {
+    const result = await response.json() as { error?: string };
+    throw new Error(result.error ?? 'Could not save your feedback. Please retry.');
+  }
+}
+
 export async function setAnalyticsConsent(enabled: boolean) {
   if (changing) return false;
   changing = true;
@@ -50,7 +83,10 @@ export async function setAnalyticsConsent(enabled: boolean) {
     if (enabled) {
       if (!analyticsAvailable || preference.status === 'withdrawing') return false;
       if (preference.status === 'on') return true;
-      const response = await request('consent', { version: analyticsConsentVersion });
+      const response = await request('consent', {
+        version: analyticsConsentVersion,
+        ...(isPlaytest ? { source: rememberPlaytestSource() } : {}),
+      });
       if (!response.ok) return false;
       const { token } = await response.json() as { token: string };
       if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return false;

@@ -3,16 +3,18 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './service';
 import { blocked } from './safety';
 import { prepareJpeg } from './jpeg';
+import { simulatedName, simulatedPlayer, simulationValue, simulatedRankedMovements } from './playtest-opponents';
 import type { State } from '../src/domain/model';
 import { DAILY_CHALLENGE, PHOTO_RETENTION, RANKED_TARGET, REVIEW_WINDOW, rankedStart, ratingChange, type EvidencePhoto, type EvidenceStatus, type RankedMatch, type RankedSnapshot } from '../src/domain/ranked';
 
 type MatchRow = { id: string; challenge: string; status: RankedMatch['status']; starts: number; ends: number; review_ends: number };
 type MemberRow = { user: string; rating: number; code: string; left: number; rank: number | null; change: number | null };
 type EvidenceRow = { id: string; match: string; user: string; slot: number; at: number; caption: string; photo: string | null; status: EvidenceStatus; reason: string | null; reviewer: string | null; claimed_until: number | null; completion: string | null; completed_at: number | null; reward: number };
+type QueuedPlayer = { user: string; joined: number; rating: number };
 
 export class RankedService {
   private sending = false;
-  constructor(readonly db: DatabaseSync, readonly clock: () => number) {
+  constructor(readonly db: DatabaseSync, readonly clock: () => number, readonly playtest = false) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS ranked_profiles(user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, rating INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS ranked_queue(user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, challenge TEXT NOT NULL, joined INTEGER NOT NULL);
@@ -64,15 +66,18 @@ export class RankedService {
   }
   view(user: string, match: MatchRow): RankedMatch {
     const evidence = this.db.prepare('SELECT * FROM ranked_evidence WHERE match=? ORDER BY at,slot').all(match.id) as EvidenceRow[];
+    const members = this.members(match.id);
+    const simulated = members.flatMap(member => simulatedRankedMovements(member.user, match.starts, match.ends, this.clock()));
     return {
       id: match.id, challenge: match.challenge, status: match.status, startsAt: match.starts, endsAt: match.ends, reviewEndsAt: match.review_ends,
-      players: this.members(match.id).map(member => ({
-        id: member.user, name: blocked(this.db, user, member.user) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(member.user) ? 'Blocked player' : (this.db.prepare('SELECT name FROM accounts WHERE id=?').get(member.user) as { name: string } | undefined)?.name ?? 'Deleted account',
+      players: members.map(member => ({
+        id: member.user, name: simulatedPlayer(member.user) ? simulatedName(member.user) : blocked(this.db, user, member.user) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(member.user) ? 'Blocked player' : (this.db.prepare('SELECT name FROM accounts WHERE id=?').get(member.user) as { name: string } | undefined)?.name ?? 'Deleted account',
         rating: this.rating(member.user), code: member.code, left: !!member.left,
-        score: member.left ? 0 : evidence.filter(item => item.user === member.user && item.status === 'accepted').reduce((sum, item) => sum + item.reward, 0),
+        score: member.left ? 0 : evidence.filter(item => item.user === member.user && item.status === 'accepted').reduce((sum, item) => sum + item.reward, 0)
+          + simulated.filter(item => item.user === member.user).reduce((sum, item) => sum + item.amount, 0),
         rank: member.rank, change: member.change,
       })).sort((a, b) => (a.rank ?? 4) - (b.rank ?? 4) || b.score - a.score),
-      movements: this.db.prepare('SELECT user,at,amount FROM ranked_movements WHERE match=? ORDER BY rowid').all(match.id) as { user: string; at: number; amount: number }[],
+      movements: [...this.db.prepare('SELECT user,at,amount FROM ranked_movements WHERE match=? ORDER BY rowid').all(match.id) as { user: string; at: number; amount: number }[], ...simulated].sort((a, b) => a.at - b.at),
       evidence: evidence.filter(item => !blocked(this.db, user, item.user) && !this.db.prepare('SELECT 1 FROM safety_removed WHERE evidence=?').get(item.id)).map(item => ({ id: item.id, user: item.user, slot: item.slot, at: item.at, completedAt: item.completed_at ?? item.at, completion: item.completion ?? undefined, reward: item.reward, caption: item.caption, status: item.status,
         flagged: !!this.db.prepare('SELECT 1 FROM ranked_votes WHERE evidence=? AND user=? AND valid=0').get(item.id, user),
         voted: !!this.db.prepare('SELECT 1 FROM ranked_votes WHERE evidence=? AND user=?').get(item.id, user),
@@ -205,7 +210,7 @@ export class RankedService {
     const now = this.clock();
     // ponytail: one SQLite transaction serializes matchmaking; split queues only if traffic demands it.
     const challenge = DAILY_CHALLENGE;
-    const queue = this.db.prepare('SELECT q.user,q.joined,coalesce(p.rating,0) AS rating FROM ranked_queue q LEFT JOIN ranked_profiles p ON p.user=q.user WHERE q.challenge=? ORDER BY q.joined,random()').all(challenge.id) as { user: string; joined: number; rating: number }[];
+    const queue = this.db.prepare('SELECT q.user,q.joined,coalesce(p.rating,0) AS rating FROM ranked_queue q LEFT JOIN ranked_profiles p ON p.user=q.user WHERE q.challenge=? ORDER BY q.joined,random()').all(challenge.id) as QueuedPlayer[];
     while (queue.length >= 3) {
       const first = queue.shift()!;
       queue.sort((a, b) => Math.abs(a.rating - first.rating) - Math.abs(b.rating - first.rating) || a.joined - b.joined);
@@ -214,17 +219,35 @@ export class RankedService {
       const second = queue.splice(secondIndex, 1)[0];
       const thirdIndex = queue.findIndex(candidate => !blocked(this.db, first.user, candidate.user) && !blocked(this.db, second.user, candidate.user));
       if (thirdIndex < 0) { queue.push(second); continue; }
-      const members = [first, second, ...queue.splice(thirdIndex, 1)], id = randomUUID();
-      const starts = rankedStart(now);
-      const ends = rankedStart(starts);
-      this.db.prepare("INSERT INTO ranked_matches VALUES(?,?,'active',?,?,?)").run(id, challenge.id, starts, ends, ends + REVIEW_WINDOW);
-      for (const member of members) {
-        this.db.prepare('INSERT INTO ranked_members(match,user,rating,code) VALUES(?,?,?,?)').run(id, member.user, member.rating, randomBytes(3).toString('hex').toUpperCase());
-        this.db.prepare('DELETE FROM ranked_queue WHERE user=?').run(member.user);
-        this.db.prepare('INSERT INTO ranked_notices(user,match,created_at) VALUES(?,?,?)').run(member.user, id, now);
-        this.db.prepare('INSERT INTO ranked_push_jobs(token,match) SELECT token,? FROM ranked_push_tokens WHERE user=?').run(id, member.user);
-      }
+      this.startMatch([first, second, ...queue.splice(thirdIndex, 1)], now);
       queue.sort((a, b) => a.joined - b.joined);
+    }
+  }
+
+  private startMatch(members: QueuedPlayer[], now: number) {
+    const id = randomUUID(), starts = rankedStart(now), ends = rankedStart(starts);
+    this.db.prepare("INSERT INTO ranked_matches VALUES(?,?,'active',?,?,?)").run(id, DAILY_CHALLENGE.id, starts, ends, ends + REVIEW_WINDOW);
+    for (const member of members) {
+      this.db.prepare('INSERT INTO ranked_members(match,user,rating,code) VALUES(?,?,?,?)').run(id, member.user, member.rating, randomBytes(3).toString('hex').toUpperCase());
+      if (simulatedPlayer(member.user)) continue;
+      this.db.prepare('DELETE FROM ranked_queue WHERE user=?').run(member.user);
+      this.db.prepare('INSERT INTO ranked_notices(user,match,created_at) VALUES(?,?,?)').run(member.user, id, now);
+      this.db.prepare('INSERT INTO ranked_push_jobs(token,match) SELECT token,? FROM ranked_push_tokens WHERE user=?').run(id, member.user);
+    }
+  }
+
+  private fillPlaytestMatches(now: number) {
+    const queue = this.db.prepare('SELECT q.user,q.joined,coalesce(p.rating,0) AS rating FROM ranked_queue q LEFT JOIN ranked_profiles p ON p.user=q.user ORDER BY q.joined').all() as QueuedPlayer[];
+    while (queue.length) {
+      const first = queue.shift()!;
+      if (now - first.joined < simulationValue(first.user, 23, 27) * 60_000) continue;
+      const members = [first];
+      for (let index = 0; index < queue.length && members.length < 3; index++) {
+        if (members.every(member => !blocked(this.db, member.user, queue[index].user))) members.push(...queue.splice(index--, 1));
+      }
+      const seed = randomUUID();
+      while (members.length < 3) members.push({ user: `simulation:${seed}:${members.length}`, joined: now, rating: 0 });
+      this.startMatch(members, now);
     }
   }
 
@@ -232,6 +255,7 @@ export class RankedService {
     const now = this.clock();
     // A search expires after 30 minutes so absent players cannot start a match days later.
     this.db.prepare('DELETE FROM ranked_queue WHERE joined<=?').run(now - 30 * 60 * 1000);
+    if (this.playtest) { this.pair(); this.fillPlaytestMatches(now); }
     this.db.prepare("UPDATE ranked_matches SET status='review' WHERE status='active' AND ends<=?").run(now);
     const due = this.db.prepare("SELECT * FROM ranked_matches WHERE status='review' AND review_ends<=?").all(now) as MatchRow[];
     for (const match of due) {
@@ -241,9 +265,13 @@ export class RankedService {
         continue;
       }
       this.db.prepare("UPDATE ranked_evidence SET status='accepted' WHERE match=? AND status='pending'").run(match.id);
-      const members = this.members(match.id), scores = members.map(member => member.left ? -1 : (this.db.prepare("SELECT coalesce(sum(reward),0) AS n FROM ranked_evidence WHERE match=? AND user=? AND status='accepted'").get(match.id, member.user) as { n: number }).n);
+      const members = this.members(match.id);
+      const practice = members.some(member => simulatedPlayer(member.user));
+      const scores = members.map(member => member.left ? -1 :
+        simulatedPlayer(member.user) ? simulatedRankedMovements(member.user, match.starts, match.ends, match.ends).reduce((sum, event) => sum + event.amount, 0) :
+        (this.db.prepare("SELECT coalesce(sum(reward),0) AS n FROM ranked_evidence WHERE match=? AND user=? AND status='accepted'").get(match.id, member.user) as { n: number }).n);
       members.forEach((member, index) => {
-        const delta = ratingChange(scores[index], scores.filter((_, other) => other !== index));
+        const delta = practice ? 0 : ratingChange(scores[index], scores.filter((_, other) => other !== index));
         const previous = this.rating(member.user), next = Math.max(0, previous + delta);
         if (this.db.prepare('SELECT 1 FROM accounts WHERE id=?').get(member.user)) this.db.prepare('INSERT INTO ranked_profiles VALUES(?,?) ON CONFLICT(user) DO UPDATE SET rating=excluded.rating').run(member.user, next);
         this.db.prepare('UPDATE ranked_members SET rank=?,change=? WHERE match=? AND user=?').run(scores.filter(score => score > scores[index]).length + 1, next - previous, match.id, member.user);

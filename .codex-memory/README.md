@@ -7,8 +7,8 @@ Read this at the start of a chat. Check Git status and recent commits before edi
 | Screens and visuals | `src/app/` for Expo Router, `src/components/` for UI, and `DESIGN.md` for design decisions. |
 | Tracking and scoring | `PRODUCT.md`, `src/domain/`, and the matching tests. Preserve legacy saves, fixed completion rewards, and migration markers. Planning days use the saved time zone. Ranked deadlines use Berlin time. |
 | Accounts and sync | `src/data/` for client storage, sync, and API calls. `server/` for the Node/SQLite API. Use account sync or backup export when moving app data between devices. |
-| Production | `docs/OPERATIONS.md` for Oracle deploys and recovery. Verify the live manifest and health endpoints after a web/API deployment. `docs/SECURITY-PRIVACY.md` covers moderation and data handling. |
-| Native releases | `docs/RELEASE.md`, `eas.json`, and `docs/store/`. Native builds use EAS. |
+| Production | `docs/ORACLE-RECOVERY.md` for Oracle deploys and recovery. Verify the live manifest and health endpoints after a web/API deployment. `docs/SECURITY-PRIVACY.md` covers moderation and data handling. |
+| Native releases | `eas.json`, and `docs/store/`. Native builds use EAS. |
 
 Use the README for setup and public links. Keep product rules and operating procedures in their linked references.
 
@@ -18,13 +18,13 @@ Completed tasks leave the task lists after their planning day and a five-minute 
 
 Community and Competitive tabs are fixed-height entry screens. Open round or match details to see longer content. Hold the center icon or press Shift+D on web to open test tools. README lists the app shortcuts.
 
-Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/OPERATIONS.md.
+Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 
 Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action. Home and Tracking have no Share chart button.
 
 Optional product analytics is off by default. First-use onboarding offers an optional opt-in on the final check-in screen. Settings and Safety and privacy manage sharing.
 
-The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/OPERATIONS.md for thresholds and Caddy's trusted proxy setup.
+The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/ORACLE-RECOVERY.md for thresholds and Caddy's trusted proxy setup.
 
 The full daily intro also plays after at least four hours away. Public Account routes consume pending intro checks so returning to the app does not replay an opening.
 
@@ -39,3 +39,5 @@ Perfect day lasts 2.9 seconds with its original entrance pace. Quit has a separa
 Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the card and reward amount. Perfect day waits for the card reward.
 
 Quit scenes display the earned reward percentage. Shift+Q uses the configured Quit reward or 5% for the sample objective.
+
+Production and Playtest ship together through Deploy to Oracle. Verify both manifests against the workflow commit. See docs/PLAYTEST-OPERATIONS.md.
