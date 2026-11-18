@@ -17,7 +17,8 @@ Track habits, tasks, and goals. Watch your fictional stock grow and join optiona
 
 | Shortcut | Action |
 | --- | --- |
-| `6` on web | Replay the first-use introduction. |
+| `5` on web | Preview the full four-hour intro after setup. |
+| `6` on web | Preview the short intro after setup. |
 | `7` on desktop web | Toggle light and dark appearance for the session. |
 | `Shift+C` on web | Preview the Perfect day celebration after setup and the opening finish. No progress changes. |
 | `Shift+Q` on web | Preview the Quit milestone celebration. No progress changes. |

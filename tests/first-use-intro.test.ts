@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createIntroDemo, completeIntroduction, shouldReplayIntroduction, shouldShowIntroOnRoute } from '../src/domain/first-use-intro';
+import { createIntroDemo, completeIntroduction, shouldShowIntroOnRoute } from '../src/domain/first-use-intro';
 import { emptyState } from '../src/domain/model';
 
 test('web privacy and account controls remain accessible before onboarding', () => {
@@ -42,19 +42,4 @@ test('finishing onboarding preserves an existing objective', () => {
   completeIntroduction(state, { ...habit, title: 'Another habit' }, clock);
   assert.equal(state.tourCompleted, true);
   assert.deepEqual(state.items.map(item => item.title), [habit.title]);
-});
-
-
-test('plain 6 replays the introduction, unrelated keys do not', () => {
-  assert.equal(shouldReplayIntroduction({ key: '6' }, false), true);
-  for (const key of ['7', 'Escape', 'Enter', '^', 'F6']) {
-    assert.equal(shouldReplayIntroduction({ key }, false), false);
-  }
-});
-
-test('typing and keyboard shortcuts never trigger introduction replay', () => {
-  assert.equal(shouldReplayIntroduction({ key: '6' }, true), false);
-  for (const modifier of ['repeat', 'altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
-    assert.equal(shouldReplayIntroduction({ key: '6', [modifier]: true }, false), false);
-  }
 });

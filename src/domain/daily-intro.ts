@@ -14,3 +14,12 @@ export function claimDailyIntro(state: State, at: number): boolean {
   delete state.introClosedAt;
   return full;
 }
+
+type PreviewKey = { key: string; repeat?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean };
+
+export function introPreviewForKey(event: PreviewKey, editing: boolean) {
+  if (editing || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
+  if (event.key === '5') return 'daily-preview';
+  if (event.key === '6') return 'quick-preview';
+  return null;
+}

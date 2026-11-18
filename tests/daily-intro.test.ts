@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claimDailyIntro, needsDailyIntro } from '../src/domain/daily-intro';
+import { claimDailyIntro, introPreviewForKey, needsDailyIntro } from '../src/domain/daily-intro';
 import { emptyState } from '../src/domain/model';
 
 test('only the first opening of the planning day plays before four hours away', () => {
@@ -63,4 +63,21 @@ test('opening checks skip short absences without mutating saved state', () => {
   assert.equal(needsDailyIntro(state, at + 4 * 3600_000), true);
   assert.equal(needsDailyIntro(state, at + 4 * 3600_000, at + 3 * 3600_000), false);
   assert.deepEqual(state, saved);
+});
+
+test('5 previews the full session intro and 6 previews the short intro', () => {
+  assert.equal(introPreviewForKey({ key: '5' }, false), 'daily-preview');
+  assert.equal(introPreviewForKey({ key: '6' }, false), 'quick-preview');
+  for (const key of ['7', 'Escape', 'Enter', 'F6']) {
+    assert.equal(introPreviewForKey({ key }, false), null);
+  }
+});
+
+test('typing, modifier keys, and held keys do not trigger either intro preview', () => {
+  for (const key of ['5', '6']) {
+    assert.equal(introPreviewForKey({ key }, true), null);
+    for (const modifier of ['repeat', 'altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+      assert.equal(introPreviewForKey({ key, [modifier]: true }, false), null);
+    }
+  }
 });

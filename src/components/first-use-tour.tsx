@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { analyticsAvailable, recordAnalytics, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
 import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
-import { completeIntroduction, createIntroDemo, shouldReplayIntroduction, type IntroHabit } from '../domain/first-use-intro';
+import { completeIntroduction, createIntroDemo, type IntroHabit } from '../domain/first-use-intro';
 import { Icon } from './ui';
 import { PageEntranceEnabled, useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
@@ -92,19 +92,6 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
     const subscription = AppState.addEventListener('change', value => setForeground(value === 'active'));
     return () => subscription.remove();
   }, []);
-
-  useEffect(() => {
-    if (!enabled || Platform.OS !== 'web') return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target;
-      const editing = target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"], [role="combobox"]'));
-      if (!shouldReplayIntroduction(event, editing)) return;
-      event.preventDefault();
-      replay();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [enabled, replay]);
 
   return <TourContext.Provider value={{ replay }}>
     <View style={{ flex: 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}><PageEntranceEnabled.Provider value={entranceEnabled && !active}>{children}</PageEntranceEnabled.Provider></View>

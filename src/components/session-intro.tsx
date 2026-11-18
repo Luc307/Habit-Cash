@@ -1,11 +1,11 @@
 import { createContext, forwardRef, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { PageEntranceCycle, PageEntranceEnabled } from './motion';
 import { useFeedback } from './feedback';
 import { useTheme } from './theme';
 import { useStore } from '../data/store';
-import { claimDailyIntro, needsDailyIntro } from '../domain/daily-intro';
+import { claimDailyIntro, introPreviewForKey, needsDailyIntro } from '../domain/daily-intro';
 import { returningAfterMissedHabitDay } from '../domain/home-items';
 import { ENTRY, GROUND_REVEAL, IMPACT, TURN, fallProgress, flight, flightFractions, flightPath, flightTimes, groundY, pathLength, timeAtDistance } from '../domain/intro-flight';
 
@@ -15,6 +15,7 @@ const INTRO_TITLE = 'Safe yourself.';
 const SCENE_CUT = IMPACT + 260;
 const TITLE = SCENE_CUT;
 const DURATION = TITLE + 1900;
+const QUICK_DURATION = 1450;
 const AnimatedPath = Animated.createAnimatedComponent(forwardRef<Path, ComponentProps<typeof Path> & { collapsable?: boolean }>(function IntroPath(props, ref) {
   // Animated adds this native View prop; SVG elements on web must not receive it.
   const pathProps = { ...props };
@@ -27,7 +28,7 @@ const particles = Array.from({ length: 14 }, (_, i) => {
   return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, rotation: `${Math.random() * 180}deg`, length: 6 + Math.random() * 26 };
 });
 export function SessionIntro({ children, ready: loaded, preview = false, enabled = true }: { children: ReactNode; ready: boolean; preview?: boolean; enabled?: boolean }) {
-  const [opening, setOpening] = useState<'pending' | 'daily' | null>('pending');
+  const [opening, setOpening] = useState<'pending' | 'daily' | ReturnType<typeof introPreviewForKey>>('pending');
   const [entranceCycle, setEntranceCycle] = useState(0);
   const [returnDay, setReturnDay] = useState<string | null>(null);
   const ready = loaded && enabled;
@@ -50,24 +51,36 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   const dismiss = useCallback(() => { cue.current('stopIntro'); setOpening(null); }, []);
   const finish = useCallback(() => {
     // Only completed playback consumes a long intro. Backgrounding keeps it pending.
-    if (!preview) void update(s => { delete s.introPending; });
+    if (opening === 'daily' && !preview) void update(s => { delete s.introPending; });
     dismiss();
-  }, [dismiss, update, preview]);
+  }, [dismiss, opening, preview, update]);
   const skipInputs = useRef(0);
   const registerInput = useCallback(() => {
-    if (opening !== 'daily') return;
+    if (opening === null || opening === 'pending') return;
     skipInputs.current += 1;
     if (skipInputs.current >= 2) finish();
   }, [opening, finish]);
   useEffect(() => { skipInputs.current = 0; }, [opening]);
   useEffect(() => {
-    if (Platform.OS !== 'web' || !visible || opening !== 'daily') return;
+    if (Platform.OS !== 'web' || !enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.repeat) registerInput();
+      if (event.repeat) return;
+      if (visible) {
+        registerInput();
+        return;
+      }
+      if (preview || !ready || reduced === null || !state?.tourCompleted || !foreground.current) return;
+      const target = event.target;
+      const editing = target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"], [role="combobox"]'));
+      const next = introPreviewForKey(event, editing);
+      if (!next || event.defaultPrevented) return;
+      event.preventDefault();
+      progress.setValue(0);
+      setOpening(next);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [opening, registerInput, visible]);
+  }, [enabled, preview, progress, ready, reduced, registerInput, state?.tourCompleted, visible]);
   const checkOpening = useCallback(() => {
     if (!pendingOpen.current || !foreground.current || !current.current.loaded) return;
     if (!current.current.enabled) { pendingOpen.current = false; dismiss(); return; }
@@ -136,6 +149,13 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   }, []);
   useEffect(() => {
     if (!visible || opening === 'pending' || !ready || reduced === null) return;
+    if (opening === 'quick-preview') {
+      const duration = reduced ? 800 : QUICK_DURATION;
+      const animation = Animated.timing(progress, { toValue: QUICK_DURATION, duration, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
+      const fallback = setTimeout(finish, duration + 400);
+      animation.start(({ finished }) => { if (finished) finish(); });
+      return () => { animation.stop(); clearTimeout(fallback); };
+    }
     progress.setValue(reduced ? TITLE : 0);
     untraced.setValue(pathLength);
     const animation = Animated.timing(progress, { toValue: DURATION, duration: reduced ? 1100 : DURATION, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
@@ -161,8 +181,45 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
       </PageEntranceEnabled.Provider>
     </View>
     {visible && opening === 'pending' && <View testID="opening-cover" style={[styles.overlay, { backgroundColor: paper }]}><StatusBar hidden /></View>}
-    {visible && opening === 'daily' && <DailyScene progress={progress} untraced={untraced} reduced={reduced} registerInput={registerInput} />}
+    {visible && opening === 'quick-preview' && <QuickScene progress={progress} reduced={reduced} registerInput={registerInput} />}
+    {visible && (opening === 'daily' || opening === 'daily-preview') && <DailyScene progress={progress} untraced={untraced} reduced={reduced} registerInput={registerInput} />}
   </View>;
+}
+
+function QuickScene({ progress, reduced, registerInput }: { progress: Animated.Value; reduced: boolean | null; registerInput: () => void }) {
+  const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const paper = isDark ? colors.background : colors.surface;
+  const interpolate = (inputRange: number[], outputRange: number[]) => progress.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
+  const quickPath = `M${-width * .12} ${height * .76}L${width * .15} ${height * .66}L${width * .32} ${height * .7}L${width * .57} ${height * .48}L${width * .73} ${height * .52}L${width * 1.12} ${height * .22}`;
+  return <Animated.View testID="quick-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, {
+    backgroundColor: paper, opacity: interpolate([0, 1100, QUICK_DURATION], [1, 1, 0]),
+  }]}>
+    <StatusBar hidden />
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, {
+      transform: [{ translateX: reduced ? 0 : interpolate([0, QUICK_DURATION], [-18, 0]) }],
+    }]}>
+      <Svg width={width} height={height}>
+        <Defs>
+          <LinearGradient id="opening-wash" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={colors.accent} stopOpacity={isDark ? .2 : .12} />
+            <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Path d={`${quickPath}L${width * 1.12} ${height}H${-width * .12}Z`} fill="url(#opening-wash)" />
+        <Path d={quickPath} fill="none" stroke={colors.accent} strokeOpacity={isDark ? .65 : .5} strokeWidth={1.5} />
+        <Path d={quickPath} transform={`translate(0 ${height * .08})`} fill="none" stroke={colors.highlight} strokeOpacity={isDark ? .2 : .12} strokeWidth={1} />
+        <Path d={quickPath} transform={`translate(0 ${-height * .08})`} fill="none" stroke={colors.highlight} strokeOpacity={isDark ? .2 : .12} strokeWidth={1} />
+        {[{ x: .15, y: .66 }, { x: .57, y: .48 }, { x: .73, y: .52 }].map((point, i) => <Circle key={i} cx={width * point.x} cy={height * point.y} r={2.5} fill={paper} stroke={colors.highlight} strokeOpacity={.85} strokeWidth={1} />)}
+      </Svg>
+    </Animated.View>
+    <Animated.View pointerEvents="none" style={[styles.titleFrame, {
+      opacity: interpolate([0, 300, 1100, QUICK_DURATION], [0, 1, 1, 0]),
+      transform: [{ translateY: reduced ? 0 : interpolate([0, 400, QUICK_DURATION], [8, 0, 0]) }],
+    }]}>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text, fontSize: Math.min(96, width * .14), lineHeight: Math.min(96, width * .14) * 1.06 }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>{INTRO_TITLE}</Text>
+    </Animated.View>
+  </Animated.View>;
 }
 
 function DailyScene({ progress, untraced, reduced, registerInput }: { progress: Animated.Value; untraced: Animated.Value; reduced: boolean | null; registerInput: () => void }) {
