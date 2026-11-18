@@ -29,7 +29,7 @@ export default function Tracking() {
       <Text style={{ fontSize: 56, lineHeight: 78, color: colors.text, fontWeight: '900' }}>{dayStreak}</Text>
       <View style={{ minWidth: 82, height: 82, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? colors.selected : colors.text, borderRadius: 24 }}><Text style={{ fontSize: 56, lineHeight: 74, textShadowColor: '#050B16', textShadowOffset: { width: 4, height: 7 }, textShadowRadius: 16 }}>🔥</Text></View>
     </View>
-    <Divider /><Heading>Attributes</Heading><Radar counts={attributes(state, today)} />
+    <Divider /><Heading>Attributes</Heading><View><Radar counts={attributes(state, today)} /></View>
     <Divider /><View style={{ gap: 26 }}><Text accessibilityRole="header" style={[styles.heading, { color: colors.highlight, fontSize: 34 }]}>Daily progress</Text>
     {habits.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Icon name="Check" size={13} color={colors.secondary} /><Copy small>Completed</Copy></View>

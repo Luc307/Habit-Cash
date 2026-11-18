@@ -11,7 +11,7 @@ import { FeedbackProvider, useFeedback } from '../components/feedback';
 import { SessionIntro } from '../components/session-intro';
 import { useEffect } from 'react';
 import { recordAnalytics, startAnalytics, useAnalyticsPreference } from '../data/analytics';
-import { MotionProvider, PageEntranceEnabled } from '../components/motion';
+import { MotionProvider } from '../components/motion';
 import { AppStack } from '../components/app-stack';
 import { FirstUseTourProvider } from '../components/first-use-tour';
 import { shouldShowIntroOnRoute } from '../domain/first-use-intro';
@@ -45,7 +45,7 @@ function AppExperience() {
     <SaveFeedback error={error} />
     {introPreview
       ? <AppStack />
-      : <SessionIntro ready={!!state || !!error} enabled={showIntro}><FirstUseTourProvider enabled={showIntro}><PageEntranceEnabled.Provider value={false}><AppStack /></PageEntranceEnabled.Provider></FirstUseTourProvider></SessionIntro>}
+      : <SessionIntro ready={!!state || !!error} enabled={showIntro}><FirstUseTourProvider enabled={showIntro}><AppStack /></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }
 

@@ -27,3 +27,5 @@ Optional product analytics is off by default. First-use onboarding offers an opt
 The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/OPERATIONS.md for thresholds and Caddy's trusted proxy setup.
 
 Short session intros require more than five minutes away. The full daily/four-hour intro rules keep priority. Public Account routes consume pending intro checks so returning to the app does not replay an opening.
+
+Returning openings that do not qualify for the full intro reveal the app without an additional storage write. Shared entrance motion starts after the daily or first-use intro clears.

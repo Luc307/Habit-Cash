@@ -80,3 +80,5 @@ Light-mode selected buttons use sky blue #BFDAFF with navy text. The cream canva
 The subtle objective inset groups the title, kind and reward percentage in one edit target; completion stays separate.
 
 The opening now uses an uppercase cobalt market headline, a cream lead and red market corrections. Base playback is 3.3 seconds. The middle-scene LETS GO button reserves its 56-point slot from scene entry, fades/rises after one second and uses a gentler press. Its exit follows the current scene; it never shifts the body copy when appearing.
+
+Screen headings and the first content groups enter in 28 ms steps with slight spring overshoot. The first group has a brief blur on web and a quiet landing sound when audio is allowed. Reduced motion shows the screen immediately.

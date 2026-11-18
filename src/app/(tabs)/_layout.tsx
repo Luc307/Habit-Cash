@@ -3,6 +3,7 @@ import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePageEntrance } from '../../components/motion';
 import { useFeedback } from '../../components/feedback';
 import { Icon, useTheme } from '../../components/ui';
 import { GlassSurface } from '../../components/glass-surface';
@@ -19,6 +20,7 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
   const [keyboard, setKeyboard] = useState(false);
   const feedback = useFeedback();
   const { state: stored } = useStore();
+  const arrival = usePageEntrance(!!stored, false, 1, 112);
   const account = useCompetitive();
   const ranked = useRanked();
   const margin = Math.max(12, (width - 592) / 2);
@@ -31,7 +33,7 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
     return () => { show.remove(); hide.remove(); };
   }, []);
   if (keyboard) return null;
-  return <View style={{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 38, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #1827411A' }}>
+  return <Animated.View style={[{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 38, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #1827411A' }, arrival(0)]}>
     <GlassSurface interactive style={{ borderRadius: 38, padding: 6, flexDirection: 'row', gap: 2 }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, borderRadius: 30, borderCurve: 'continuous', borderWidth: 1, borderColor: '#FFFFFF33', backgroundColor: colors.selected, transform: [{ translateX: position }] }} />
       {state.routes.map((route, index) => {
@@ -59,7 +61,7 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
         </Pressable>;
       })}
     </GlassSurface>
-  </View>;
+  </Animated.View>;
 }
 export default function TabLayout() {
   const controller = useTabsWithChildren({ children: <TabList>

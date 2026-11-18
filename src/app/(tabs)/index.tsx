@@ -62,8 +62,8 @@ export default function Home() {
   if (!last || !result) return <Screen showAccount={false} />;
   const stockPoints = chartPoints(state, last, now, 1.5);
   return <Screen showAccount={false}>
-    <HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} />
-    <GoalHint state={state} now={now} value={result.value} />
+    <View><HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} /></View>
+    <View><GoalHint state={state} now={now} value={result.value} /></View>
     <GoalJourney visible={journey} state={state} now={now} value={result.value} points={result.points} zero={false} zone={last.zone} onClose={() => setJourney(false)} />
     <Divider tight />
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

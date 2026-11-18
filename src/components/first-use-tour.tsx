@@ -7,7 +7,7 @@ import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
 import { completeIntroduction, createIntroDemo, shouldReplayIntroduction, type IntroHabit } from '../domain/first-use-intro';
 import { Icon } from './ui';
-import { useReducedMotion } from './motion';
+import { PageEntranceEnabled, useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { OpeningVisible } from './session-intro';
 import { TourContext } from './tour-context';
@@ -68,6 +68,7 @@ export const useFirstUseTour = () => useContext(TourContext);
 export function FirstUseTourProvider({ children, preview = false, enabled = true }: { children: ReactNode; preview?: boolean; enabled?: boolean }) {
   const { state, act, error } = useStore();
   const opening = useContext(OpeningVisible);
+  const entranceEnabled = useContext(PageEntranceEnabled);
   const reduced = useReducedMotion();
   const [replaying, setReplaying] = useState(preview);
   const [cutsceneDone, setCutsceneDone] = useState(false);
@@ -106,7 +107,7 @@ export function FirstUseTourProvider({ children, preview = false, enabled = true
   }, [enabled, replay]);
 
   return <TourContext.Provider value={{ replay }}>
-    <View style={{ flex: 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}>{children}</View>
+    <View style={{ flex: 1 }} pointerEvents={active ? 'none' : 'auto'} aria-hidden={active} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'}><PageEntranceEnabled.Provider value={entranceEnabled && !active}>{children}</PageEntranceEnabled.Provider></View>
     {active && <Modal visible={visible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
       <Animated.View style={{ flex: 1, backgroundColor: navy, opacity: cover }} pointerEvents={exit ? 'none' : 'auto'}>
       {!cutsceneDone ? <FirstUseCutscene key={generation} playing={visible && foreground} onDone={finishCutscene} /> : <Tour key={generation} practice={practice} foreground={visible && foreground} error={practice ? '' : error} onFinish={async habit => {
