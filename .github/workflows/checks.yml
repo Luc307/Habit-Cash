@@ -31,7 +31,7 @@ jobs:
           EXPO_PUBLIC_PLAYTEST: '0'
       - name: Export playtest from the same commit
         if: inputs.package-oracle-release
-        run: npx expo export --platform web --output-dir dist-playtest
+        run: npx expo export --clear --platform web --output-dir dist-playtest
         env:
           EXPO_PUBLIC_COMPETITIVE_API_URL: https://play.130-61-72-172.sslip.io/api
           EXPO_PUBLIC_TRACKER_RELEASE: ${{ github.sha }}
@@ -42,6 +42,11 @@ jobs:
           PLAYTEST_DASHBOARD_DIGEST: ${{ vars.PLAYTEST_DASHBOARD_DIGEST }}
         run: |
           [[ "$PLAYTEST_DASHBOARD_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          grep -Fq 'https://play.130-61-72-172.sslip.io/api' dist-playtest/_expo/static/js/web/*.js
+          if grep -Fq 'https://tracker.130-61-72-172.sslip.io/api' dist-playtest/_expo/static/js/web/*.js; then
+            echo 'Playtest export contains the production API address.' >&2
+            exit 1
+          fi
           mkdir -p release/app
           cp -R .server-build/server .server-build/src release/app/
           npm run server:bundle-push -- --outfile=release/app/node_modules/web-push/index.js
