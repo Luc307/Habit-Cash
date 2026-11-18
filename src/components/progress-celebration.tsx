@@ -6,7 +6,6 @@ import { useTheme } from './theme';
 import { checkInSettleMs, useReducedMotion } from './motion';
 import { OpeningVisible } from './session-intro';
 import type { ProgressCelebration as Celebration } from '../domain/progress-celebration';
-import { money } from '../domain/model';
 
 const AnimatedPath = Animated.createAnimatedComponent(forwardRef<Path, ComponentProps<typeof Path> & { collapsable?: boolean }>(function ScenePath(props, ref) {
   const clean = { ...props }; delete clean.collapsable;
@@ -19,7 +18,7 @@ export function ProgressCelebration() {
   const [preview, setPreview] = useState<Celebration | null>(null);
   const celebration = preview ?? earned;
   const quit = celebration?.kind === 'quit';
-  const gain = celebration?.kind === 'quit' ? `+${money(celebration.stockGain)}` : '';
+  const gain = celebration?.kind === 'quit' ? `+${celebration.rewardPercent}%` : '';
   const dismissCelebration = useCallback(() => {
     if (preview) setPreview(null);
     else dismissEarned();
@@ -51,9 +50,10 @@ export function ProgressCelebration() {
       if (document.querySelector('[aria-modal="true"]')) return;
       event.preventDefault();
       // Preview stays in component memory: no check-ins or daily claim are saved.
+      const quitItem = state.items.find(item => item.kind === 'quit' && !item.deleted);
       setPreview(key === 'c'
         ? { kind: 'perfect', title: 'Perfect day.', detail: 'Everything planned, checked off. Nicely done.' }
-        : { kind: 'quit', title: 'Quit complete.', detail: state.items.find(item => item.kind === 'quit')?.title ?? 'Smoking', stockGain: 5 });
+        : { kind: 'quit', title: 'Quit complete.', detail: quitItem?.title ?? 'Smoking', rewardPercent: quitItem?.versions.at(-1)?.reward ?? 5 });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

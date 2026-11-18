@@ -37,3 +37,5 @@ Progress celebrations use src/domain/progress-celebration.ts and the device-only
 Perfect day lasts 2.9 seconds with its original entrance pace. Quit has a separate chain-release animation and shows only Quit complete plus the saved objective name. Shift+Q previews an existing Quit name or Smoking as sample text.
 
 Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the card and reward amount. Perfect day waits for the card reward.
+
+Quit scenes display the earned reward percentage. Shift+Q uses the configured Quit reward or 5% for the sample objective.
