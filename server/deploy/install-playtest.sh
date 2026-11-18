@@ -53,12 +53,12 @@ grep -Fxq 'PORT=3011' "$env_file"
 previous=$(readlink -f "$base/current" 2>/dev/null || true)
 backup=$(mktemp -d)
 cp /etc/caddy/Caddyfile "$backup/Caddyfile"
-if [[ -f "$site" ]]; then cp "$site" "$backup/site"; fi
+if [[ -f "$site" ]]; then cp -p "$site" "$backup/site"; fi
 rollback() {
   result=$?
   if (( result != 0 )); then
     cp "$backup/Caddyfile" /etc/caddy/Caddyfile
-    if [[ -f "$backup/site" ]]; then cp "$backup/site" "$site"; else rm -f "$site"; fi
+    if [[ -f "$backup/site" ]]; then cp -p "$backup/site" "$site"; else rm -f "$site"; fi
     if [[ -d "$previous" ]]; then
       ln -sfn "$previous" "$base/current"
       systemctl restart tracker-playtest.service || true
@@ -130,6 +130,8 @@ $hostname {
   }
 }
 EOF
+chmod 644 "$site"
+runuser -u caddy -- test -r "$site"
 grep -Fxq "$import_line" /etc/caddy/Caddyfile || printf '\n%s\n' "$import_line" >> /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile
 systemctl reload caddy.service
