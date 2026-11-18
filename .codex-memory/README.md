@@ -29,3 +29,5 @@ The Oracle API enforces per-network and per-account route limits in memory. Quot
 Short session intros require more than five minutes away. The full daily/four-hour intro rules keep priority. Public Account routes consume pending intro checks so returning to the app does not replay an opening.
 
 Returning openings that do not qualify for the full intro reveal the app without an additional storage write. Shared entrance motion starts after the daily or first-use intro clears.
+
+Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.

@@ -60,3 +60,7 @@ Competitive Developer tools include Create test lobby and Start test round now. 
 Competitive photo evidence uses a compact bottom sheet: choose camera or photo library, review the image, then use one upload action. Tap the preview to choose another photo; the close icon or backdrop dismisses the sheet. Upload failures stay visible in the sheet and preserve the selected image for retry.
 
 First-use introduction: a silent cutscene autoplays before the setup, demonstrating how a check-in raises fictional stock. It leads into naming a habit, picking its days and choosing its stock reward. The user tries a check-in on their own draft and sees the fictional stock rise from $100. Start tracking saves the first habit and completes the tour together. The test check-in never affects actual progress. The web preview and completed-user replay are temporary. Playback respects reduced motion.
+
+## Progress celebrations
+
+A fresh check-in completing all scheduled habits and available tasks can show a brief Perfect day scene, provided no relapse is recorded today. Newly earned Quit clean-day milestones from the previous planning day take priority. Scenes appear at most once per device per planning day; the claim saves with progress before playback. Existing history, account downloads, backfills and tutorial completions do not trigger scenes. The device claim survives account replacement and is excluded from cloud data. Scenes wait for the opening to finish and dismiss when the app backgrounds.

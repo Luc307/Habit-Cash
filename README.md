@@ -19,6 +19,8 @@ Track habits, tasks, and goals. Watch your fictional stock grow and join optiona
 | --- | --- |
 | `6` on web | Replay the first-use introduction. |
 | `7` on desktop web | Toggle light and dark appearance for the session. |
+| `Shift+C` on web | Preview the Perfect day celebration after setup and the opening finish. No progress changes. |
+| `Shift+Q` on web | Preview the Quit milestone celebration. No progress changes. |
 | Two taps, clicks, or web key presses during the opening | Skip the daily or quick opening. |
 | Hold the center icon on Community or Competitive, or press `Shift+D` on web | Open that tab’s test tools. Competitive requires a signed-in account with ranked data loaded. |
 

@@ -9,6 +9,7 @@ import { ThemeProvider } from '../components/theme';
 import { useTheme } from '../components/ui';
 import { FeedbackProvider, useFeedback } from '../components/feedback';
 import { SessionIntro } from '../components/session-intro';
+import { ProgressCelebration } from '../components/progress-celebration';
 import { useEffect } from 'react';
 import { recordAnalytics, startAnalytics, useAnalyticsPreference } from '../data/analytics';
 import { MotionProvider } from '../components/motion';
@@ -45,7 +46,7 @@ function AppExperience() {
     <SaveFeedback error={error} />
     {introPreview
       ? <AppStack />
-      : <SessionIntro ready={!!state || !!error} enabled={showIntro}><FirstUseTourProvider enabled={showIntro}><AppStack /></FirstUseTourProvider></SessionIntro>}
+      : <SessionIntro ready={!!state || !!error} enabled={showIntro}><FirstUseTourProvider enabled={showIntro}><AppStack /><ProgressCelebration /></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }
 
