@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { claimProgressCelebration } from '../src/domain/progress-celebration';
-import { complete, emptyState, initializeTracking, saveItem, startRun, toggleCompletion } from '../src/domain/model';
+import { complete, emptyState, initializeTracking, replay, saveItem, startRun, toggleCompletion } from '../src/domain/model';
 import { accountData, accountFingerprint, preserveDeviceState } from '../src/domain/account';
 import { restoreState, storedState } from '../src/data/persistence';
 
@@ -36,8 +36,11 @@ test('a newly earned Quit milestone takes priority; old milestones stay quiet', 
   saveItem(state, { title: 'Smoking', kind: 'quit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, quitDays: 1 }, NOW);
   const before = structuredClone(state);
   initializeTracking(state, NOW + 86400000);
+  const milestone = state.completions.find(c => c.quitOutcome === 'milestone')!;
+  const stockGain = replay(state, NOW + 86400000)[milestone.run!].gains[milestone.id];
+  assert.ok(stockGain > 0);
   assert.deepEqual(claimProgressCelebration(before, state, NOW + 86400000), {
-    kind: 'quit', title: 'Quit complete.', detail: 'Smoking',
+    kind: 'quit', title: 'Quit complete.', detail: 'Smoking', stockGain,
   });
   delete state.celebrationDay;
   assert.equal(claimProgressCelebration(before, state, NOW + 4 * 86400000), null);

@@ -6,6 +6,7 @@ import { useTheme } from './theme';
 import { checkInSettleMs, useReducedMotion } from './motion';
 import { OpeningVisible } from './session-intro';
 import type { ProgressCelebration as Celebration } from '../domain/progress-celebration';
+import { money } from '../domain/model';
 
 const AnimatedPath = Animated.createAnimatedComponent(forwardRef<Path, ComponentProps<typeof Path> & { collapsable?: boolean }>(function ScenePath(props, ref) {
   const clean = { ...props }; delete clean.collapsable;
@@ -18,6 +19,7 @@ export function ProgressCelebration() {
   const [preview, setPreview] = useState<Celebration | null>(null);
   const celebration = preview ?? earned;
   const quit = celebration?.kind === 'quit';
+  const gain = celebration?.kind === 'quit' ? `+${money(celebration.stockGain)}` : '';
   const dismissCelebration = useCallback(() => {
     if (preview) setPreview(null);
     else dismissEarned();
@@ -51,7 +53,7 @@ export function ProgressCelebration() {
       // Preview stays in component memory: no check-ins or daily claim are saved.
       setPreview(key === 'c'
         ? { kind: 'perfect', title: 'Perfect day.', detail: 'Everything planned, checked off. Nicely done.' }
-        : { kind: 'quit', title: 'Quit complete.', detail: state.items.find(item => item.kind === 'quit')?.title ?? 'Smoking' });
+        : { kind: 'quit', title: 'Quit complete.', detail: state.items.find(item => item.kind === 'quit')?.title ?? 'Smoking', stockGain: 5 });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -73,7 +75,7 @@ export function ProgressCelebration() {
   const interpolate = (inputRange: number[], outputRange: number[]) => time.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
   return <Modal transparent visible={visible} animationType="none" statusBarTranslucent onRequestClose={dismissCelebration}>
     <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: interpolate([0, .08, .85, 1], [0, .98, .98, 0]) }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${celebration?.title} ${celebration?.detail} Dismiss celebration`} onPress={dismissCelebration} style={styles.stage}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${celebration?.title} ${celebration?.detail} ${gain} Dismiss celebration`} onPress={dismissCelebration} style={styles.stage}>
         <View style={styles.composition}>
           {quit ? <View pointerEvents="none" style={{ height: 190, alignItems: 'center', justifyContent: 'center' }}>
             {[-1, 1].map(side => <Animated.View key={side} style={{ position: 'absolute', opacity: reduced ? 1 : interpolate([0, .1, .4, .65], [0, 1, 1, .3]), transform: [
@@ -107,9 +109,9 @@ export function ProgressCelebration() {
           <Animated.View style={{ gap: 12, opacity: reduced ? 1 : interpolate([.33, .48], [0, 1]), transform: [{ translateY: reduced ? 0 : interpolate([.33, .52], [12, 0]) }] }}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{celebration?.title}</Text>
             <Text style={[styles.detail, { color: quit ? colors.text : colors.secondary }, quit && { fontSize: 22, lineHeight: 30, fontWeight: '600' }]}>{celebration?.detail}</Text>
+            {quit && <Text style={[styles.detail, { color: colors.goal, fontWeight: '700' }]}>{gain}</Text>}
           </Animated.View>
         </View>
-        {!quit && <Text style={[styles.dismiss, { color: colors.secondary }]}>Tap anywhere to continue</Text>}
       </Pressable>
     </Animated.View>
   </Modal>;
@@ -121,5 +123,4 @@ const styles = StyleSheet.create({
   seal: { position: 'absolute', top: 34, alignSelf: 'center', boxShadow: '0 12px 26px #00000014', borderRadius: 56 },
   title: { fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: -1.2, textAlign: 'center' },
   detail: { fontSize: 16, lineHeight: 24, textAlign: 'center' },
-  dismiss: { position: 'absolute', bottom: 56, fontSize: 13, lineHeight: 20 },
 });

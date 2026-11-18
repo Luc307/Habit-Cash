@@ -1,6 +1,6 @@
-import { addDays, boundaryFor, dateAt, done, dueAt, planFor, versionAt, type State } from './model';
+import { addDays, boundaryFor, dateAt, done, dueAt, planFor, replay, versionAt, type State } from './model';
 
-export type ProgressCelebration = { kind: 'perfect' | 'quit'; title: string; detail: string };
+export type ProgressCelebration = { title: string; detail: string } & ({ kind: 'perfect' } | { kind: 'quit'; stockGain: number });
 
 /** Claim alongside the saved progress, so retries and undo cannot replay the scene. */
 export function claimProgressCelebration(before: State, state: State, now: number): ProgressCelebration | null {
@@ -13,7 +13,8 @@ export function claimProgressCelebration(before: State, state: State, now: numbe
   let result: ProgressCelebration | null = null;
   if (milestone) {
     const item = state.items.find(i => i.id === milestone.item);
-    result = { kind: 'quit', title: 'Quit complete.', detail: item?.title ?? 'Quit objective' };
+    const stockGain = milestone.run ? replay(state, now)[milestone.run]?.gains[milestone.id] ?? 0 : 0;
+    result = { kind: 'quit', title: 'Quit complete.', detail: item?.title ?? 'Quit objective', stockGain };
   } else if (fresh.some(c => c.date === today && !c.quitOutcome && (c.recordedAt ?? c.at) >= planFor(state, today).start)) {
     const plan = planFor(state, today);
     const objectives = state.items.filter(item => {
