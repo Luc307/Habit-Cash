@@ -14,6 +14,6 @@ Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/de
 
 ## Run the playtest
 
-Use the [15 Reddit drafts](PLAYTEST-RECRUITING.md). Check the dashboard after the first few posts to confirm people can reach their first check-in. Written feedback is available from day one with optional sharing enabled. The three-question survey opens on return after 14 days for participants who opt in.
+Use the [15 Reddit drafts](PLAYTEST-RECRUITING.md). Check the dashboard after the first few posts to confirm people can reach their first check-in. Written feedback is available from day one with optional sharing enabled. The survey has three questions and a final optional text field for general thoughts. It opens on return after 14 days for participants who opt in.
 
 Wait 14 days from the last enrollment before interpreting complete windows. Compare source counts, first check-ins and week-two activity. Use **Last recorded step** to locate friction and survey answers to understand the reasons people report. Check **Tested versions** when the app changes during the study.

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { analyticsConsentVersion, analyticsNames, type AnalyticsEvent } from '../src/domain/analytics';
 import { ApiError, type CompetitiveService } from './service';
-import { playtestDay, playtestDuration, playtestQuestionKeys, playtestQuestions, validPlaytestSource, validPlaytestFeedback } from '../src/domain/playtest';
+import { playtestDay, playtestDuration, playtestQuestionKeys, playtestQuestions, playtestThoughtsLimit, validPlaytestSource, validPlaytestFeedback } from '../src/domain/playtest';
 
 const day = 86_400_000;
 const names = new Set<string>(analyticsNames);
@@ -39,7 +39,7 @@ export function createAnalytics(service: CompetitiveService, playtest = false) {
     );
     CREATE TABLE IF NOT EXISTS playtest_surveys (
       installation TEXT PRIMARY KEY REFERENCES playtest_cohorts(installation) ON DELETE CASCADE,
-      reason TEXT NOT NULL, favorite TEXT NOT NULL, likelihood TEXT NOT NULL, submitted_at INTEGER NOT NULL
+      reason TEXT NOT NULL, favorite TEXT NOT NULL, likelihood TEXT NOT NULL, submitted_at INTEGER NOT NULL, thoughts TEXT
     );
     CREATE TABLE IF NOT EXISTS playtest_feedback (
       installation TEXT NOT NULL REFERENCES playtest_cohorts(installation) ON DELETE CASCADE,
@@ -48,6 +48,9 @@ export function createAnalytics(service: CompetitiveService, playtest = false) {
     );
     CREATE INDEX IF NOT EXISTS playtest_feedback_at ON playtest_feedback(submitted_at);
   `);
+  if (playtest && !db.prepare("SELECT 1 FROM pragma_table_info('playtest_surveys') WHERE name='thoughts'").get()) {
+    db.exec('ALTER TABLE playtest_surveys ADD COLUMN thoughts TEXT');
+  }
   const expire = () => service.transaction(() => {
     const cutoff = Date.now() - 90 * day;
     db.prepare('DELETE FROM analytics_events WHERE at < ?').run(cutoff);
@@ -114,7 +117,14 @@ export function createAnalytics(service: CompetitiveService, playtest = false) {
         JOIN analytics_installations a ON a.id=p.installation WHERE a.consent_at <= ?
         GROUP BY e.version ORDER BY last_seen DESC
       `).all(eligibleThrough);
-      return { cohorts, steps, lastSteps, survey, feedback, releases };
+      const surveyThoughts = db.prepare(`
+        SELECT p.source, s.thoughts, s.submitted_at FROM playtest_surveys s
+        JOIN playtest_cohorts p ON p.installation=s.installation
+        JOIN analytics_installations a ON a.id=p.installation
+        WHERE a.consent_at <= ? AND s.thoughts IS NOT NULL
+        ORDER BY s.submitted_at DESC LIMIT 100
+      `).all(eligibleThrough);
+      return { cohorts, steps, lastSteps, survey, surveyThoughts, feedback, releases };
     },
     post(path: string, body: Record<string, unknown>, authorization: string | undefined) {
       const now = Date.now();
@@ -164,12 +174,19 @@ export function createAnalytics(service: CompetitiveService, playtest = false) {
         const dueAt = cohort.consent_at + playtestDuration;
         if (path === '/analytics/playtest-status') return { dueAt, answered: !!cohort.answered };
         if (now < dueAt) throw new ApiError('The survey opens after 14 days.', 409);
-        if (Object.keys(body).length !== playtestQuestionKeys.length || !playtestQuestionKeys.every(question => {
+        const hasThoughts = Object.hasOwn(body, 'thoughts');
+        const thoughts = body.thoughts;
+        if (hasThoughts && (typeof thoughts !== 'string' || thoughts.length > playtestThoughtsLimit)) {
+          throw new ApiError(`Use at most ${playtestThoughtsLimit} characters for your thoughts.`);
+        }
+        if (Object.keys(body).length !== playtestQuestionKeys.length + Number(hasThoughts) || !playtestQuestionKeys.every(question => {
           const answer = body[question];
           return typeof answer === 'string' && Object.hasOwn(playtestQuestions[question].answers, answer);
         })) throw new ApiError('Choose an answer for each question.');
-        db.prepare('INSERT INTO playtest_surveys VALUES (?, ?, ?, ?, ?) ON CONFLICT(installation) DO NOTHING')
-          .run(id, String(body.reason), String(body.favorite), String(body.return), now);
+        db.prepare(`
+          INSERT INTO playtest_surveys (installation, reason, favorite, likelihood, submitted_at, thoughts)
+          VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(installation) DO NOTHING
+        `).run(id, String(body.reason), String(body.favorite), String(body.return), now, typeof thoughts === 'string' ? thoughts.trim() || null : null);
         return {};
       }
       if (path !== '/analytics/events') throw new ApiError('Endpoint not found.', 404);

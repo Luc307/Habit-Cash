@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isPlaytest, playtestSurvey, rememberPlaytestSource, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
-import { playtestQuestionKeys, playtestQuestions } from '../domain/playtest';
+import { playtestQuestionKeys, playtestQuestions, playtestThoughtsLimit } from '../domain/playtest';
 import { Link, usePathname } from 'expo-router';
 
 export function Playtest() {
@@ -19,6 +19,7 @@ function PlaytestExperience({ preview = false }: { preview?: boolean } = {}) {
   const [surveyClosed, setSurveyClosed] = useState(false);
   const [surveyStep, setSurveyStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [thoughts, setThoughts] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [thanks, setThanks] = useState(false);
@@ -53,21 +54,26 @@ function PlaytestExperience({ preview = false }: { preview?: boolean } = {}) {
     setBusy(false);
   }
 
-  async function answer(value: string) {
+  function answer(value: string) {
+    setAnswers({ ...answers, [playtestQuestionKeys[surveyStep - 1]]: value });
+    setSurveyStep(surveyStep + 1);
+  }
+
+  async function submitSurvey() {
     if (busy) return;
-    const next = { ...answers, [playtestQuestionKeys[surveyStep - 1]]: value };
-    setAnswers(next);
-    if (surveyStep < playtestQuestionKeys.length) { setSurveyStep(surveyStep + 1); return; }
     setBusy(true);
     setError(false);
-    try { if (!preview) await playtestSurvey(next); setDue(false); setThanks(true); }
+    try { if (!preview) await playtestSurvey({ ...answers, thoughts: thoughts.trim() }); setDue(false); setThanks(true); }
     catch { setError(true); }
     finally { setBusy(false); }
   }
 
+  const totalSteps = playtestQuestionKeys.length + 1;
+  const isThoughtsStep = surveyStep === totalSteps;
   const question = playtestQuestions[playtestQuestionKeys[surveyStep - 1]];
+  const title = isThoughtsStep ? 'Any other thoughts?' : question?.prompt ?? 'The closing bell';
   return <>
-    {preview && <main><Link href="/">Back to playtest</Link><button onClick={() => { setSurveyClosed(false); setSurveyStep(0); setAnswers({}); setThanks(false); }}>Preview day-14 survey</button></main>}
+    {preview && <main><Link href="/">Back to playtest</Link><button onClick={() => { setSurveyClosed(false); setSurveyStep(0); setAnswers({}); setThoughts(''); setThanks(false); }}>Preview day-14 survey</button></main>}
     <style>{`
       .habit-playtest { width:min(32rem,calc(100% - 3rem));max-height:90dvh;border:1px solid #446653;border-radius:1.15rem;
         background:#14251e;color:#effaf2;padding:clamp(1rem,5vw,2rem);font:1rem/1.5 system-ui,sans-serif;box-sizing:border-box }
@@ -75,6 +81,9 @@ function PlaytestExperience({ preview = false }: { preview?: boolean } = {}) {
       .habit-playtest h1 { line-height:1.1;margin:0 0 1.1rem;font-size:clamp(1.5rem,5vw,2.2rem) }
       .habit-playtest button,.habit-playtest-survey { display:block;width:100%;text-align:left;background:#b8f5c8;color:#152a20;
         border:0;border-radius:.6rem;margin:.55rem 0;padding:.7rem .9rem;min-height:44px;font:inherit;font-weight:650;cursor:pointer }
+      .habit-playtest textarea { display:block;width:100%;min-height:8rem;box-sizing:border-box;resize:vertical;
+        background:#1d3329;color:inherit;border:1px solid #789283;border-radius:.6rem;padding:.7rem .9rem;margin:.55rem 0 1rem;font:inherit }
+      .habit-playtest textarea:focus-visible { outline:3px solid #ffd88a;outline-offset:2px }
       .habit-playtest button.secondary { background:#274439;color:#effaf2 }
       .habit-playtest button:focus-visible,.habit-playtest-survey:focus-visible { outline:3px solid #ffd88a;outline-offset:2px }
       .habit-playtest-survey { position:fixed;z-index:10;bottom:calc(6rem + env(safe-area-inset-bottom));right:1rem;width:auto;font:600 1rem system-ui }
@@ -100,14 +109,20 @@ function PlaytestExperience({ preview = false }: { preview?: boolean } = {}) {
         <p>{preview ? 'Preview complete. No answers were sent.' : 'Your answers will help shape the next build.'}</p>
         <button onClick={() => { if (preview) setSurveyClosed(true); setThanks(false); }}>Close</button>
       </> : <>
-        <h1 id="playtest-title" aria-live="polite">{question ? question.prompt : 'The closing bell'}</h1>
-        {question ? <>
-          <p>{surveyStep} of {playtestQuestionKeys.length}</p>
+        <h1 id="playtest-title" aria-live="polite">{title}</h1>
+        {isThoughtsStep ? <>
+          <p>{surveyStep} of {totalSteps}</p>
+          <label htmlFor="playtest-thoughts">Anything you liked, found confusing, or want to share? (Optional)</label>
+          <textarea id="playtest-thoughts" value={thoughts} maxLength={playtestThoughtsLimit}
+            disabled={busy} onChange={event => setThoughts(event.target.value)} />
+          <button disabled={busy} onClick={() => void submitSurvey()}>{busy ? 'Sending…' : 'Submit feedback'}</button>
+        </> : question ? <>
+          <p>{surveyStep} of {totalSteps}</p>
           {Object.entries(question.answers).map(([value, label]) =>
-            <button key={value} disabled={busy} onClick={() => void answer(value)}>{label}</button>)}
+            <button key={value} disabled={busy} onClick={() => answer(value)}>{label}</button>)}
         </> : <>
           <p>Fourteen days ago, your playtest began. Take a moment to look back at what made it into your routine.</p>
-          <button onClick={() => setSurveyStep(1)}>Start the 30-second survey</button>
+          <button onClick={() => setSurveyStep(1)}>Start survey</button>
         </>}
         <button className="secondary" disabled={busy} onClick={() => setSurveyClosed(true)}>Later</button>
       </>}

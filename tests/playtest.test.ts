@@ -19,16 +19,19 @@ test('playtest attribution, maturity, survey and withdrawal use the same consent
     service.db.prepare('UPDATE analytics_installations SET consent_at=?').run(Date.now() - playtestDuration - 1000);
     const event = { id: 'uniqueevent123', name: 'check_in_saved', at: Date.now() - playtestDuration - 500, platform: 'web', version: 'playtest' };
     service.db.prepare('INSERT INTO analytics_events SELECT id, ?, ?, ?, ?, ? FROM analytics_installations').run(event.id, event.name, event.at, event.platform, event.version);
-    analytics.post('/analytics/playtest-survey', answers, authorization);
+    assert.throws(() => analytics.post('/analytics/playtest-survey', { ...answers, thoughts: 'x'.repeat(1001) }, authorization));
+    analytics.post('/analytics/playtest-survey', { ...answers, thoughts: '  Make the first check-in easier to find.  ' }, authorization);
     analytics.post('/analytics/playtest-survey', { ...answers, reason: 'other' }, authorization);
     const snapshot = analytics.playtestReport();
     assert.equal(snapshot.cohorts[0].source, 'reddit-sideproject');
     assert.equal(snapshot.cohorts[0].matured, 1);
     assert.equal(snapshot.cohorts[0].check_ins, 1);
+    assert.equal(snapshot.surveyThoughts[0].thoughts, 'Make the first check-in easier to find.');
     assert.deepEqual(snapshot.survey.find(row => row.question === 'reason')?.answer, 'forgot');
     analytics.post('/analytics/withdraw', {}, authorization);
     assert.deepEqual(analytics.playtestReport().cohorts, []);
     assert.deepEqual(analytics.playtestReport().survey, []);
+    assert.deepEqual(analytics.playtestReport().surveyThoughts, []);
   } finally { service.db.close(); }
 });
 

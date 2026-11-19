@@ -33,7 +33,7 @@ export function showPlaytestDashboard(
       simulatedName(user), new Date(event.at).toISOString().slice(11, 16), '+' + event.amount,
     ]);
   });
-  const { cohorts, steps, lastSteps, survey, feedback, releases } = analytics.playtestReport(matureOnly);
+  const { cohorts, steps, lastSteps, survey, surveyThoughts, feedback, releases } = analytics.playtestReport(matureOnly);
   const percent = (count: unknown, total: unknown) => `${count} (${Math.round(Number(count) / Number(total) * 100)}%)`;
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
@@ -76,6 +76,10 @@ export function showPlaytestDashboard(
       const question = playtestQuestions[s.question];
       return [s.source, question.prompt, (question.answers as Record<string, string>)[String(s.answer)], s.people];
     }))}
+    <h3>General thoughts</h3>
+    ${table(['Source', 'Submitted', 'Thoughts'], surveyThoughts.map(item => [
+      item.source, new Date(Number(item.submitted_at)).toISOString(), item.thoughts,
+    ]))}
     <h2>Tested versions</h2><p>Activity and error counts include all recorded days for the selected participants. Updates can change the experience during a test.</p>
     ${table(['Version', 'Installations', 'Events', 'Errors', 'Last activity'], releases.map(release => [
       release.version, release.people, release.events, release.errors, new Date(Number(release.last_seen)).toISOString(),

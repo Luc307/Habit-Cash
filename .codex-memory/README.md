@@ -40,6 +40,8 @@ Objective checkmarks follow the saved state. Successful local habit and task com
 
 Quit scenes display the earned reward percentage. Shift+Q uses the configured Quit reward or 5% for the sample objective.
 
+The day-14 survey ends with an optional text field. The owner dashboard shows submissions under Day 14 responses.
+
 Production and Playtest ship together through Deploy to Oracle. Verify both manifests against the workflow commit. See docs/PLAYTEST-OPERATIONS.md.
 
 Objective rewards use browser animations for transform and opacity on web and the native driver on devices. Check-in confirmations are announced without adding a visible row.

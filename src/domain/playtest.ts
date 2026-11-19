@@ -1,5 +1,6 @@
 export const playtestDay = 86_400_000;
 export const playtestDuration = 14 * playtestDay;
+export const playtestThoughtsLimit = 1000;
 export const validPlaytestSource = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,47}$/.test(value);
 
