@@ -1,8 +1,8 @@
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Animated, AppState, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { analyticsAvailable, recordAnalytics, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
+import { analyticsAvailable, isPlaytest, recordAnalytics, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
 import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
 import { completeIntroduction, createIntroDemo, type IntroHabit } from '../domain/first-use-intro';
@@ -127,7 +127,7 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const analytics = useAnalyticsPreference();
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<boolean | null>(null);
   const [shareError, setShareError] = useState(false);
   const savingRef = useRef(false);
   const heading = useRef<Text>(null);
@@ -136,33 +136,50 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
   const [growth] = useState(() => new Animated.Value(0));
   const accent = accents[step];
   const last = step === titles.length - 1;
+  const sharingPage = step === titles.length;
+  const offerSharing = !practice && analyticsAvailable && analytics.status === 'ask';
+  const loadingPreference = !practice && analyticsAvailable && analytics.status === 'loading';
   const habit = { title: title.trim(), days: schedule, reward };
 
   useEffect(() => {
     if (!foreground) return;
+    if (Platform.OS === 'web') (heading.current as unknown as HTMLElement | null)?.focus();
+    if (sharingPage) return;
     entrance.setValue(reduced ? 1 : 0);
     const animation = Animated.timing(entrance, { toValue: 1, duration: reduced ? 0 : step === 0 ? 940 : 390, easing: Easing.out(Easing.cubic), useNativeDriver: false });
     animation.start();
-    if (Platform.OS === 'web') (heading.current as unknown as HTMLElement | null)?.focus();
     return () => animation.stop();
-  }, [entrance, foreground, reduced, step]);
+  }, [entrance, foreground, reduced, sharingPage, step]);
 
   useEffect(() => {
-    if (!foreground || practice || reported.current.has(step)) return;
+    if (!foreground || practice || sharingPage || reported.current.has(step)) return;
     if (!reported.current.size) recordAnalytics('intro_open');
     reported.current.add(step);
     recordAnalytics((['intro_step_1', 'intro_step_2', 'intro_step_3', 'intro_step_4'] as const)[step]);
-  }, [foreground, practice, step]);
+  }, [foreground, practice, sharingPage, step]);
 
   useEffect(() => {
-    if (!checked || !demo || !foreground) return;
+    if (!checked || !demo || !foreground || sharingPage) return;
     const listener = growth.addListener(({ value }) => setPrice(demo.before + (demo.after - demo.before) * value));
     const animation = Animated.timing(growth, { toValue: 1, duration: reduced ? 0 : 850, easing: Easing.out(Easing.cubic), useNativeDriver: false });
     animation.start();
     return () => { animation.stop(); growth.removeListener(listener); };
-  }, [checked, demo, foreground, growth, reduced]);
+  }, [checked, demo, foreground, growth, reduced, sharingPage]);
 
-  const advance = async () => {
+  const finish = async (consent?: boolean) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setShareError(false);
+    const consentSaved = consent === undefined || await setAnalyticsConsent(consent);
+    if (!consentSaved) setShareError(true);
+    if (!consentSaved || !await onFinish(habit)) {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const advance = () => {
     if (savingRef.current) return;
     Keyboard.dismiss();
     feedback('tap');
@@ -175,13 +192,8 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
       setStep(step + 1);
       return;
     }
-    savingRef.current = true;
-    setSaving(true);
-    const saved = await onFinish(habit);
-    if (!saved) {
-      savingRef.current = false;
-      setSaving(false);
-    }
+    if (offerSharing) setStep(titles.length);
+    else void finish();
   };
 
   const back = () => {
@@ -190,8 +202,50 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
     growth.setValue(0);
     setStep(step - 1);
   };
-  const blocked = saving || (step === 0 && !habit.title) || (step === 1 && !schedule.length) || (last && !checked);
-  const label = last ? practice ? 'Finish preview' : 'Start tracking' : step === 2 ? 'See your objective' : 'Continue';
+  if (sharingPage) {
+    const blocked = sharing === null || saving;
+    return <SafeAreaView style={styles.sharingCanvas} accessibilityViewIsModal>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <ScrollView style={styles.frame} contentContainerStyle={styles.sharingContent}>
+        <View style={styles.sharingIntro}>
+          <Text ref={heading} accessibilityRole="header" tabIndex={Platform.OS === 'web' ? -1 : undefined} style={styles.sharingHeading}>Data sharing</Text>
+          <Text style={styles.sharingText}>Optionally share app activity and errors. Habit names, account details and photos stay private.</Text>
+          {isPlaytest && <Text style={styles.sharingText}>Playtest sharing also includes your invite source and any feedback or survey answers you send.</Text>}
+        </View>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Optional data sharing">
+          {[false, true].map(option => {
+            const selected = sharing === option;
+            const choose = (value: boolean) => {
+              setSharing(value);
+              setShareError(false);
+            };
+            const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+              if (saving) return;
+              if (event.key === ' ') {
+                event.preventDefault();
+                choose(option);
+              } else if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
+                event.preventDefault();
+                choose(!option);
+                (event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[option ? 0 : 1])?.focus();
+              }
+            };
+            return <Pressable key={String(option)} accessibilityRole="radio" aria-checked={selected} accessibilityState={{ checked: selected, disabled: saving }} disabled={saving} onPress={() => choose(option)} {...(Platform.OS === 'web' ? { onKeyDown, tabIndex: !saving && (selected || (sharing === null && !option)) ? 0 : -1 } : {})} style={({ pressed }) => [styles.radioRow, pressed && { opacity: .75 }]}>
+              <View aria-hidden style={styles.radio}>{selected && <View style={styles.radioDot} />}</View>
+              <Text style={styles.radioLabel}>{option ? 'Share usage data (I’m 18+)' : 'Keep sharing off'}</Text>
+            </Pressable>;
+          })}
+        </View>
+        {(shareError || !!error) && <Text accessibilityRole="alert" style={styles.sharingText}>{shareError ? 'Could not save your choice. Try again.' : error}</Text>}
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked, busy: saving }} disabled={blocked} onPress={() => { if (sharing !== null) void finish(sharing); }} style={({ pressed }) => [styles.sharingAction, { opacity: blocked ? .65 : pressed ? .8 : 1 }]}>
+          <Text style={styles.sharingActionText}>{saving ? 'Saving…' : 'Start tracking'}</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
+  const blocked = saving || (step === 0 && !habit.title) || (step === 1 && !schedule.length) || (last && (!checked || loadingPreference));
+  const label = last && practice ? 'Finish preview' : last && !offerSharing ? 'Start tracking' : step === 2 ? 'See your objective' : 'Continue';
   return <SafeAreaView style={styles.canvas} accessibilityViewIsModal>
     <StatusBar barStyle="light-content" backgroundColor={navy} />
     <KeyboardAvoidingView style={styles.frame} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -271,25 +325,13 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
               <View style={{ flex: 1 }}><Text style={styles.objectiveTitle}>{habit.title}</Text><Text style={styles.copy}>Habit · +{reward}%</Text></View>
               <Animated.View style={[styles.checkbox, checked && { backgroundColor: mint, transform: [{ scale: reduced ? 1 : growth.interpolate({ inputRange: [0, .55, 1], outputRange: [.88, 1.13, 1] }) }] }]}>{checked && <Icon name="Check" color={navy} />}</Animated.View>
             </Pressable>
-        {last && !practice && analyticsAvailable && (analytics.status === 'ask' || analytics.status === 'on') && <View style={styles.sharing}>
-          <Text style={styles.sharingTitle}>Optional usage sharing</Text>
-          {analytics.status === 'on' ? <Text style={styles.footnote}>Sharing is on. Manage it in Safety and privacy.</Text> : <>
-            <Text style={styles.footnote}>Share usage and error events with a random installation ID. Habit text, account details and photos stay private.</Text>
-            <Pressable accessibilityRole="button" accessibilityState={{ disabled: sharing }} disabled={sharing} style={({ pressed }) => [styles.shareButton, { opacity: pressed || sharing ? .65 : 1 }]} onPress={async () => {
-              setSharing(true);
-              setShareError(!await setAnalyticsConsent(true));
-              setSharing(false);
-            }}><Text style={styles.sharingTitle}>{sharing ? 'Turning on sharing…' : 'I’m 18+ and agree to share'}</Text></Pressable>
-            {shareError && <Text accessibilityRole="alert" style={styles.footnote}>Could not turn on sharing. You can try again or start tracking.</Text>}
-          </>}
-        </View>}
           </>}
         </Animated.View>
       </ScrollView>
       <View style={styles.bottom}>
         {last && <Text style={styles.footnote}>{practice ? 'Practice only. Nothing is saved.' : 'This test won’t count toward your real progress.'}</Text>}
         {!!error && last && <Text accessibilityRole="alert" style={[styles.copy, { color: coral }]}>{error}</Text>}
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked, busy: saving }} disabled={blocked} onPress={() => { void advance(); }} style={({ pressed }) => [styles.action, { backgroundColor: accent, opacity: blocked ? .45 : pressed ? .8 : 1 }]}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked, busy: saving }} disabled={blocked} onPress={advance} style={({ pressed }) => [styles.action, { backgroundColor: accent, opacity: blocked ? .45 : pressed ? .8 : 1 }]}>
           <Text style={styles.actionText}>{saving ? 'Saving…' : label}</Text><Icon name="Chevron" color={navy} size={20} />
         </Pressable>
       </View>
@@ -329,9 +371,17 @@ const styles = StyleSheet.create({
   objectiveTitle: { color: ink, fontSize: 18, fontWeight: '800' },
   checkbox: { width: 30, height: 30, borderWidth: 1.5, borderColor: mint, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   bottom: { paddingHorizontal: 24, paddingBottom: 18, gap: 8 },
-  sharing: { gap: 4, paddingHorizontal: 12, paddingTop: 9, borderRadius: 14, backgroundColor: '#1B2A42' },
-  sharingTitle: { color: blue, fontSize: 14, fontWeight: '700' },
-  shareButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  sharingCanvas: { flex: 1, backgroundColor: '#FFFFFF' },
+  sharingContent: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24, width: '100%', maxWidth: 460, alignSelf: 'center' },
+  sharingIntro: { gap: 8 },
+  sharingHeading: { color: '#000000', fontSize: 36, fontWeight: '800' },
+  sharingText: { color: '#000000', fontSize: 16, lineHeight: 23 },
+  radioRow: { minHeight: 52, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#000000', alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#000000' },
+  radioLabel: { flex: 1, color: '#000000', fontSize: 16, fontWeight: '600' },
+  sharingAction: { minHeight: 52, borderRadius: 12, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', padding: 12 },
+  sharingActionText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   footnote: { color: muted, fontSize: 13, lineHeight: 19 },
   action: { minHeight: 58, borderRadius: 18, paddingHorizontal: 19, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   actionText: { color: navy, fontSize: 17, fontWeight: '800' },

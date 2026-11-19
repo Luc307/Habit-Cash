@@ -22,7 +22,7 @@ Browser push uses signed-in browser subscriptions and the VAPID key in the produ
 
 Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action. Home and Tracking have no Share chart button.
 
-Optional product analytics is off by default. First-use onboarding offers an optional opt-in on the final check-in screen. Settings and Safety and privacy manage sharing.
+Optional product analytics is off by default. First-use onboarding offers optional usage sharing on a separate final page after the practice check-in. Settings and Safety and privacy manage sharing.
 
 The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/ORACLE-RECOVERY.md for thresholds and Caddy's trusted proxy setup.
 
