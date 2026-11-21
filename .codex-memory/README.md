@@ -47,3 +47,5 @@ The day-14 survey ends with an optional text field. The owner dashboard shows su
 Production and Playtest ship together through Deploy to Oracle. Verify both manifests against the workflow commit. See docs/PLAYTEST-OPERATIONS.md.
 
 Objective rewards use browser animations for transform and opacity on web and the native driver on devices. Check-in confirmations are announced without adding a visible row.
+
+Home can link one optional personal goal to existing habits. Goal data travels with private account snapshots and backups. The last check-in gain uses replay, and weekly goal progress follows the saved planning time zone. See PRODUCT.md.

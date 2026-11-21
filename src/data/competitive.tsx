@@ -1,4 +1,4 @@
-import { accountData, preserveDeviceState } from '../domain/account';
+import { competitionPlanning, preserveDeviceState } from '../domain/account';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Network from 'expo-network';
@@ -71,7 +71,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       const events = local?.account === snapshot.user.id ? [...local.outbox] : [];
       await saveSnapshot(snapshot);
       for (let offset = 0; offset < events.length; offset += 100) {
-        const result = await competitiveRequest<{ snapshot: CompetitiveSnapshot; receipts: { id: string; error: string | null }[] }>('/sync', token.current, { events: events.slice(offset, offset + 100), planning: stateRef.current ? accountData(stateRef.current) : undefined });
+        const result = await competitiveRequest<{ snapshot: CompetitiveSnapshot; receipts: { id: string; error: string | null }[] }>('/sync', token.current, { events: events.slice(offset, offset + 100), planning: stateRef.current ? competitionPlanning(stateRef.current) : undefined });
         await saveSnapshot(result.snapshot, result.receipts);
       }
       if (local?.account === snapshot.user.id && local.mutation) {

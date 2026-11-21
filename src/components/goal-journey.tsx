@@ -13,7 +13,7 @@ export function GoalHint({ state, now, value }: { state: State; now: number; val
   const { colors, styles } = useTheme();
   const earned = earnedGoals(state, now), next = GOALS[earned.length];
   return <Text style={[styles.small, { marginTop: -12, fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.text }]}>
-    {next ? 'Next goal' : 'All goals complete'}
+    {next ? 'Next stock milestone' : 'All stock milestones reached'}
     {next && ` · $${next.value.toLocaleString()} · $${Math.max(0, next.value - value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} to go`}
   </Text>;
 

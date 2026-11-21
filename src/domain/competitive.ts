@@ -1,3 +1,4 @@
+import { competitionPlanning } from './account';
 import { activeRun, replay, type State } from './model';
 
 export type CourseEffect = { id: string; run: string; at: number; factor: number; reason: 'win' | 'placement' | 'leave'; amount: number };
@@ -59,7 +60,7 @@ export function rawCompetitiveState(state: State): State {
 
 export function localRunOffer(state: State, now: number) {
   const run = activeRun(state);
-  return run ? { run: run.id, zone: state.zone, value: replay(rawCompetitiveState(state), now)[run.id].value, ...(run.daily ? { planning: { ...state, cloud: undefined, competitive: undefined, profilePicture: undefined } } : {}), completed: state.completions.filter(c => !c.undone).map(c => ({ id: c.id, item: c.item, kind: c.kind ?? state.items.find(i => i.id === c.item)?.kind ?? 'habit', date: c.date, ...(c.quitOutcome ? { quitOutcome: c.quitOutcome } : {}) })) } : null;
+  return run ? { run: run.id, zone: state.zone, value: replay(rawCompetitiveState(state), now)[run.id].value, ...(run.daily ? { planning: { ...competitionPlanning(state), profilePicture: undefined } } : {}), completed: state.completions.filter(c => !c.undone).map(c => ({ id: c.id, item: c.item, kind: c.kind ?? state.items.find(i => i.id === c.item)?.kind ?? 'habit', date: c.date, ...(c.quitOutcome ? { quitOutcome: c.quitOutcome } : {}) })) } : null;
 }
 
 export function sampleCoursePoints<T extends { at: number; value: number }>(points: T[], budget = 258): T[] {

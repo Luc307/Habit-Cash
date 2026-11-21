@@ -16,6 +16,8 @@ Habit Cash helps people plan habits, record tasks, and review their own progress
 
 ## Stock rules
 
+Home shows the latest positive check-in and its recorded gain for the displayed run. One optional personal goal can link to existing habits. The goal shows the number of linked habit check-ins from Monday through today using the saved planning time zone. The goal syncs with private account data and is included in backups.
+
 - A new run starts at $100.00. The value is fictional.
 - Scheduled habits and unfinished tasks that are due, overdue, or undated set the daily loss budget. Tasks completed early still earn their full reward.
 - A completed task stays in the task lists until its planning day ends and five minutes have passed since it was checked. The completion remains in History and counts toward the score.

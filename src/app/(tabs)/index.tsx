@@ -1,6 +1,6 @@
 import { earnedGoals, GOALS } from '../../domain/goals';
 import { useContext, useEffect, useState } from 'react';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { GlassSurface } from '../../components/glass-surface';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import { Button, Copy, Divider, Heading, Icon, Screen, useTheme } from '../../components/ui';
@@ -12,6 +12,7 @@ import { useStore } from '../../data/store';
 import { boundaryFor, activeRun, addDays, canEditCompletionDate, chartPoints, dateAt, done, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
 import { GoalHint, GoalJourney } from '../../components/goal-journey';
 import { homeDueBadge, homeItems } from '../../domain/home-items';
+import { goalCheckInsThisWeek, latestStockGain } from '../../domain/personal-stock-goal';
 
 export default function Home() {
   const { styles } = useTheme();
@@ -61,8 +62,13 @@ export default function Home() {
   };
   if (!last || !result) return <Screen showAccount={false} />;
   const stockPoints = chartPoints(state, last, now, 1.5);
+  const goal = state.personalGoal;
+  const weeklyCheckIns = goal?.habits.length ? goalCheckInsThisWeek(state, today) : undefined;
   return <Screen showAccount={false}>
-    <View><HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} /></View>
+    <View><HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone}
+      nextGoal={GOALS[earnedGoals(state, now).length]?.value}
+      gain={latestStockGain(state, last.id, result.gains)} goalTitle={goal?.title} weeklyCheckIns={weeklyCheckIns}
+      onOpen={() => setJourney(true)} onEditGoal={() => router.push('/personal-stock-goal')} /></View>
     <View><GoalHint state={state} now={now} value={result.value} /></View>
     <GoalJourney visible={journey} state={state} now={now} value={result.value} points={result.points} zero={false} zone={last.zone} onClose={() => setJourney(false)} />
     <Divider tight />

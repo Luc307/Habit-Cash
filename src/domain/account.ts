@@ -13,6 +13,11 @@ export function accountData(state: State): State {
   const { competitive: _, cloud: __, introDay: ___, introClosedAt: ____, introPending: _____, tourCompleted: ______, introFunding: _______, celebrationDay: ________, ...data } = state;
   return data;
 }
+export function competitionPlanning(state: State): State {
+  const { personalGoal: _, ...data } = accountData(state);
+  return data;
+}
+
 export function accountFingerprint(state: State): string {
   const { lastSeen: _, plans: __, preferences: ___, ...data } = accountData(state);
   // Clock ticks and viewing another screen are not user edits.
