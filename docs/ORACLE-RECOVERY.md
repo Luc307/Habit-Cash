@@ -4,7 +4,7 @@
 
 - Web: `https://habitcash.duckdns.org`
 - API: `https://habitcash.duckdns.org/api`
-- Legacy web and API: `https://tracker.130-61-72-172.sslip.io`
+- Legacy API: `https://tracker.130-61-72-172.sslip.io/api`
 - Oracle VM: Ubuntu 24.04 ARM64, Node.js 24, Caddy, systemd, and SQLite.
 - The API is private on `127.0.0.1:3001`. Caddy serves the web export and forwards `/api/*` over HTTPS.
 - Database: `/var/lib/tracker/competitive.sqlite`. Local verified snapshots: `/var/lib/tracker/backups` (seven most recent).
@@ -12,9 +12,9 @@
 
 ### Signed build handoff — 9 November 2026
 
-Use `https://tracker.130-61-72-172.sslip.io/api` for signed release candidates. The EAS preview and production profiles already point there. The [privacy policy](https://tracker.130-61-72-172.sslip.io/privacy), [support page](https://tracker.130-61-72-172.sslip.io/support) and [account deletion page](https://tracker.130-61-72-172.sslip.io/delete-account) respond over HTTPS without requiring sign-in to open the page. Native device checks and approval of the final policy text remain separate launch steps.
+Use `https://tracker.130-61-72-172.sslip.io/api` for signed release candidates. The EAS preview and production profiles already point there. The [privacy policy](https://habitcash.duckdns.org/privacy), [support page](https://habitcash.duckdns.org/support) and [account deletion page](https://habitcash.duckdns.org/delete-account) are publicly accessible. Native device checks and approval of the final policy text remain separate launch steps.
 
-The free DuckDNS hostname points to Oracle at `130.61.72.172`. The installer serves both production names through Caddy and allows both web origins in the API. The production web export uses the API on the current hostname. Existing EAS builds use the legacy API URL. Browser sessions, device-only data and notification subscriptions are scoped to the browser address. To move to the new address, use account sync or a backup export and enable notifications again if needed.
+The free DuckDNS hostname points to Oracle at `130.61.72.172`. Caddy redirects legacy web requests to DuckDNS, preserving paths and query parameters. The legacy API and release manifest are served directly for existing builds and deployment checks. Browser sessions, device-only data and notification subscriptions are scoped to the browser address. If a user needs to export local-only data from the legacy address, revert the temporary redirect through the release workflow so they can reopen the old site in the same browser.
 
 ## Release recovery
 

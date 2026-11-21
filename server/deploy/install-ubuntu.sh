@@ -201,6 +201,12 @@ ${site_hosts/ /, } {
     }
   }
   handle {
+    @legacy_web {
+      host tracker.130-61-72-172.sslip.io
+      not path /oracle-release.json
+    }
+    header @legacy_web Cache-Control "no-store"
+    redir @legacy_web https://habitcash.duckdns.org{uri} temporary
     root * /opt/tracker/web
     try_files {path} {path}.html {path}/index.html =404
     file_server

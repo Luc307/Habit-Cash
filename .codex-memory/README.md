@@ -12,7 +12,7 @@ Read this at the start of a chat. Check Git status and recent commits before edi
 
 Use the README for setup and public links. Keep product rules and operating procedures in their linked references.
 
-Habit Cash uses `habitcash.duckdns.org` on Oracle. Keep the legacy sslip.io address serving web and API for browser data and existing EAS builds. The production web export uses the API on its own hostname. See [Oracle recovery](../docs/ORACLE-RECOVERY.md).
+Habit Cash uses `habitcash.duckdns.org` on Oracle. The legacy sslip.io web address redirects to DuckDNS. Keep the legacy API available for existing EAS builds and its release manifest available for deployment checks. See [Oracle recovery](../docs/ORACLE-RECOVERY.md).
 
 Dated tasks enter the automatic-loss budget on their due date in the saved planning time zone. Replay corrects premature contributions in older daily budgets using the saved task dates. Early completion still earns the full reward.
 
