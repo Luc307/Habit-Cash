@@ -26,7 +26,7 @@ jobs:
       - run: npm run server:build
       - run: npx expo export --platform web
         env:
-          EXPO_PUBLIC_COMPETITIVE_API_URL: https://tracker.130-61-72-172.sslip.io/api
+          EXPO_PUBLIC_COMPETITIVE_API_URL: /api
           EXPO_PUBLIC_TRACKER_RELEASE: ${{ github.sha }}
           EXPO_PUBLIC_PLAYTEST: '0'
       - name: Export playtest from the same commit

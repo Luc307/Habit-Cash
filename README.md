@@ -6,12 +6,12 @@ Track habits, tasks, and goals. Watch your fictional stock grow and join optiona
 
 | Page | What it’s for |
 | --- | --- |
-| [Home](https://tracker.130-61-72-172.sslip.io/) | Daily plan and stock overview |
-| [Habits](https://tracker.130-61-72-172.sslip.io/habits) | Habits, tasks, and goals |
-| [Tracking](https://tracker.130-61-72-172.sslip.io/tracking) | Progress and charts |
-| [Communities](https://tracker.130-61-72-172.sslip.io/communities) | Private group rounds |
-| [Competitive](https://tracker.130-61-72-172.sslip.io/competitive) | Ranked matches |
-| [Introduction preview](https://tracker.130-61-72-172.sslip.io/introduction-preview) | Replay the first-use introduction |
+| [Home](https://habitcash.duckdns.org/) | Daily plan and stock overview |
+| [Habits](https://habitcash.duckdns.org/habits) | Habits, tasks, and goals |
+| [Tracking](https://habitcash.duckdns.org/tracking) | Progress and charts |
+| [Communities](https://habitcash.duckdns.org/communities) | Private group rounds |
+| [Competitive](https://habitcash.duckdns.org/competitive) | Ranked matches |
+| [Introduction preview](https://habitcash.duckdns.org/introduction-preview) | Replay the first-use introduction |
 
 ## App shortcuts
 
@@ -35,6 +35,6 @@ Run `npm run lint`, `npm run typecheck`, and `npm test` before pushing. PowerShe
 
 ## Deploy
 
-Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. Once GitHub finishes, check the [live release](https://tracker.130-61-72-172.sslip.io/oracle-release.json) for the deployed commit.
+Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. Once GitHub finishes, check the [live release](https://habitcash.duckdns.org/oracle-release.json) for the deployed commit.
 
 See [Oracle recovery](docs/ORACLE-RECOVERY.md) and [playtest operations](docs/PLAYTEST-OPERATIONS.md).

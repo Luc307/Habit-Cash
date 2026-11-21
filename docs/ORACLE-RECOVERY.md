@@ -2,8 +2,9 @@
 
 ## Production layout
 
-- Web: `https://tracker.130-61-72-172.sslip.io`
-- API: `https://tracker.130-61-72-172.sslip.io/api`
+- Web: `https://habitcash.duckdns.org`
+- API: `https://habitcash.duckdns.org/api`
+- Legacy web and API: `https://tracker.130-61-72-172.sslip.io`
 - Oracle VM: Ubuntu 24.04 ARM64, Node.js 24, Caddy, systemd, and SQLite.
 - The API is private on `127.0.0.1:3001`. Caddy serves the web export and forwards `/api/*` over HTTPS.
 - Database: `/var/lib/tracker/competitive.sqlite`. Local verified snapshots: `/var/lib/tracker/backups` (seven most recent).
@@ -13,7 +14,7 @@
 
 Use `https://tracker.130-61-72-172.sslip.io/api` for signed release candidates. The EAS preview and production profiles already point there. The [privacy policy](https://tracker.130-61-72-172.sslip.io/privacy), [support page](https://tracker.130-61-72-172.sslip.io/support) and [account deletion page](https://tracker.130-61-72-172.sslip.io/delete-account) respond over HTTPS without requiring sign-in to open the page. Native device checks and approval of the final policy text remain separate launch steps.
 
-Luc deferred the owned domain. The existing IP-based DNS service remains a dependency of installed builds. For a future move, Luc supplies a hostname he controls and sets its DNS-only A record to `130.61.72.172`. Add the hostname to Caddy and the API's allowed web origins; keep serving the current `/api/*` directly over HTTPS. Verify both names before changing EAS URLs, public links or monitors. The current installer writes a single hostname into Caddy, so do not run it with only the new hostname.
+The free DuckDNS hostname points to Oracle at `130.61.72.172`. The installer serves both production names through Caddy and allows both web origins in the API. The production web export uses the API on the current hostname. Existing EAS builds use the legacy API URL. Browser sessions, device-only data and notification subscriptions are scoped to the browser address. To move to the new address, use account sync or a backup export and enable notifications again if needed.
 
 ## Release recovery
 

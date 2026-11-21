@@ -10,6 +10,10 @@ release_id=${2:-$(basename "$(cd -- "$(dirname -- "$0")/.." && pwd)")}
 if [[ ! $hostname =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ || ! $release_id =~ ^[a-zA-Z0-9._-]+$ ]]; then
   echo 'Invalid hostname or release ID.' >&2; exit 1
 fi
+site_hosts=$hostname
+if [[ $hostname == tracker.130-61-72-172.sslip.io ]]; then
+  site_hosts="$hostname habitcash.duckdns.org"
+fi
 source_release=$(cd -- "$(dirname -- "$0")/.." && pwd)
 release_root=/opt/tracker/releases/$release_id
 previous_release=$(readlink -f /opt/tracker/current 2>/dev/null || true)
@@ -94,11 +98,12 @@ for setting in OCI_BACKUP_NAMESPACE OCI_BACKUP_BUCKET OCI_BACKUP_REGION; do
   grep -q "^$setting=" /etc/tracker/api.env || printf '\n%s=\n' "$setting" >> /etc/tracker/api.env
 done
 origins=$(sed -n 's/^COMPETITIVE_ORIGINS=//p' /etc/tracker/api.env | tail -n 1)
-if [[ -z $origins ]]; then
-  origins="https://$hostname,http://localhost:8081,http://127.0.0.1:8081"
-elif [[ ",$origins," != *",https://$hostname,"* ]]; then
-  origins="${origins%,},https://$hostname"
-fi
+origins=${origins:-http://localhost:8081,http://127.0.0.1:8081}
+for site_host in $site_hosts; do
+  if [[ ",$origins," != *",https://$site_host,"* ]]; then
+    origins="${origins%,},https://$site_host"
+  fi
+done
 sed -i '/^COMPETITIVE_ORIGINS=/d' /etc/tracker/api.env
 printf 'COMPETITIVE_ORIGINS=%s\n' "$origins" >> /etc/tracker/api.env
 chmod 600 /etc/tracker/api.env
@@ -180,7 +185,7 @@ EOF
 cat > /etc/caddy/Caddyfile <<EOF
 import /etc/caddy/tracker-sites/*.caddy
 
-$hostname {
+${site_hosts/ /, } {
   request_body {
     max_size 2MB
   }

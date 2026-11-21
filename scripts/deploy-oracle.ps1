@@ -31,7 +31,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
   npm.cmd run server:build
   if ($LASTEXITCODE -ne 0) { throw 'Server compilation failed.' }
-  $env:EXPO_PUBLIC_COMPETITIVE_API_URL = "https://$Domain/api"
+  $env:EXPO_PUBLIC_COMPETITIVE_API_URL = '/api'
   $env:EXPO_PUBLIC_TRACKER_RELEASE = $releaseId
   npx.cmd expo export --platform web --output-dir (Join-Path $stage 'web')
   if ($LASTEXITCODE -ne 0) { throw 'Production web export failed.' }

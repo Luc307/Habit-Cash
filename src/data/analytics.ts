@@ -4,13 +4,13 @@ import { AppState, Platform } from 'react-native';
 import { analyticsConsentVersion, type AnalyticsEvent, type AnalyticsName } from '../domain/analytics';
 import { readAnalyticsPreference, watchAnalyticsPreference, writeAnalyticsPreference } from './analytics-preference';
 import { validPlaytestSource, type PlaytestFeedback } from '../domain/playtest';
+import { apiBase, apiUsesSecureTransport } from './api-base';
 
 type Preference = { status: 'loading' | 'ask' | 'off' } | { status: 'on' | 'withdrawing'; token: string };
-const base = (process.env.EXPO_PUBLIC_COMPETITIVE_API_URL ?? '').replace(/\/$/, '');
 const platform = Platform.OS;
 export const isPlaytest = platform === 'web' && process.env.EXPO_PUBLIC_PLAYTEST === '1';
 export const analyticsAvailable = (platform === 'web' || platform === 'android' || platform === 'ios') &&
-  !!base && (__DEV__ || base.startsWith('https://'));
+  !!apiBase && apiUsesSecureTransport();
 const version = process.env.EXPO_PUBLIC_TRACKER_RELEASE ?? Constants.expoConfig?.version ?? 'unknown';
 const listeners = new Set<() => void>();
 let preference: Preference = { status: 'loading' };
@@ -37,7 +37,7 @@ async function request(path: string, body: unknown, token?: string) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    return await fetch(`${base}/analytics/${path}`, {
+    return await fetch(`${apiBase}/analytics/${path}`, {
       method: 'POST', credentials: 'omit', signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
