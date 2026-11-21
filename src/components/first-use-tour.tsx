@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEven
 import { Animated, AppState, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { decorativeSvgProps } from './decorative-svg-props';
 import { analyticsAvailable, isPlaytest, recordAnalytics, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
 import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
@@ -308,7 +309,7 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
                 <Text style={styles.price} aria-hidden>{`$${price.toFixed(2)}`}</Text>
                 <Text accessibilityLiveRegion="polite" accessibilityLabel={checked ? `Fictional stock: $${demo.after.toFixed(2)}, up ${reward} percent` : `Fictional stock: $${demo.before.toFixed(2)}`} style={styles.change}>{checked ? `+${reward}% fictional stock` : 'Fictional stock'}</Text>
               </View>
-              <Svg width="100%" height={118} viewBox="0 0 360 124" preserveAspectRatio="none" accessible={false}>
+              <Svg width="100%" height={118} viewBox="0 0 360 124" preserveAspectRatio="none" {...decorativeSvgProps}>
                 <Defs><LinearGradient id="area" x1="0%" x2="0%" y1="0%" y2="100%"><Stop offset="0" stopColor={mint} stopOpacity=".32" /><Stop offset="1" stopColor={mint} stopOpacity="0" /></LinearGradient></Defs>
                 <Path d="M0 112H360" stroke="#3B506C" strokeWidth="2" strokeDasharray="4 6" />
                 <Path d="M0 112H87" stroke={mint} strokeWidth="3" />

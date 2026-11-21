@@ -20,7 +20,7 @@ const tabs = [
   { name: 'compete', title: 'Compete', icon: 'Competitive' },
 ] as const;
 
-function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: Animated.Value }) {
+function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { scrollX: Animated.Value; tabIndex: number }) {
   const { colors, isDark } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -35,7 +35,9 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
   const margin = Math.max(12, (width - 592) / 2);
   // Match the row's padding and gaps, including after viewport rotation.
   const tabWidth = (width - margin * 2 - 12 - (tabs.length - 1) * 2) / tabs.length;
-  const position = scrollX.interpolate({ inputRange: [0, width * (tabs.length - 1)], outputRange: [0, (tabWidth + 2) * (tabs.length - 1)], extrapolate: 'clamp' });
+  const position = Platform.OS === 'web' && !stored
+    ? tabIndex * (tabWidth + 2)
+    : scrollX.interpolate({ inputRange: [0, width * (tabs.length - 1)], outputRange: [0, (tabWidth + 2) * (tabs.length - 1)], extrapolate: 'clamp' });
   const communityReady = account.signedIn && !!pendingCompetitionResult(stored?.competitive);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
@@ -84,6 +86,6 @@ export default function TabLayout() {
   const { colors } = useTheme();
   return <NavigationContent><View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: colors.background }}>
     <SwipePager tabIndex={tabIndex} width={width} scrollX={scrollX} />
-    <GlassTabs {...controller} scrollX={scrollX} />
+    <GlassTabs {...controller} scrollX={scrollX} tabIndex={tabIndex} />
   </View></NavigationContent>;
 }
