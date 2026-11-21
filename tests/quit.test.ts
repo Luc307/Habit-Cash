@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { complete, done, emptyState, attributes, opportunities, archiveItem, saveItem, startRun, streak, undo, touch, replay, dayStart, completionRows, quitFinishDate, deleteItem, type State } from '../src/domain/model';
+import { complete, done, emptyState, attributes, opportunities, saveItem, startRun, streak, undo, touch, replay, dayStart, completionRows, quitFinishDate, deleteItem, type State } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 import { captureCourseEvents, localRunOffer } from '../src/domain/competitive';
 import { CompetitiveService } from '../server/service';
@@ -129,7 +129,7 @@ test('Quit tracking shows completed clean days, relapses and neutral open/future
   rows = opportunities(state, item.id, '2026-10-20', '2026-10-21');
   assert.equal(rows[0].completed, false); assert.equal(rows[0].relapsed, true);
   assert.deepEqual(attributes(state, '2026-10-21').Body, { planned: 2, completed: 1 });
-  archiveItem(state, item.id, state.lastSeen);
+  item.versions.push({ ...item.versions.at(-1)!, from: '2026-10-22', archived: true });
   touch(state, START + 5 * DAY);
   assert.equal(opportunities(state, item.id, '2026-10-23', '2026-10-23')[0].completed, false, 'Archived days are not clean successes');
 });

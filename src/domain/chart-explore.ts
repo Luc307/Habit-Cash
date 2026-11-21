@@ -1,4 +1,4 @@
-import type { ChartViewport } from './chart-motion';
+export type ChartViewport = { start: number; end: number; min: number; max: number };
 type ExploreBounds = ChartViewport & { minValueSpan?: number };
 
 /** Scroll mode owns chart drags in both directions and two-finger pinches. */
@@ -17,13 +17,6 @@ export function chartViewportMatches(view: ChartViewport, preset: ChartViewport)
 
 export function restoreChartAxes(view: ChartViewport, preset: ChartViewport, time: boolean, scale: boolean): ChartViewport {
   return { start: time ? preset.start : view.start, end: time ? preset.end : view.end, min: scale ? preset.min : view.min, max: scale ? preset.max : view.max };
-}
-
-export function nearestChartPoint<T extends { x: number; y: number }>(points: T[], x: number, y: number): T {
-  return points.reduce((best, point) => {
-    const distance = Math.abs(point.x - x), previous = Math.abs(best.x - x);
-    return distance < previous || distance === previous && Math.abs(point.y - y) < Math.abs(best.y - y) ? point : best;
-  });
 }
 
 export function constrainViewport(view: ChartViewport, bounds: ExploreBounds): ChartViewport {

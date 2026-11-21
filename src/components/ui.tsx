@@ -60,7 +60,7 @@ export function FieldError({ children }: { children?: string }) {
 }
 export function Field({ label, labelStyle, error, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle; error?: string }) { const { colors, styles } = useTheme(); return <View style={{ gap: 8 }}><Text style={[styles.text, labelStyle]}>{label}</Text><FieldError>{error}</FieldError><TextInput accessibilityLabel={label} aria-invalid={!!error || undefined} placeholderTextColor={colors.secondary} selectionColor={colors.mint} style={styles.input} {...props} /></View>; }
 export function Back() { return <Button quiet onPress={() => router.canGoBack() ? router.back() : router.replace('/')} label="Go back">Back</Button>; }
-export function Screen({ children, title, back = false, fill = false, showAccount = true, plain = false, scrollEnabled = true, scrollRef }: { children?: ReactNode; title?: string; back?: boolean; compact?: boolean; fill?: boolean; showAccount?: boolean; plain?: boolean; scrollEnabled?: boolean; scrollRef?: Ref<ScrollView> }) { const { colors, styles, isDark } = useTheme();
+export function Screen({ children, title, back = false, fill = false, showAccount = true, plain = false, scrollEnabled = true, scrollRef }: { children?: ReactNode; title?: string; back?: boolean; fill?: boolean; showAccount?: boolean; plain?: boolean; scrollEnabled?: boolean; scrollRef?: Ref<ScrollView> }) { const { colors, styles, isDark } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const { state, error, busy, retry, clearError } = useStore();
   const arrival = usePageEntrance(!!state || !!error);

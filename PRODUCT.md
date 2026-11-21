@@ -7,7 +7,7 @@ Habit Cash helps people plan habits, record tasks, and review their own progress
 ## Main features
 
 - Five tabs: Home, Habits, Tracking, Community, and Competitive.
-- Habits, one-off tasks, categories, schedules, history, streaks, attributes, and shareable progress charts.
+- Habits, one-off tasks, categories, schedules, history, streaks, attributes, and progress charts.
 - Local-first tracking without an account or network. Native devices use SQLite; web uses IndexedDB.
 - Optional accounts sync private plans, titles, and progress across devices. The latest account snapshot takes priority when device and account revisions differ, without a version prompt. New accounts adopt device data; offline changes upload when the account revision is unchanged. Snapshots are not merged.
 - Communities compare relative progress over a fixed round. Other players never receive private habit titles or plans. Community uses self-reported progress. Ranked Competitive uses shared photo challenges; photos reduce cheating opportunities but cannot verify real-world actions.

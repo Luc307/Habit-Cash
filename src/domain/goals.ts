@@ -33,5 +33,3 @@ export function equipStockGoals(state: State, now: number) {
   if (highest && (fresh.length || !state.title)) state.title = highest.title;
   return fresh.at(-1);
 }
-
-export function chartColor(_state: State) { return '#69A5FF'; }

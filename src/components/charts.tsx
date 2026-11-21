@@ -1,16 +1,14 @@
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Text, View, type ViewStyle, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
-import { chartViewportMatches, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../domain/chart-explore';
+import { chartViewportMatches, panViewport, restoreChartAxes, shouldPanChart, zoomViewport, type ChartViewport } from '../domain/chart-explore';
 import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, includeChartGoal, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../domain/chart-scale';
-import { type ChartViewport } from '../domain/chart-motion';
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
 import { goalDash, goalStrokeLayers } from './theme';
-import { PagerGestureBoundary } from './pager-gestures';
 
 export type Point = { at: number; value: number };
-export function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport, scale?: { min: number; max: number }) {
+function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport, scale?: { min: number; max: number }) {
   const height = Math.min(246, Math.max(196, width * .58)), right = width - 10, top = 14, bottom = height - 38;
   const values = points.map(p => p.value);
   const { min, max } = scale ?? viewport ?? chartScale(values, zero);
@@ -22,12 +20,11 @@ export function chartGeometry(points: Point[], width: number, zero: boolean, vie
   const flat = flatStockPlotValue(values);
   const mapped = stockChartPoints(points).map(p => ({ ...p, x: start === end ? (left + right) / 2 : left + (p.at - start) / (end - start) * (right - left), y: bottom - ((flat ?? p.value) - min) / (max - min) * (bottom - top) }));
   if (mapped.length === 1 && mapped[0].x > left) mapped.unshift({ ...mapped[0], x: left, at: start });
-  const path = smoothChartPath(mapped);
-  return { height, left, right, top, bottom, min, max, start, end, mapped, path, ticks };
+  return { height, left, right, top, bottom, min, max, start, end, mapped, ticks };
 }
 
-export function Chart(props: ComponentProps<typeof ChartPlot>) { return props.points.length ? <PagerGestureBoundary><ChartPlot {...props} /></PagerGestureBoundary> : <Copy>No run data yet.</Copy>; }
-function ChartPlot({ points, history = points, explorable = false, resetTime = 0, resetScale = 0, onViewportMatchChange, zero = false, zone = 'UTC', accessible = false, nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale }: { points: Point[]; history?: Point[]; explorable?: boolean; resetTime?: number; resetScale?: number; onViewportMatchChange?: (matches: { time: boolean; scale: boolean }) => void; zero?: boolean; zone?: string; accessible?: boolean; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number } }) {
+export function Chart(props: ComponentProps<typeof ChartPlot>) { return props.points.length ? <ChartPlot {...props} /> : <Copy>No run data yet.</Copy>; }
+function ChartPlot({ points, history = points, explorable = false, resetTime = 0, resetScale = 0, onViewportMatchChange, zero = false, zone = 'UTC', nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale }: { points: Point[]; history?: Point[]; explorable?: boolean; resetTime?: number; resetScale?: number; onViewportMatchChange?: (matches: { time: boolean; scale: boolean }) => void; zero?: boolean; zone?: string; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number } }) {
   const { colors, styles } = useTheme();
   const accent = suppliedAccent ?? colors.accent;
   const [width, setWidth] = useState(320), [selection, setSelection] = useState<Point | null>(null);
@@ -167,7 +164,6 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
       {selectable && point && <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: g.top + 6, left: Math.max(4, Math.min(width - Math.min(205, width - 16) - 4, point.x + 12 + 205 <= width ? point.x + 12 : point.x - Math.min(205, width - 16) - 12)), width: Math.min(205, width - 16), padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.background }}><Text style={[styles.buttonText, { fontSize: 15 }]}>{money(point.value)}</Text><Text style={styles.small}>{new Date(point.at).toLocaleString(undefined, { timeZone: zone })}</Text></View>}
     </View>
     {zoomable && <View style={styles.row}><Button label="Zoom in" onPress={() => setCamera(zoomViewport(view, 1.6, bounds, points.at(-1)))}>+</Button><Button label="Zoom out" onPress={() => setCamera(zoomViewport(view, 1 / 1.6, bounds, points.at(-1)))}>−</Button><Button onPress={() => setCamera(null)}>Reset</Button><Button onPress={() => setCamera(bounds)}>All goals</Button></View>}
-    {accessible && <View accessible accessibilityLabel={points.map(p => `${new Date(p.at).toLocaleString(undefined, { timeZone: zone })}: ${money(p.value)}`).join('. ')} />}
   </View></View>;
 }
 export function Radar({ counts }: { counts: Record<Axis, { completed: number; planned: number }> }) {

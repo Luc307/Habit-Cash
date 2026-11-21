@@ -24,6 +24,5 @@ def mark(size, background, color, *, icon=False, spread=1):
 
 mark(1024, ICON_BLUE, '#FFFFFF', icon=True, spread=1.3).convert('RGB').save(OUT / 'icon.png')
 mark(1024, (0, 0, 0, 0), '#FFFFFF', icon=True).save(OUT / 'adaptive-icon.png')
-mark(1024, (0, 0, 0, 0), '#FFFFFF', icon=True).save(OUT / 'monochrome-icon.png')
 mark(512, (0, 0, 0, 0), '#2C89FF').save(OUT / 'splash.png')
 mark(64, '#030F1B', '#2C89FF').save(OUT / 'favicon.png')

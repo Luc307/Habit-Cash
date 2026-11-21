@@ -24,7 +24,9 @@ Community and Competitive tabs are fixed-height entry screens. Open round or mat
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 
-Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action. Home and Tracking have no Share chart button.
+Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action.
+
+Tracking is the entry point for progress, streaks and attributes. The standalone chart image export and legacy progress screens were removed. Account backup import and export remain available.
 
 Optional product analytics is off by default. First-use onboarding offers optional usage sharing on a separate final page after the practice check-in. Settings and Safety and privacy manage sharing.
 
@@ -47,6 +49,8 @@ Quit scenes display the earned reward percentage. Shift+Q uses the configured Qu
 The day-14 survey ends with an optional text field. The owner dashboard shows submissions under Day 14 responses.
 
 Production and Playtest ship together through Deploy to Oracle. Verify both manifests against the workflow commit. See docs/PLAYTEST-OPERATIONS.md.
+
+Playtest recruitment starts with source-tagged invitations. Five Reddit posts were filtered, so keep them paused and use the shortlist in docs/PLAYTEST-RECRUITING.md. Use the completed-window dashboard view and the publisher template in docs/PLAYTEST-OPERATIONS.md. Report opt-in browser installations and exclude QA activity, previews and simulations.
 
 Objective rewards use browser animations for transform and opacity on web and the native driver on devices. Check-in confirmations are announced without adding a visible row.
 
