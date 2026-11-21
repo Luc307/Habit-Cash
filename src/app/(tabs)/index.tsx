@@ -1,6 +1,5 @@
-import { earnedGoals, GOALS } from '../../domain/goals';
 import { useContext, useEffect, useState } from 'react';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { GlassSurface } from '../../components/glass-surface';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import { Button, Copy, Divider, Heading, Icon, Screen, useTheme } from '../../components/ui';
@@ -10,7 +9,6 @@ import { MissedHabitReturnDay, OpeningVisible } from '../../components/session-i
 import { useFeedback } from '../../components/feedback';
 import { useStore } from '../../data/store';
 import { boundaryFor, activeRun, addDays, canEditCompletionDate, chartPoints, dateAt, done, planFor, replay, toggleCompletion, versionAt } from '../../domain/model';
-import { GoalHint, GoalJourney } from '../../components/goal-journey';
 import { homeDueBadge, homeItems } from '../../domain/home-items';
 
 export default function Home() {
@@ -21,7 +19,6 @@ export default function Home() {
   const opening = useContext(OpeningVisible);
   const returnDay = useContext(MissedHabitReturnDay);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [journey, setJourney] = useState(false);
   const [expiredReturnDay, setExpiredReturnDay] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
@@ -29,7 +26,7 @@ export default function Home() {
     const timer = setTimeout(() => setExpiredReturnDay(returnDay), 5000);
     return () => clearTimeout(timer);
   }, [focused, opening, returnDay, expiredReturnDay, selectedDate]);
-  if (!state) return <Screen showAccount={false} />;
+  if (!state) return <Screen title="Home" />;
   const today = dateAt(now, state.zone, boundaryFor(state)), date = selectedDate ?? today, plan = planFor(state, date), results = replay(state, now);
   const run = activeRun(state), last = run ?? state.runs.at(-1), result = last ? results[last.id] : null;
   const rows = homeItems(state, now, date).map(item => ({
@@ -59,12 +56,10 @@ export default function Home() {
     }
     return false;
   };
-  if (!last || !result) return <Screen showAccount={false} />;
+  if (!last || !result) return <Screen title="Home" />;
   const stockPoints = chartPoints(state, last, now, 1.5);
-  return <Screen showAccount={false}>
-    <View><HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={GOALS[earnedGoals(state, now).length]?.value} onOpen={() => setJourney(true)} /></View>
-    <View><GoalHint state={state} now={now} value={result.value} /></View>
-    <GoalJourney visible={journey} state={state} now={now} value={result.value} points={result.points} zero={false} zone={last.zone} onClose={() => setJourney(false)} />
+  return <Screen title="Home">
+    <View><HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} onOpen={() => router.navigate('/tracking')} /></View>
     <Divider tight />
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <View style={{ flex: 1 }}>{date === today ? <Heading>Today.</Heading> : <Text accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit style={[styles.heading, { fontSize: 24 }]}>{date}</Text>}</View>

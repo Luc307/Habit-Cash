@@ -119,7 +119,9 @@ export default function Account() {
         if (await account.resolve(confirmation)) setConfirmation(null);
       }}>{confirmation === 'device' ? 'Replace the account copy with this device’s habits and progress. Other devices will receive this version.' : 'Replace this device’s habits and progress with the latest account copy. Export a backup first to keep this device’s version.'}</Confirm>}
       {!account.configured && <Copy small>Account connection is unavailable in this build. Local tracking remains available.</Copy>}
+      <Button quiet onPress={() => router.push('/settings')}>Settings</Button>
       <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
+      <Button quiet onPress={() => router.push('/support')}>Support</Button>
       {confirmation === 'logout' || confirmation === 'delete' ? <View style={{ gap: 8 }}>
         <Text accessibilityLiveRegion="polite" style={styles.small}>{confirmation === 'logout' ? 'Sign out? Your data must sync first. Signing out clears account data from this device. Sign in again to restore it.' : 'Delete your account permanently? This deletes your account and synced data. Server backups may retain a copy for up to 30 days. Other devices lose access when they reconnect, but keep offline data until it is deleted there. Leaving an active Community round applies its 10% penalty. Deleting your account cancels an active ranked match. Export a backup first.'}</Text>
         <View style={accountStyles.actions}>
@@ -162,6 +164,7 @@ export default function Account() {
         <Text style={[styles.small, accountStyles.subtle]}>{deletionMode ? 'Use your existing account name and password. There is no password recovery.' : 'New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores. New passwords need 12–50 characters; existing passwords still work. There is no password recovery.'}</Text>
         <Text style={[styles.small, accountStyles.subtle]}>Your account syncs habits, tasks, titles and progress to our server. Server backups may keep deleted account data for up to 30 days. Other devices keep offline data until it is removed there.</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
+        {!deletionMode && <Button quiet onPress={() => router.push('/settings')}>Settings</Button>}
         <Button quiet onPress={() => router.push('/privacy')}>Privacy policy</Button>
         <Button quiet onPress={() => router.push('/terms')}>Terms of use</Button>
         <Button quiet onPress={() => router.push('/support')}>Support</Button>

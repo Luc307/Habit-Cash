@@ -6,7 +6,7 @@ import { Chart, type Point } from './charts';
 import { useReducedMotion } from './motion';
 import { Icon, useTheme } from './ui';
 
-export function HomeStock({ points, value, zone, nextGoal, onOpen }: { points: Point[]; value: number; zone: string; nextGoal?: number; onOpen: () => void }) {
+export function HomeStock({ points, value, zone, onOpen }: { points: Point[]; value: number; zone: string; onOpen: () => void }) {
   const { colors, styles, isDark } = useTheme();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(320);
@@ -27,7 +27,7 @@ export function HomeStock({ points, value, zone, nextGoal, onOpen }: { points: P
     animation.start(({ finished }) => { if (finished) publish(target); });
     return () => { progress.removeListener(listener); animation.stop(); };
   }, [signature, reduced]);
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. Open stock goals and chart`} onPress={onOpen}
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. Open Progress`} onPress={onOpen}
     style={({ pressed }) => [styles.tile, {
       padding: 16, borderWidth: 1, borderColor: colors.controlBorder, borderCurve: 'continuous',
       boxShadow: isDark ? '0 8px 24px #00000040' : '0 8px 24px #18274114',
@@ -37,10 +37,10 @@ export function HomeStock({ points, value, zone, nextGoal, onOpen }: { points: P
       <View style={{ flex: 1 }}>
         <Text style={styles.small}>Stock value</Text>
         <Text onLayout={event => setWidth(event.nativeEvent.layout.width)} adjustsFontSizeToFit numberOfLines={1}
-          style={[styles.title, { color: colors.highlight, fontSize: Math.min(66, width / (money(value).length * .64)), letterSpacing: -2, fontVariant: ['tabular-nums'] }]}>{money(frame.value).replace('$ ', '$')}</Text>
+          style={[styles.title, { color: colors.highlight, fontSize: Math.min(44, width / (money(value).length * .64)), letterSpacing: -1.5, fontVariant: ['tabular-nums'] }]}>{money(frame.value).replace('$ ', '$')}</Text>
       </View>
       <Icon name="Chevron" color={colors.secondary} size={18} />
     </View>
-    <Chart accent={colors.accent} points={frame.points} scale={frame} zone={zone} nowLabel goals={nextGoal === undefined ? [] : [{ value: nextGoal, title: '' }]} goalLabels={false} />
+    <Chart accent={colors.accent} points={frame.points} scale={frame} zone={zone} compact />
   </Pressable>;
 }

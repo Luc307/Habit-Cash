@@ -10,8 +10,8 @@ import { goalDash, goalStrokeLayers } from './theme';
 import { PagerGestureBoundary } from './pager-gestures';
 
 export type Point = { at: number; value: number };
-export function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport, scale?: { min: number; max: number }) {
-  const height = Math.min(246, Math.max(196, width * .58)), right = width - 10, top = 14, bottom = height - 38;
+export function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport, scale?: { min: number; max: number }, compact = false) {
+  const height = compact ? 112 : Math.min(246, Math.max(196, width * .58)), right = width - 10, top = 14, bottom = height - 38;
   const values = points.map(p => p.value);
   const { min, max } = scale ?? viewport ?? chartScale(values, zero);
   const ticks = [min, (min + max) / 2, max];
@@ -27,7 +27,7 @@ export function chartGeometry(points: Point[], width: number, zero: boolean, vie
 }
 
 export function Chart(props: ComponentProps<typeof ChartPlot>) { return props.points.length ? <PagerGestureBoundary><ChartPlot {...props} /></PagerGestureBoundary> : <Copy>No run data yet.</Copy>; }
-function ChartPlot({ points, history = points, explorable = false, resetTime = 0, resetScale = 0, onViewportMatchChange, zero = false, zone = 'UTC', accessible = false, nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale }: { points: Point[]; history?: Point[]; explorable?: boolean; resetTime?: number; resetScale?: number; onViewportMatchChange?: (matches: { time: boolean; scale: boolean }) => void; zero?: boolean; zone?: string; accessible?: boolean; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number } }) {
+function ChartPlot({ points, history = points, explorable = false, resetTime = 0, resetScale = 0, onViewportMatchChange, zero = false, zone = 'UTC', accessible = false, nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale, compact = false }: { points: Point[]; history?: Point[]; explorable?: boolean; resetTime?: number; resetScale?: number; onViewportMatchChange?: (matches: { time: boolean; scale: boolean }) => void; zero?: boolean; zone?: string; accessible?: boolean; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number }; compact?: boolean }) {
   const { colors, styles } = useTheme();
   const accent = suppliedAccent ?? colors.accent;
   const [width, setWidth] = useState(320), [selection, setSelection] = useState<Point | null>(null);
@@ -72,7 +72,7 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const course = exploring ? stockChartPoints(history) : points;
   const visiblePoints = exploring ? course.filter((point, i) => (point.at >= view.start && point.at <= view.end) || (point.at < view.start && (course[i + 2]?.at ?? Infinity) >= view.start) || (point.at > view.end && (course[i - 2]?.at ?? -Infinity) <= view.end)) : points;
   const plotScale = scale ? includeChartGoal(scale, goal) : exploring ? undefined : overview;
-  const g = chartGeometry(exploring ? visiblePoints : points, width, zero, exploring ? view : undefined, plotScale);
+  const g = chartGeometry(exploring ? visiblePoints : points, width, zero, exploring ? view : undefined, plotScale, compact);
   useEffect(() => {
     if (!navigating || Platform.OS !== 'web' || !points.length) return;
     const node = surface.current as unknown as HTMLElement;

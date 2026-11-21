@@ -187,19 +187,19 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
     finally { uploadLock.current = false; setProcessing(false); }
   };
   const emblem = <CompetitionEmblem name="Competitive" onShortcut={snapshot ? openTools : undefined} />;
-  if (!snapshot) return <CompetitionTab title="Competitive" emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
+  if (!snapshot) return <CompetitionTab title="Ranked" emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
     {ranked.error ? <Button onPress={() => { void ranked.refresh(); }}>Retry</Button> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}
   </CompetitionTab>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
   const matchStatus = lobby && match ? `Starts in ${countdown(match.startsAt - now)}` : match?.status === 'review' ? 'Evidence review' : 'Match in progress';
   const summary = match ? (testSnapshot ? `Test match · ${matchStatus}` : matchStatus) : testSnapshot ? 'Test mode' : snapshot.queue ? 'We’ll notify you when opponents are found.' : 'Three players per ranked match';
   return <>
-    <CompetitionTab title="Competitive" summary={summary}
+    <CompetitionTab title="Ranked" summary={summary}
       emblem={match ? emblem : <LeagueOverview rating={snapshot.rating} onShortcut={openTools} onPress={() => setJourney(true)} />}>
-      {ranked.error && <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {ranked.error ? <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
-      </View>}
+      </View> : null}
       <Button disabled={!match && (disabled || !!testSnapshot)} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!match && !snapshot.queue && { minHeight: 78 }) }} onPress={() => {
         if (match) { setDialog('match'); return; }
         if (!snapshot.queue) void ranked.enableNotifications();

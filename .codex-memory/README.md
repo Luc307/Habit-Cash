@@ -20,11 +20,11 @@ The first-use introduction and web preview share an autoplay cutscene, the first
 
 Completed tasks leave the task lists after their planning day and a five-minute minimum. Keep the check-in for scoring and History.
 
-Community and Competitive tabs are fixed-height entry screens. Open round or match details to see longer content. Hold the center icon or press Shift+D on web to open test tools. README lists the app shortcuts.
+Community and Ranked have separate entry screens under Compete. Open round or match details to see longer content. Hold the center icon or press Shift+D on web to open test tools. README lists the app shortcuts.
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 
-Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action. Home and Tracking have no Share chart button.
+Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action. Share chart is available in Progress.
 
 Optional product analytics is off by default. First-use onboarding offers optional usage sharing on a separate final page after the practice check-in. Settings and Safety and privacy manage sharing.
 
@@ -50,4 +50,6 @@ Production and Playtest ship together through Deploy to Oracle. Verify both mani
 
 Objective rewards use browser animations for transform and opacity on web and the native driver on devices. Check-in confirmations are announced without adding a visible row.
 
-Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. The stock journey and Account display reward status.
+Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. Goals shows the next milestone and reward status. Account shows the equipped title.
+
+The five tabs are Home, Plan, Progress, Goals and Compete. Home links its compact stock chart to Progress. Compete opens Community and Ranked detail pages. Keep the existing /communities and /competitive URLs for bookmarks and notifications.
