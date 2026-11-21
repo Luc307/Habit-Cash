@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useContext, useEffect, useState, type ComponentProps } from 'react';
 import { Animated, AppState, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { decorativeSvgProps } from './decorative-svg-props';
 import { useStore } from '../data/store';
 import { useTheme } from './theme';
 import { checkInSettleMs, useReducedMotion } from './motion';
@@ -83,31 +84,31 @@ export function ProgressCelebration() {
               { translateX: reduced ? side * 44 : interpolate([0, .2, .43, .6], [17, 17, 43, 44].map(value => side * value)) },
               { translateY: reduced ? side * -22 : interpolate([0, .2, .43, .6], [-9, -9, -21, -22].map(value => side * value)) },
             ] }}>
-              <Svg width={96} height={128} viewBox="0 0 96 128" accessible={false}>
+              <Svg width={96} height={128} viewBox="0 0 96 128" {...decorativeSvgProps}>
                 <Rect x={24} y={16} width={48} height={96} rx={24} rotation={35} origin="48, 64" fill="none" stroke={colors.accent} strokeWidth={7} />
               </Svg>
             </Animated.View>)}
             <Animated.View style={{ opacity: reduced ? 1 : interpolate([.2, .32, .48, .65], [0, 1, 1, 0]), transform: [{ scale: reduced ? 1 : interpolate([.2, .48], [.5, 1.15]) }] }}>
-              <Svg width={64} height={64} viewBox="0 0 64 64" accessible={false}>
+              <Svg width={64} height={64} viewBox="0 0 64 64" {...decorativeSvgProps}>
                 <Path d="M32 12V22M32 42V52M12 32H22M42 32H52" stroke={colors.goal} strokeWidth={3} strokeLinecap="round" />
               </Svg>
             </Animated.View>
           </View> : goal ? <Animated.View pointerEvents="none" style={[styles.goalMark, { opacity: reduced ? 1 : interpolate([.05, .28], [0, 1]), transform: [{ scale: reduced ? 1 : interpolate([.05, .29, .42], [.82, 1.05, 1]) }] }]}>
-            <Svg width={116} height={116} viewBox="0 0 116 116" accessible={false}>
+            <Svg width={116} height={116} viewBox="0 0 116 116" {...decorativeSvgProps}>
               <Circle cx={58} cy={58} r={55} fill={colors.goal} opacity={.09} />
               <Circle cx={58} cy={58} r={44} fill={colors.surface} stroke={colors.goal} strokeWidth={1} />
               <Path d="M45 79V38M46 39H76L69 49L76 59H46M37 79H55" fill="none" stroke={colors.goal} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
             </Svg>
           </Animated.View> : <>
           <Animated.View pointerEvents="none" style={{ opacity: reduced ? 1 : interpolate([0, .08, .25, .48], [0, 1, 1, .2]), transform: [{ translateY: reduced ? 0 : interpolate([0, .35], [16, 0]) }] }}>
-            <Svg width="100%" height={190} viewBox="0 0 300 180" accessible={false}>
+            <Svg width="100%" height={190} viewBox="0 0 300 180" {...decorativeSvgProps}>
               <Path d={rise} stroke={colors.accent} strokeWidth={18} opacity={.07} fill="none" strokeLinecap="round" strokeLinejoin="round" />
               <AnimatedPath d={rise} stroke={colors.accent} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="370 370" strokeDashoffset={reduced ? 0 : interpolate([.06, .38], [370, 0])} />
               <Circle cx={278} cy={28} r={5} fill={colors.goal} />
             </Svg>
           </Animated.View>
           <Animated.View pointerEvents="none" style={[styles.seal, { opacity: reduced ? 1 : interpolate([.26, .42], [0, 1]), transform: [{ scale: reduced ? 1 : interpolate([.26, .45, .56], [.8, 1.04, 1]) }] }]}>
-            <Svg width={112} height={112} viewBox="0 0 112 112" accessible={false}>
+            <Svg width={112} height={112} viewBox="0 0 112 112" {...decorativeSvgProps}>
               <Circle cx={56} cy={56} r={49} fill={colors.surface} stroke={colors.divider} strokeWidth={1} />
               <AnimatedPath d="M34 57L49 72L79 40" fill="none" stroke={colors.accent} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="68 68" strokeDashoffset={reduced ? 0 : interpolate([.36, .55], [68, 0])} />
             </Svg>

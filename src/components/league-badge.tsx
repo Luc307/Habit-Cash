@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
+import { decorativeSvgProps } from './decorative-svg-props';
 import { LEAGUES, leagueFor, rankFor } from '../domain/ranked';
 import { useTheme } from './theme';
 
@@ -18,7 +19,7 @@ export function LeagueEmblem({ rating = 0, size = 48 }: { rating?: number; size?
   const id = `league-${useId().replace(/[^a-z0-9-]/gi, '')}`;
   const { jewel, metal, mid, deep } = CRESTS[LEAGUES.indexOf(leagueFor(rating))];
   const face = `url(#${id}-face)`;
-  return <Svg width={size} height={size} viewBox="0 0 160 150" accessible={false}>
+  return <Svg width={size} height={size} viewBox="0 0 160 150" {...decorativeSvgProps}>
     <Defs>
       <LinearGradient id={`${id}-face`} x1="0%" y1="0%" x2="90%" y2="90%">
         <Stop stopColor="#FFF8EE" />

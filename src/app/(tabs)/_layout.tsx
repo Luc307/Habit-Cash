@@ -28,7 +28,9 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
   const margin = Math.max(12, (width - 592) / 2);
   // Match the row's padding and gaps, including after viewport rotation.
   const tabWidth = (width - margin * 2 - 12 - (state.routes.length - 1) * 2) / state.routes.length;
-  const position = scrollX.interpolate({ inputRange: [0, width * (state.routes.length - 1)], outputRange: [0, (tabWidth + 2) * (state.routes.length - 1)], extrapolate: 'clamp' });
+  const position = Platform.OS === 'web' && !stored
+    ? state.index * (tabWidth + 2)
+    : scrollX.interpolate({ inputRange: [0, width * (state.routes.length - 1)], outputRange: [0, (tabWidth + 2) * (state.routes.length - 1)], extrapolate: 'clamp' });
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
