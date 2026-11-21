@@ -1,51 +1,62 @@
-import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { createContext, useCallback, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-type Cue = 'tap' | 'success' | 'error' | 'fall' | 'impact' | 'stopIntro';
+type Cue = 'tap' | 'success' | 'error' | 'fall' | 'impact' | 'arrival' | 'stopIntro';
+const audioSources = {
+  success: require('../../assets/sounds/success.wav'),
+  error: require('../../assets/sounds/error.wav'),
+  fall: require('../../assets/sounds/fall.wav'),
+  impact: require('../../assets/sounds/impact.wav'),
+  arrival: require('../../assets/sounds/arrival.wav'),
+};
 const Context = createContext<(cue: Cue) => void>(() => {});
 export const useFeedback = () => useContext(Context);
 
 export function FeedbackProvider({ children, sounds = true, haptics = true }: { children: ReactNode; sounds?: boolean; haptics?: boolean }) {
-  const success = useAudioPlayer(require('../../assets/sounds/success.wav'));
-  const error = useAudioPlayer(require('../../assets/sounds/error.wav'));
-  const fall = useAudioPlayer(require('../../assets/sounds/fall.wav'));
-  const impact = useAudioPlayer(require('../../assets/sounds/impact.wav'));
+  const players = useRef<Partial<Record<keyof typeof audioSources, AudioPlayer>>>({});
   useEffect(() => {
+    // Web audio needs browser APIs that are unavailable during static rendering.
+    const active: typeof players.current = {};
+    for (const key of Object.keys(audioSources) as (keyof typeof audioSources)[]) {
+      try { active[key] = createAudioPlayer(audioSources[key]); }
+      catch { /* Audio is optional. */ }
+    }
+    players.current = active;
     // Respect the silent switch and keep the user's music playing.
     void setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
+    return () => { players.current = {}; Object.values(active).forEach(player => player.release()); };
   }, []);
   useEffect(() => {
-    const players = [success, error, fall, impact];
-    const stop = () => players.forEach(player => player.pause());
+    const stop = () => Object.values(players.current).forEach(player => player.pause());
     if (!sounds) stop();
     const subscription = AppState.addEventListener('change', value => { if (value !== 'active') stop(); });
     return () => subscription.remove();
-  }, [sounds, success, error, fall, impact]);
+  }, [sounds]);
   const feedback = useCallback((cue: Cue) => {
-    if (cue === 'stopIntro') { fall.pause(); impact.pause(); return; }
+    if (cue === 'stopIntro') { players.current.fall?.pause(); players.current.impact?.pause(); return; }
     if (AppState.currentState && AppState.currentState !== 'active') return;
     const canPlay = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && navigator.userActivation?.hasBeenActive);
     if (sounds && cue !== 'tap' && canPlay) {
-      const player = { success, error, fall, impact }[cue];
+      const player = players.current[cue];
       // A failed/blocked audio device must never interrupt a user action.
       try {
-        if (player.isLoaded) {
-          player.volume = .6;
+        if (player?.isLoaded) {
+          player.volume = cue === 'arrival' ? .22 : .6;
           void player.seekTo(0).then(() => {
-            if (!AppState.currentState || AppState.currentState === 'active') player.play();
+            if (players.current[cue] === player && (!AppState.currentState || AppState.currentState === 'active')) player.play();
           }).catch(() => {});
         }
       } catch { /* Audio is optional, including browser autoplay restrictions. */ }
     }
-    if (!haptics || cue === 'fall') return;
+    if (!haptics || cue === 'fall' || cue === 'arrival') return;
     const vibration = Platform.OS === 'android'
       ? Haptics.performAndroidHapticsAsync(cue === 'tap' ? Haptics.AndroidHaptics.Context_Click : cue === 'error' || cue === 'impact' ? Haptics.AndroidHaptics.Reject : Haptics.AndroidHaptics.Confirm)
       : cue === 'impact' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
         : cue === 'tap' ? Haptics.selectionAsync()
           : Haptics.notificationAsync(cue === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
     void vibration.catch(() => {});
-  }, [sounds, haptics, success, error, fall, impact]);
+  }, [sounds, haptics]);
   return <Context.Provider value={feedback}>{children}</Context.Provider>;
 }

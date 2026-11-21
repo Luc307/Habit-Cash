@@ -1,8 +1,9 @@
 import { TabList, TabTrigger, useTabsWithChildren } from 'expo-router/ui';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Keyboard, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePageEntrance } from '../../components/motion';
 import { useFeedback } from '../../components/feedback';
 import { Icon, useTheme } from '../../components/ui';
 import { GlassSurface } from '../../components/glass-surface';
@@ -14,11 +15,14 @@ import { liveCompetitionResult, pendingCompetitionResult } from '../../domain/co
 
 function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: Animated.Value }) {
   const { colors, isDark } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width: viewportWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
   const feedback = useFeedback();
   const { state: stored } = useStore();
+  const arrival = usePageEntrance(!!stored, false, 1, 138);
+  // Match the static web markup until local data loads and the viewport is available.
+  const width = Platform.OS === 'web' && !stored ? 320 : viewportWidth;
   const account = useCompetitive();
   const ranked = useRanked();
   const margin = Math.max(12, (width - 592) / 2);
@@ -31,15 +35,18 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
     return () => { show.remove(); hide.remove(); };
   }, []);
   if (keyboard) return null;
-  return <View style={{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 38, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #1827411A' }}>
+  return <Animated.View style={[{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 38, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #1827411A' }, arrival(0)]}>
     <GlassSurface interactive style={{ borderRadius: 38, padding: 6, flexDirection: 'row', gap: 2 }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, borderRadius: 30, borderCurve: 'continuous', borderWidth: 1, borderColor: '#FFFFFF33', backgroundColor: colors.selected, transform: [{ translateX: position }] }} />
       {state.routes.map((route, index) => {
         const selected = index === state.index;
         const title = ['Home', 'Habits', 'Tracking', 'Community', 'Competitive'][index];
         const tint = selected ? colors.accent : colors.secondary;
-        const unread = route.name === 'competitive' && ranked.snapshot?.unread;
-        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={unread ? 'Competitive, 1 unread notification' : title} accessibilityState={{ selected }} aria-selected={selected}
+        const resultsReady = route.name === 'competitive' ? ranked.unreadResultIds.length : 0;
+        const matchReady = route.name === 'competitive' && !!ranked.unreadMatchId;
+        const unread = resultsReady + Number(matchReady);
+        const notice = [resultsReady ? 'results ready' : '', matchReady ? 'opponents found' : ''].filter(Boolean).join(', ');
+        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={unread ? `${title}, ${notice}` : title} accessibilityState={{ selected }} aria-selected={selected}
           onPress={() => {
             feedback('tap');
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -51,12 +58,12 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 60, borderRadius: 31, justifyContent: 'center', alignItems: 'center', gap: 5, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', opacity: pressed ? .75 : 1, overflow: 'hidden' })}>
           <Icon name={title} color={tint} size={23} />
-          {unread && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.selected, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: colors.accent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>1</Text></View>}
+          {unread > 0 && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, minWidth: 18, paddingHorizontal: 3, height: 18, borderRadius: 9, backgroundColor: colors.selected, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: colors.accent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text></View>}
           <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: tint, zIndex: 1, fontSize: tabWidth < 56 ? 9 : width < 400 ? 10 : 12, fontWeight: '500' }}>{title}</Text>
         </Pressable>;
       })}
     </GlassSurface>
-  </View>;
+  </Animated.View>;
 }
 export default function TabLayout() {
   const controller = useTabsWithChildren({ children: <TabList>

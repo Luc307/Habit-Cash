@@ -9,6 +9,7 @@ import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
 import { RankedService } from './ranked';
 import { SafetyService, blocked } from './safety';
+import { simulatedName, simulatedPlayer, simulationValue } from './playtest-opponents';
 
 type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
 type Personal = { state: State; linkedRun: string | null; initialized: boolean; blocked: string[]; effects: CourseEffect[] };
@@ -30,7 +31,7 @@ export class CompetitiveService {
   readonly db: DatabaseSync;
   readonly ranked: RankedService;
   readonly safety: SafetyService;
-  constructor(path = ':memory:', readonly clock = Date.now) {
+  constructor(path = ':memory:', readonly clock = Date.now, readonly playtest = false) {
     this.db = new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, salt TEXT NOT NULL, password TEXT NOT NULL, course TEXT NOT NULL);
@@ -41,7 +42,7 @@ export class CompetitiveService {
       CREATE UNIQUE INDEX IF NOT EXISTS one_open_membership ON memberships(user) WHERE open=1;
       CREATE TABLE IF NOT EXISTS events(user TEXT NOT NULL, id TEXT NOT NULL, receipt TEXT NOT NULL, PRIMARY KEY(user,id));
       CREATE TABLE IF NOT EXISTS commands(user TEXT NOT NULL, id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(user,id));`);
-    this.ranked = new RankedService(this.db, this.clock);
+    this.ranked = new RankedService(this.db, this.clock, this.playtest);
     this.safety = new SafetyService(this.db, this.clock);
     this.transaction(() => {
       const columns = this.db.prepare('PRAGMA table_info(accounts)').all() as { name: string }[];
@@ -158,6 +159,7 @@ export class CompetitiveService {
     if (round?.status === 'active' && member?.left === null && member.course && member.run === origin.id) { apply(member.course); this.saveRound(round); }
   }
   effect(user: string, round: Round, reason: 'placement' | 'leave', at: number, factor: number) {
+    if (round.members.some(member => simulatedPlayer(member.user))) return;
     if (round.testing) return;
     const personal = this.personal(user); touch(personal.state, at, false);
     const run = activeRun(personal.state);
@@ -175,6 +177,7 @@ export class CompetitiveService {
     const now = this.clock();
     for (const row of this.db.prepare('SELECT json FROM communities').all() as { json: string }[]) {
       const round: Round = JSON.parse(row.json);
+      if (this.playtest && !round.testing) this.fillPlaytestCommunity(round, now);
       if (round.status !== 'active') continue;
       if (round.members.filter(m => m.left === null).length < 2) round.endsAt = Math.min(round.endsAt!, now);
       if (round.endsAt! > now) continue;
@@ -191,6 +194,32 @@ export class CompetitiveService {
       this.db.prepare('UPDATE memberships SET open=0 WHERE community=?').run(round.id);
     }
   }
+
+  private fillPlaytestCommunity(round: Round, now: number) {
+    if (round.status === 'lobby' && round.members.length === 1 &&
+        now - round.members[0].joined >= simulationValue(round.id, 22, 27) * 60_000) {
+      const user = `simulation:${round.id}:0`;
+      round.members.push({ user, joined: now, left: null, course: null, run: null, rank: null, testName: simulatedName(user) });
+      this.saveRound(round);
+    }
+    if (round.status !== 'active') return;
+    for (const member of round.members) {
+      if (!simulatedPlayer(member.user) || !member.course || !member.run) continue;
+      const days = Math.min(round.duration, Math.floor((Math.min(now, round.endsAt!) - round.startsAt!) / 86_400_000) + 1);
+      let updated = false;
+      for (let day = 0; day < days; day++) {
+        const id = `${member.user}:${day}`;
+        const hours = simulationValue(id, 5, 20);
+        const at = round.startsAt! + day * 86_400_000 + hours * 3600_000;
+        if (at > now || at >= round.endsAt! || simulationValue(id + 'skip', 0, 4) === 0 ||
+            member.course.completions.some(completion => completion.id === id)) continue;
+        member.course.completions.push({ id, item: id, kind: 'task', reward: simulationValue(id + 'reward', 4, 12),
+          rewardUnit: 'percent', run: member.run, at, date: dateAt(at, member.course.zone, boundaryFor(member.course)), undone: null });
+        updated = true;
+      }
+      if (updated) this.saveRound(round);
+    }
+  }
   view(round: Round, now: number, viewer?: string): Community {
     const players: Player[] = round.members.map((member, styleIndex) => {
       const hidden = (viewer && blocked(this.db, viewer, member.user)) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(member.user);
@@ -202,7 +231,7 @@ export class CompetitiveService {
       const value = course ? courseValue(course, until) : member.deletedResult?.value ?? 0;
       const raw = course && round.startsAt !== null ? [{ at: round.startsAt, value: baseline }, ...points(course, until).filter(p => p.at >= round.startsAt!)] : [];
       const sampled = course ? sampleCoursePoints(raw) : member.deletedResult?.points ?? [];
-      return { id: member.user, rating: this.ranked.rating(member.user), styleIndex, name: profile?.name ?? (round.testing ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, placementPercent: member.placementPercent, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.left !== null && round.startsAt !== null ? member.rank ?? round.members.filter(other => other.left === null || other.left > member.left!).length + 1 : member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
+      return { id: member.user, rating: this.ranked.rating(member.user), styleIndex, name: profile?.name ?? (round.testing || simulatedPlayer(member.user) ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, placementPercent: member.placementPercent, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.left !== null && round.startsAt !== null ? member.rank ?? round.members.filter(other => other.left === null || other.left > member.left!).length + 1 : member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
     }).sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
     if (round.status === 'active') players.forEach(p => { if (!p.left) p.rank = players.filter(v => !v.left && v.progress > p.progress).length + 1; });
     const { members: _, ...details } = round;
@@ -242,6 +271,7 @@ export class CompetitiveService {
       const round = this.byCode(input.code);
       if (round.testing) throw new ApiError('Test communities are private. Create your own from Developer tools.', 403);
       if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409);
+      if (this.playtest) round.members = round.members.filter(member => !simulatedPlayer(member.user));
       if (round.members.some(m => m.user === user)) throw new ApiError('You cannot rejoin this round.', 409);
       if (round.members.length >= 20) throw new ApiError('This community is full (20 players).', 409);
       if (round.members.some(member => blocked(this.db, user, member.user))) throw new ApiError('This community is unavailable because of a player block.', 403);
@@ -257,7 +287,7 @@ export class CompetitiveService {
         const members = round.members.filter(m => m.left === null);
         if (members.length < 2) throw new ApiError('At least two players are required.');
         for (const m of members) {
-          if (round.testing) {
+          if (round.testing || simulatedPlayer(m.user)) {
             const course = emptyState(); course.zone = 'UTC'; startRun(course, now);
             m.course = course; m.run = activeRun(course)!.id; m.baseline = 100;
             continue;

@@ -80,3 +80,7 @@ Light-mode selected buttons use sky blue #BFDAFF with navy text. The cream canva
 The subtle objective inset groups the title, kind and reward percentage in one edit target; completion stays separate.
 
 The opening now uses an uppercase cobalt market headline, a cream lead and red market corrections. Base playback is 3.3 seconds. The middle-scene LETS GO button reserves its 56-point slot from scene entry, fades/rises after one second and uses a gentler press. Its exit follows the current scene; it never shifts the body copy when appearing.
+
+Perfect day keeps its cobalt chart and raised checkmark, with 300 ms more hold time (2.9 seconds total). Quit uses two chain links pulling apart with a small gold spark, followed by Quit complete and the objective name alone. Quit lasts 2.6 seconds and omits the footer hint. Both scenes use the current theme, dismiss on tap or back, and keep a still composition with reduced motion.
+
+Screen headings and the first content groups begin immediately, spaced 46 ms apart, with a gentle spring. Only standalone titles use a brief web blur. The opening cue lands with the first group. A saved habit or task completion lifts the objective card, pulses a gold outline and tint, and bumps the existing reward percentage. The checkmark springs into place, and Undo clears it. Relapse saves use the checkbox feedback alone. A Perfect day scene waits for the card reward. Reduced motion shows completed states immediately.

@@ -5,11 +5,14 @@ import { AccountService } from './accounts';
 import { createAnalytics } from './analytics';
 import { competitiveTestAction } from './competitive-tools';
 import { statfs } from 'node:fs/promises';
+import { WebNotifications } from './web-notifications';
+import { showPlaytestDashboard } from './playtest-dashboard';
 
 
-export function createApi(service: CompetitiveService, origins = ['http://localhost:8081'], secureCookies = false) {
+export function createApi(service: CompetitiveService, origins = ['http://localhost:8081'], secureCookies = false, playtestPassword = '') {
   const accounts = new AccountService(service);
-  const analytics = createAnalytics(service);
+  const webNotifications = new WebNotifications(service);
+  const analytics = createAnalytics(service, !!playtestPassword);
   const limits = new Map<string, { count: number; until: number }>();
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -61,6 +64,10 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
       if (request.method === 'POST' && !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) throw new ApiError('Use application/json.', 415);
       let body: Record<string, unknown> = {};
       if (request.method === 'POST') body = await readBody(request, analyticsPath ? 8192 : undefined);
+      if (request.method === 'GET' && path === '/analytics/playtest-dashboard' && playtestPassword) {
+        showPlaytestDashboard(request, response, analytics, playtestPassword);
+        return;
+      }
       if (analyticsPath) {
         if (request.method !== 'POST') throw new ApiError('Endpoint not found.', 404);
         response.end(JSON.stringify(analytics.post(path, body, request.headers.authorization)));
@@ -80,10 +87,12 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
           service.finalize();
           if (request.method === 'GET' && path === '/me') return service.snapshot(user);
           if (request.method === 'GET' && path === '/account-data') return accounts.data(user);
+          if (request.method === 'GET' && path === '/web-push/key') return webNotifications.publicKey();
           if (request.method === 'GET' && path === '/safety/me') return service.safety.snapshot(user, requestUrl.searchParams.get('search') ?? '');
           if (request.method === 'GET' && path === '/ranked/me') return service.ranked.snapshot(user);
           if (request.method === 'GET' && path.startsWith('/ranked/photo/')) return service.ranked.photo(user, path.slice('/ranked/photo/'.length));
           if (request.method !== 'POST') throw new ApiError('Endpoint not found.', 404);
+          if (path === '/web-push/preferences') return webNotifications.preferences(user, token, body);
           if (['/safety/accept', '/safety/report', '/safety/block'].includes(path)) return service.safety.command(user, path, body);
           if (['/ranked/queue', '/ranked/submit', '/create', '/join'].includes(path)) service.safety.requireAcceptance(user);
           if (path === '/ranked/claim') return service.ranked.claim(user);
@@ -114,7 +123,13 @@ export function createApi(service: CompetitiveService, origins = ['http://localh
       response.writeHead(status).end(JSON.stringify({ error: error instanceof ApiError ? error.message : 'Server could not complete this action. Please retry.' }));
     }
   });
-  const timer = setInterval(() => { try { service.transaction(() => service.finalize()); void service.ranked.sendNotifications(); } catch { console.error('Round finalization failed'); } }, 15000);
+  const timer = setInterval(() => {
+    try {
+      service.transaction(() => service.finalize());
+      void service.ranked.sendNotifications();
+      void webNotifications.send();
+    } catch { console.error('Round finalization failed'); }
+  }, 15000);
   const retention = setInterval(() => { try { analytics.expire(); } catch { console.error('Analytics expiry failed'); } }, 3600_000);
   timer.unref(); retention.unref();
   server.on('close', () => { clearInterval(timer); clearInterval(retention); });
@@ -137,8 +152,13 @@ async function readBody(request: IncomingMessage, maxBytes = 2_000_000): Promise
   catch { throw new ApiError('Invalid JSON request.'); }
 }
 if (require.main === module) {
-  const service = new CompetitiveService(process.env.COMPETITIVE_DB ?? 'competitive.sqlite');
-  const server = createApi(service, (process.env.COMPETITIVE_ORIGINS ?? 'http://localhost:8081').split(','), process.env.NODE_ENV === 'production');
+  const playtestPassword = process.env.PLAYTEST_DASHBOARD_PASSWORD ?? '';
+  if (playtestPassword && (playtestPassword.length < 32 || !process.env.COMPETITIVE_DB || Number(process.env.PORT ?? 3001) === 3001 ||
+      !process.env.COMPETITIVE_ORIGINS?.trim())) {
+    throw new Error('Playtest requires a strong dashboard password, dedicated database, port and origin.');
+  }
+  const service = new CompetitiveService(process.env.COMPETITIVE_DB ?? 'competitive.sqlite', Date.now, !!playtestPassword);
+  const server = createApi(service, (process.env.COMPETITIVE_ORIGINS ?? 'http://localhost:8081').split(','), process.env.NODE_ENV === 'production', playtestPassword);
   server.requestTimeout = 15000; server.headersTimeout = 10000;
   server.listen(Number(process.env.PORT ?? 3001), process.env.HOST ?? '127.0.0.1', () => console.log('Habit Cash API listening'));
 }

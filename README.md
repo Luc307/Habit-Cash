@@ -19,6 +19,8 @@ Track habits, tasks, and goals. Watch your fictional stock grow and join optiona
 | --- | --- |
 | `6` on web | Replay the first-use introduction. |
 | `7` on desktop web | Toggle light and dark appearance for the session. |
+| `Shift+C` on web | Preview the Perfect day celebration after setup and the opening finish. No progress changes. |
+| `Shift+Q` on web | Preview the Quit milestone celebration. No progress changes. |
 | Two taps, clicks, or web key presses during the opening | Skip the daily or quick opening. |
 | Hold the center icon on Community or Competitive, or press `Shift+D` on web | Open that tab’s test tools. Competitive requires a signed-in account with ranked data loaded. |
 
@@ -32,6 +34,4 @@ Run `npm run lint`, `npm run typecheck`, and `npm test` before pushing. PowerShe
 
 ## Deploy
 
-Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. Once GitHub finishes, check the [live release](https://tracker.130-61-72-172.sslip.io/oracle-release.json) for the deployed commit.
-
-[Oracle operations](docs/OPERATIONS.md) covers deployment and recovery. [Native release checklist](docs/RELEASE.md) covers EAS and app stores.
+See [deployment instructions](AGENTS.md#deploy-web-and-api-changes) and [Oracle recovery](docs/ORACLE-RECOVERY.md).

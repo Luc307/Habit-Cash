@@ -11,6 +11,16 @@ if [[ ! $hostname =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ || ! $release_id =~ ^[a-zA-Z0
   echo 'Invalid hostname or release ID.' >&2; exit 1
 fi
 source_release=$(cd -- "$(dirname -- "$0")/.." && pwd)
+if [[ -f "$source_release/playtest-bootstrap" ]]; then
+  playtest_host=$(<"$source_release/playtest-bootstrap")
+  [[ $playtest_host == 'play.130-61-72-172.sslip.io' ]]
+  playtest_id="habit-cash-playtest-$release_id"
+  playtest_release="/opt/tracker-playtest/releases/$playtest_id"
+  install -d -m 755 "$playtest_release"
+  cp -R "$source_release/app" "$source_release/web" "$source_release/deploy" "$playtest_release/"
+  export TRACKER_INSTALL_LOCKED=1
+  exec bash "$playtest_release/deploy/install-playtest.sh" "$playtest_host" "$playtest_id"
+fi
 release_root=/opt/tracker/releases/$release_id
 previous_release=$(readlink -f /opt/tracker/current 2>/dev/null || true)
 config_backup=$(mktemp /run/tracker-caddy-backup.XXXXXX)
@@ -178,6 +188,8 @@ RandomizedDelaySec=300
 WantedBy=multi-user.target
 EOF
 cat > /etc/caddy/Caddyfile <<EOF
+import /etc/caddy/tracker-sites/*.caddy
+
 $hostname {
   request_body {
     max_size 2MB

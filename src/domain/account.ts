@@ -5,12 +5,12 @@ export type AccountData = { state: State | null; revision: number };
 
 /** Replacing account content must not import or erase this device's introductions. */
 export function preserveDeviceState(incoming: State, local: State): State {
-  return { ...incoming, introDay: local.introDay, introClosedAt: local.introClosedAt, introPending: local.introPending, tourCompleted: local.tourCompleted, introFunding: local.introFunding };
+  return { ...incoming, celebrationDay: local.celebrationDay, introDay: local.introDay, introClosedAt: local.introClosedAt, introPending: local.introPending, tourCompleted: local.tourCompleted, introFunding: local.introFunding };
 }
 
 // Session data and competitive outboxes belong to this device, never the cloud copy.
 export function accountData(state: State): State {
-  const { competitive: _, cloud: __, introDay: ___, introClosedAt: ____, introPending: _____, tourCompleted: ______, introFunding: _______, ...data } = state;
+  const { competitive: _, cloud: __, introDay: ___, introClosedAt: ____, introPending: _____, tourCompleted: ______, introFunding: _______, celebrationDay: ________, ...data } = state;
   return data;
 }
 export function accountFingerprint(state: State): string {

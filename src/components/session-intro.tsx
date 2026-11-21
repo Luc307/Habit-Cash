@@ -1,18 +1,20 @@
 import { createContext, forwardRef, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+import { PageEntranceCycle, PageEntranceEnabled } from './motion';
 import { useFeedback } from './feedback';
 import { useTheme } from './theme';
 import { useStore } from '../data/store';
-import { claimDailyIntro } from '../domain/daily-intro';
+import { claimDailyIntro, needsDailyIntro } from '../domain/daily-intro';
+import { returningAfterMissedHabitDay } from '../domain/home-items';
 import { ENTRY, GROUND_REVEAL, IMPACT, TURN, fallProgress, flight, flightFractions, flightPath, flightTimes, groundY, pathLength, timeAtDistance } from '../domain/intro-flight';
 
 export const OpeningVisible = createContext(false);
+export const MissedHabitReturnDay = createContext<string | null>(null);
 const INTRO_TITLE = 'Safe yourself.';
 const SCENE_CUT = IMPACT + 260;
 const TITLE = SCENE_CUT;
 const DURATION = TITLE + 1900;
-const QUICK_DURATION = 1450;
 const AnimatedPath = Animated.createAnimatedComponent(forwardRef<Path, ComponentProps<typeof Path> & { collapsable?: boolean }>(function IntroPath(props, ref) {
   // Animated adds this native View prop; SVG elements on web must not receive it.
   const pathProps = { ...props };
@@ -25,24 +27,26 @@ const particles = Array.from({ length: 14 }, (_, i) => {
   return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, rotation: `${Math.random() * 180}deg`, length: 6 + Math.random() * 26 };
 });
 export function SessionIntro({ children, ready: loaded, preview = false, enabled = true }: { children: ReactNode; ready: boolean; preview?: boolean; enabled?: boolean }) {
-  const [opening, setOpening] = useState<'pending' | 'daily' | 'quick' | null>('pending');
+  const [opening, setOpening] = useState<'pending' | 'daily' | null>('pending');
+  const [entranceCycle, setEntranceCycle] = useState(0);
+  const [returnDay, setReturnDay] = useState<string | null>(null);
   const ready = loaded && enabled;
   const visible = enabled && opening !== null;
   const { state, update } = useStore();
   const pendingOpen = useRef(true);
   const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+  const lastBackgroundAt = useRef<number | undefined>(undefined);
   const mounted = useRef(true);
   const openingAttempt = useRef(0);
   const [reduced, setReduced] = useState<boolean | null>(null);
-  const current = useRef({ state, ready, reduced });
-  useEffect(() => { current.current = { state, ready, reduced }; }, [state, ready, reduced]);
+  const current = useRef({ state, loaded, enabled, reduced });
+  useEffect(() => { current.current = { state, loaded, enabled, reduced }; }, [state, loaded, enabled, reduced]);
   const [progress] = useState(() => new Animated.Value(0));
   const [untraced] = useState(() => new Animated.Value(pathLength));
   const feedback = useFeedback();
   const { colors, isDark } = useTheme();
   const cue = useRef(feedback);
   useEffect(() => { cue.current = feedback; }, [feedback]);
-  const { width, height } = useWindowDimensions();
   const dismiss = useCallback(() => { cue.current('stopIntro'); setOpening(null); }, []);
   const finish = useCallback(() => {
     // Only completed playback consumes a long intro. Backgrounding keeps it pending.
@@ -51,13 +55,13 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   }, [dismiss, update, preview]);
   const skipInputs = useRef(0);
   const registerInput = useCallback(() => {
-    if (opening !== 'daily' && opening !== 'quick') return;
+    if (opening !== 'daily') return;
     skipInputs.current += 1;
     if (skipInputs.current >= 2) finish();
   }, [opening, finish]);
   useEffect(() => { skipInputs.current = 0; }, [opening]);
   useEffect(() => {
-    if (Platform.OS !== 'web' || !visible || (opening !== 'daily' && opening !== 'quick')) return;
+    if (Platform.OS !== 'web' || !visible || opening !== 'daily') return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.repeat) registerInput();
     };
@@ -65,7 +69,8 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [opening, registerInput, visible]);
   const checkOpening = useCallback(() => {
-    if (!pendingOpen.current || !foreground.current || !current.current.ready) return;
+    if (!pendingOpen.current || !foreground.current || !current.current.loaded) return;
+    if (!current.current.enabled) { pendingOpen.current = false; dismiss(); return; }
     if (preview) {
       if (current.current.reduced === null) return;
       pendingOpen.current = false;
@@ -75,31 +80,48 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     }
     if (!current.current.state) { pendingOpen.current = false; dismiss(); return; }
     if (!current.current.state.tourCompleted) { pendingOpen.current = false; dismiss(); return; }
-    if (current.current.reduced === null) return;
+    const at = Date.now();
+    if (!needsDailyIntro(current.current.state, at, lastBackgroundAt.current)) {
+      pendingOpen.current = false;
+      setReturnDay(returningAfterMissedHabitDay(current.current.state, at));
+      setEntranceCycle(cycle => cycle + 1);
+      dismiss();
+      return;
+    }
+    if (current.current.reduced === null) { setOpening('pending'); return; }
+    setOpening('pending');
     pendingOpen.current = false;
     const attempt = openingAttempt.current;
     let play = false;
+    let missedDay: string | null = null;
     // Claim in the storage transaction before playback, including interrupted intros.
     void update(s => {
-      if (foreground.current && openingAttempt.current === attempt) play = claimDailyIntro(s, Date.now());
+      if (foreground.current && openingAttempt.current === attempt) {
+        const now = Date.now();
+        missedDay = returningAfterMissedHabitDay(s, now);
+        play = claimDailyIntro(s, now);
+      }
     }).then(saved => {
       if (!mounted.current || !foreground.current || openingAttempt.current !== attempt) return;
       if (!saved) { dismiss(); return; }
+      setReturnDay(missedDay);
       progress.setValue(0);
-      setOpening(play ? 'daily' : 'quick');
+      if (play) setOpening('daily');
+      else dismiss();
     });
   }, [update, progress, dismiss, preview]);
-  useEffect(() => { checkOpening(); }, [ready, state, reduced, checkOpening]);
+  useEffect(() => { checkOpening(); }, [loaded, enabled, state, reduced, checkOpening]);
   useEffect(() => {
     mounted.current = true;
     if (preview) return () => { mounted.current = false; };
     const subscription = AppState.addEventListener('change', value => {
       const wasForeground = foreground.current;
       foreground.current = value === 'active';
-      if (foreground.current && !wasForeground) { setOpening('pending'); pendingOpen.current = true; checkOpening(); }
+      if (foreground.current && !wasForeground) { pendingOpen.current = true; checkOpening(); }
       else if (wasForeground && !foreground.current) {
         openingAttempt.current++;
         const closedAt = Date.now();
+        lastBackgroundAt.current = closedAt;
         if (current.current.state) void update(s => { s.introClosedAt = closedAt; });
         dismiss();
       }
@@ -114,12 +136,6 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
   }, []);
   useEffect(() => {
     if (!visible || opening === 'pending' || !ready || reduced === null) return;
-    if (opening === 'quick') {
-      const animation = Animated.timing(progress, { toValue: QUICK_DURATION, duration: reduced ? 800 : QUICK_DURATION, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
-      const fallback = setTimeout(finish, (reduced ? 800 : QUICK_DURATION) + 400);
-      animation.start(({ finished }) => { if (finished) finish(); });
-      return () => { animation.stop(); clearTimeout(fallback); };
-    }
     progress.setValue(reduced ? TITLE : 0);
     untraced.setValue(pathLength);
     const animation = Animated.timing(progress, { toValue: DURATION, duration: reduced ? 1100 : DURATION, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
@@ -135,6 +151,25 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     if (!reduced) trace.start();
     return () => { animation.stop(); trace.stop(); clearTimeout(sound); clearTimeout(hit); clearTimeout(fallback); };
   }, [ready, reduced, visible, opening, progress, untraced, finish]);
+  const paper = isDark ? colors.background : colors.surface;
+  return <View style={{ flex: 1, backgroundColor: paper }}>
+    <View testID="opening-content" style={{ flex: 1, opacity: visible && opening === 'pending' ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}>
+      <PageEntranceEnabled.Provider value={!visible}>
+        <PageEntranceCycle.Provider value={entranceCycle}>
+          <OpeningVisible.Provider value={visible}><MissedHabitReturnDay.Provider value={returnDay}>{children}</MissedHabitReturnDay.Provider></OpeningVisible.Provider>
+        </PageEntranceCycle.Provider>
+      </PageEntranceEnabled.Provider>
+    </View>
+    {visible && opening === 'pending' && <View testID="opening-cover" style={[styles.overlay, { backgroundColor: paper }]}><StatusBar hidden /></View>}
+    {visible && opening === 'daily' && <DailyScene progress={progress} untraced={untraced} reduced={reduced} registerInput={registerInput} />}
+  </View>;
+}
+
+function DailyScene({ progress, untraced, reduced, registerInput }: { progress: Animated.Value; untraced: Animated.Value; reduced: boolean | null; registerInput: () => void }) {
+  const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const paper = isDark ? colors.background : colors.surface;
+  const ink = colors.text;
   const interpolate = (inputRange: number[], outputRange: number[]) => progress.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
   const ground = height * .72;
   const impactX = width * .68;
@@ -160,41 +195,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
     const arrival = Math.max(0, (point.length / pathLength - .72) / .28);
     return height * .28 + (ground - height * .28) * arrival ** 2 - point.y * unit;
   });
-  const ink = colors.text;
-  const paper = isDark ? colors.background : colors.surface;
-  const quickPath = `M${-width * .12} ${height * .76}L${width * .15} ${height * .66}L${width * .32} ${height * .7}L${width * .57} ${height * .48}L${width * .73} ${height * .52}L${width * 1.12} ${height * .22}`;
-  return <View style={{ flex: 1, backgroundColor: paper }}>
-    <View testID="opening-content" style={{ flex: 1, opacity: visible && opening === 'pending' ? 0 : 1 }} aria-hidden={visible} accessibilityElementsHidden={visible} importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}><OpeningVisible.Provider value={visible}>{children}</OpeningVisible.Provider></View>
-    {visible && opening === 'pending' && <View testID="opening-cover" style={[styles.overlay, { backgroundColor: paper }]}><StatusBar hidden /></View>}
-    {visible && opening === 'quick' && <Animated.View testID="quick-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, {
-      backgroundColor: paper, opacity: interpolate([0, 1100, QUICK_DURATION], [1, 1, 0]),
-    }]}>
-      <StatusBar hidden />
-      <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, {
-        transform: [{ translateX: reduced ? 0 : interpolate([0, QUICK_DURATION], [-18, 0]) }],
-      }]}>
-        <Svg width={width} height={height}>
-          <Defs>
-            <LinearGradient id="opening-wash" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.accent} stopOpacity={isDark ? .2 : .12} />
-              <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Path d={`${quickPath}L${width * 1.12} ${height}H${-width * .12}Z`} fill="url(#opening-wash)" />
-          <Path d={quickPath} fill="none" stroke={colors.accent} strokeOpacity={isDark ? .65 : .5} strokeWidth={1.5} />
-          <Path d={quickPath} transform={`translate(0 ${height * .08})`} fill="none" stroke={colors.highlight} strokeOpacity={isDark ? .2 : .12} strokeWidth={1} />
-          <Path d={quickPath} transform={`translate(0 ${-height * .08})`} fill="none" stroke={colors.highlight} strokeOpacity={isDark ? .2 : .12} strokeWidth={1} />
-          {[{ x: .15, y: .66 }, { x: .57, y: .48 }, { x: .73, y: .52 }].map((point, i) => <Circle key={i} cx={width * point.x} cy={height * point.y} r={2.5} fill={paper} stroke={colors.highlight} strokeOpacity={.85} strokeWidth={1} />)}
-        </Svg>
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[styles.titleFrame, {
-        opacity: interpolate([0, 300, 1100, QUICK_DURATION], [0, 1, 1, 0]),
-        transform: [{ translateY: reduced ? 0 : interpolate([0, 400, QUICK_DURATION], [8, 0, 0]) }],
-      }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(96, width * .14), lineHeight: Math.min(96, width * .14) * 1.06 }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>{INTRO_TITLE}</Text>
-      </Animated.View>
-    </Animated.View>}
-    {visible && opening === 'daily' && <Animated.View testID="full-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, { backgroundColor: paper, opacity: interpolate([DURATION - 300, DURATION], [1, 0]) }]}>
+  return <Animated.View testID="full-opening" onPointerDown={Platform.OS === 'web' ? registerInput : undefined} onTouchStart={Platform.OS !== 'web' ? registerInput : undefined} accessibilityViewIsModal style={[styles.overlay, { backgroundColor: paper, opacity: interpolate([DURATION - 300, DURATION], [1, 0]) }]}>
       <StatusBar hidden />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: interpolate([SCENE_CUT - 1, SCENE_CUT], [.45, 0]) }]}>
         <Svg width={width} height={height}><Path d={gridPath} stroke={colors.grid} strokeWidth={1} fill="none" /></Svg>
@@ -226,8 +227,7 @@ export function SessionIntro({ children, ready: loaded, preview = false, enabled
       <Animated.View pointerEvents="none" style={[styles.titleFrame, { opacity: interpolate([0, TITLE - 1, TITLE, TITLE + 1120, TITLE + 1530], [0, 0, 1, 1, 0]) }]}>
         <Text accessibilityRole="header" style={[styles.title, { color: ink, fontSize: Math.min(72, width * .105) }]} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={2}>{INTRO_TITLE}</Text>
       </Animated.View>
-    </Animated.View>}
-  </View>;
+    </Animated.View>;
 }
 
 const styles = StyleSheet.create({

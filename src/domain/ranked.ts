@@ -44,5 +44,5 @@ export type EvidenceStatus = 'pending' | 'accepted' | 'disputed' | 'rejected';
 export type RankedEvidence = { id: string; user: string; slot: number; at: number; completedAt?: number; completion?: string; reward?: number; status: EvidenceStatus; voted: boolean; flagged?: boolean; flags: number; caption?: string; reason?: string };
 export type RankedPlayer = { id: string; name: string; rating: number; code: string; left: boolean; score: number; rank: number | null; change: number | null };
 export type RankedMatch = { id: string; challenge: string; status: 'active' | 'review' | 'finished' | 'cancelled'; startsAt: number; endsAt: number; reviewEndsAt: number; players: RankedPlayer[]; evidence: RankedEvidence[]; movements?: { user: string; at: number; amount: number }[] };
-export type RankedSnapshot = { rating: number; unread?: boolean; queue: { challenge: string; joinedAt: number } | null; match: RankedMatch | null; history: RankedMatch[] };
+export type RankedSnapshot = { rating: number; unread?: boolean; unreadResultIds?: string[]; queue: { challenge: string; joinedAt: number } | null; match: RankedMatch | null; history: RankedMatch[] };
 export type EvidencePhoto = { id: string; photo: string; challenge: string; code: string; slot: number; caption?: string; reason?: string };

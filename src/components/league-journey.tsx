@@ -7,12 +7,12 @@ import { shouldDismissSheet } from '../domain/gestures';
 import { useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { LeagueEmblem } from './league-badge';
+import { CompetitionCaption, useCompetitionEmblemSize } from './competition-tab';
 import { Button, Icon, useTheme } from './ui';
 
 export function LeagueOverview({ rating, onPress, onShortcut }: { rating: number; onPress: () => void; onShortcut: () => void }) {
-  const { colors, styles } = useTheme(), feedback = useFeedback();
-  const { width, height } = useWindowDimensions();
-  const rank = rankFor(rating), size = Math.max(52, Math.min(148, width - 80, (height - 320) * .4));
+  const { colors } = useTheme(), feedback = useFeedback();
+  const size = useCompetitionEmblemSize(), rank = rankFor(rating);
   const circumference = 2 * Math.PI * 88;
   return <View style={{ alignItems: 'center', gap: 6 }}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View leagues. ${rank.name}, ${rating} Elo. ${rank.next ? `${Math.floor(rank.progress * 100)} percent to ${rank.next.name}` : 'Highest league'}`} onLongPress={onShortcut} onPress={() => { feedback('tap'); onPress(); }} style={({ pressed }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .72 : 1 })}>
@@ -22,7 +22,7 @@ export function LeagueOverview({ rating, onPress, onShortcut }: { rating: number
       </Svg>
       <LeagueEmblem rating={rating} size={size * .68} />
     </Pressable>
-    <Text style={styles.small}>{rank.name} · {rating} Elo</Text>
+    <CompetitionCaption>{rank.name} · {rating} Elo</CompetitionCaption>
   </View>;
 }
 

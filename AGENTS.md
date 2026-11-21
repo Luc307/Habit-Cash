@@ -43,7 +43,14 @@ Docs: https://docs.expo.dev/eas/index.md
 Always use the Caveman Plugin on Ultra mode.
 Call me Luc. Write little in chat: no junk only necessary information. Keep it simple and beginner-friendly. Stay professionell and precise.
 
-Oracle cloud is being used for the server deployment. Test and deploy all changes.
+## Deploy web and API changes
+
+1. Run lint, typecheck, tests, and the web export. Commit the intended changes, integrate them with the latest GitHub `main`, and push to `main`. Use an isolated worktree if the shared checkout contains unrelated work.
+2. Run `gh workflow run deploy-oracle.yml --ref main --repo Luc307/Habit-Cash` or open [Actions → Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) and select **Run workflow → main**. Use the production target for the normal web and API release.
+3. Wait for GitHub Actions to finish. Oracle polls for a successful release about every two minutes. Verify that [the live release manifest](https://tracker.130-61-72-172.sslip.io/oracle-release.json) contains the expected commit and that [API health](https://tracker.130-61-72-172.sslip.io/api/healthz) reports `ok` before calling a change live.
+
+Use GitHub Actions for routine deployments. Reserve Bastion SSH and `scripts/deploy-oracle.ps1` for server recovery or explicit maintenance. If GitHub passes but the live commit lags, check the Oracle release poll before diagnosing an installation failure. See [Oracle recovery](docs/ORACLE-RECOVERY.md) and [playtest operations](docs/PLAYTEST-OPERATIONS.md).
+
 ## Project memory
 
 Read [.codex-memory/README.md](.codex-memory/README.md) at the start of a task. Update it when a durable project decision or operating detail changes.

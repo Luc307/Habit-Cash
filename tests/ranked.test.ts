@@ -120,6 +120,36 @@ test('three-player matchmaking is idempotent, separate from Community and expire
   } finally { f.service.db.close(); }
 });
 
+test('ranked result notices are independent of match notices and scoped to each result and player', async () => {
+  const f = await fixture();
+  try {
+    const [a, b, , stranger] = f.users;
+    const first = f.start();
+    assert.deepEqual(f.service.ranked.snapshot(a).unreadResultIds, []);
+    f.advance(first.reviewEndsAt - f.now());
+    assert.deepEqual(f.service.ranked.snapshot(a).unreadResultIds, [first.id]);
+    assert.deepEqual(f.service.ranked.snapshot(stranger).unreadResultIds, []);
+    const notice = f.service.db.prepare('SELECT created_at FROM ranked_result_notices WHERE user=? AND match=?').get(a, first.id);
+    assert.equal(notice?.created_at, first.reviewEndsAt);
+
+    const second = f.start();
+    f.command(a, '/ranked/seen', { match: second.id });
+    assert.equal(f.service.ranked.snapshot(a).unread, false);
+    assert.deepEqual(f.service.ranked.snapshot(a).unreadResultIds, [first.id]);
+
+    f.advance(second.reviewEndsAt - f.now());
+    assert.deepEqual(f.service.ranked.snapshot(a).unreadResultIds, [second.id, first.id]);
+    f.command(a, '/ranked/seen', { kind: 'result', match: first.id });
+    assert.deepEqual(f.service.ranked.snapshot(a).unreadResultIds, [second.id]);
+    assert.deepEqual(f.service.ranked.snapshot(b).unreadResultIds, [second.id, first.id]);
+
+    const third = f.start();
+    f.command(a, '/ranked/seen', { kind: 'result', match: third.id });
+    assert.equal(f.service.ranked.snapshot(a).unread, true);
+    assert.deepEqual(f.service.ranked.snapshot(a).unreadResultIds, [second.id]);
+  } finally { f.service.db.close(); }
+});
+
 test('ranked rounds end at the following Berlin midnight across 23-hour and 25-hour days', async () => {
   for (const [now, start, end, hours] of [
     ['2026-03-28T12:00:00Z', '2026-03-28T23:00:00.000Z', '2026-03-29T22:00:00.000Z', 23],

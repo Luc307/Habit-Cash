@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "decode-uri-component": "file:vendor/decode-uri-component",
     "expo": "~57.0.31",
     "expo-asset": "~57.0.20",
     "expo-audio": "~57.0.5",
@@ -35,10 +36,12 @@
     "react-native-view-shot": "5.1.0",
     "react-native-web": "~0.21.0",
     "react-native-worklets": "0.10.1",
-    "decode-uri-component": "file:vendor/decode-uri-component"
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "@types/web-push": "^3.6.4",
+    "esbuild": "^0.28.2",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~57.0.2",
     "typescript": "~6.0.3"
@@ -52,6 +55,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsc -p tsconfig.tests.json && node --test .test-build/tests/*.test.js",
     "server:build": "tsc -p tsconfig.server.json",
+    "server:bundle-push": "esbuild node_modules/web-push/src/index.js --bundle --platform=node --target=node24",
     "server:start": "node .server-build/server/index.js",
     "server": "npm run server:build && npm run server:start",
     "deploy:oracle": "powershell -ExecutionPolicy Bypass -File scripts/deploy-oracle.ps1"

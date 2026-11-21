@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Copy, Divider, Field, Screen, useTheme } from './ui';
+import { Pressable, Text, View, type ScrollView } from 'react-native';
+import { Button, Copy, Divider, Field, FieldError, Screen, useTheme } from './ui';
 import { CategoryIcon } from './action-card';
 import { DatePicker } from './date-picker';
 import { categoryChoices, categoryStyle } from '../domain/categories';
@@ -21,6 +21,8 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
   const { colors, styles } = useTheme();
   const { state, now, busy, act } = useStore();
   const saving = useRef(false);
+  const scroll = useRef<ScrollView>(null);
+  const scheduleTop = useRef(0);
   const initial = item?.versions.at(-1);
   const [title, setTitle] = useState(item?.title ?? '');
   const [kind, setKind] = useState<Item['kind']>(item?.kind ?? 'habit');
@@ -31,11 +33,15 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
   const [penalty, setPenalty] = useState(initial?.penalty ?? 5);
   const [quitDays, setQuitDays] = useState(String(initial?.quitDays ?? 7));
   const [quitReward, setQuitReward] = useState(initial?.reward ?? 10);
+  const [attempted, setAttempted] = useState(false);
   if (!state) return <Screen title="Create" back compact />;
   const today = dateAt(now, state.zone, boundaryFor(state));
   const leave = () => router.canGoBack() ? router.back() : router.replace('/habits');
+  const nameError = !title.trim() ? 'Enter a name.' : '';
+  const daysError = kind === 'habit' && !days.length ? 'Choose at least one day.' : '';
+  const durationError = kind === 'quit' && (!/^[0-9]{1,3}$/.test(quitDays) || Number(quitDays) < 1 || Number(quitDays) > 365) ? 'Enter a whole number from 1 to 365.' : '';
   const nameInput = { placeholder: 'Read 5 pages', value: title, onChangeText: setTitle, maxLength: 80, autoCapitalize: 'sentences' as const };
-  const name = <Field label="Name" {...nameInput} placeholder={kind === 'quit' ? 'Smoking' : nameInput.placeholder} />;
+  const name = <Field label="Name" {...nameInput} placeholder={kind === 'quit' ? 'Smoking' : nameInput.placeholder} error={attempted ? nameError : ''} />;
   const categoryField = <View style={{ gap: 12 }}>
     <Text style={styles.subheading}>Category</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -57,7 +63,7 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     <Button key={value} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }} selected={kind === value} onPress={() => setKind(value)}>{kinds[value]}</Button>
   )}</View>;
   const schedule = kind === 'task' ? <DatePicker value={due} today={today} onChange={setDue} /> : kind === 'quit'
-    ? <Field label="Duration in days (1–365)" labelStyle={styles.subheading} value={quitDays} onChangeText={setQuitDays} keyboardType="number-pad" maxLength={3} />
+    ? <Field label="Duration in days (1–365)" labelStyle={styles.subheading} value={quitDays} onChangeText={setQuitDays} keyboardType="number-pad" maxLength={3} error={attempted ? durationError : ''} />
     : <View style={{ gap: 12 }}>
       <Text style={styles.subheading}>On these days</Text>
       <View style={{ flexDirection: 'row', gap: 4 }}>{weekdays.map((day, index) => {
@@ -66,6 +72,7 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
         return <Button key={day} label={day} selected={selected} onPress={() => setDays(selected ? days.filter(saved => saved !== value) : [...days, value])}
           style={{ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 0, alignItems: 'center' }}>{day[0]}</Button>;
       })}</View>
+      {attempted && <FieldError>{daysError}</FieldError>}
     </View>;
   const quit = kind === 'quit';
   const customQuitStake = quit && !stakes.some(({ percent }) => percent === penalty && percent * 2 === quitReward);
@@ -84,9 +91,13 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     })}</View>
     {customQuitStake && <Copy small>Current: −{penalty}% / +{quitReward}%. Choose an option to change it.</Copy>}
   </View>;
-  const validSchedule = kind === 'habit' ? days.length > 0 : !quit || /^[0-9]{1,3}$/.test(quitDays) && Number(quitDays) >= 1 && Number(quitDays) <= 365;
   const save = async () => {
     if (saving.current) return;
+    setAttempted(true);
+    if (nameError || daysError || durationError) {
+      scroll.current?.scrollTo({ y: nameError ? 0 : scheduleTop.current });
+      return;
+    }
     saving.current = true;
     const saved = await act((s, at) => {
       saveItem(s, { id: item?.id, title, kind, category, days: quit ? everyDay : days, due: kind === 'task' ? due || null : null, reward: kind === 'quit' ? quitReward : reward, ...(kind === 'quit' ? { quitDays: Number(quitDays), penalty } : {}) }, at);
@@ -98,9 +109,11 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     saving.current = false;
     if (saved) leave();
   };
-  return <Screen back compact title={item ? 'Edit' : 'Create'}>
-    {name}<Divider />{categoryField}<Divider />{type}{schedule}<Divider />{stock}
-    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}><Button style={{ flex: 1, alignItems: 'center' }} disabled={busy || !title.trim() || !validSchedule} onPress={save}>{item ? 'Save' : 'Create'}</Button>
+  return <Screen back compact title={item ? 'Edit' : 'Create'} scrollRef={scroll}>
+    {name}<Divider />{categoryField}<Divider />{type}
+    <View onLayout={event => { scheduleTop.current = event.nativeEvent.layout.y; }}>{schedule}</View>
+    <Divider />{stock}
+    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}><Button style={{ flex: 1, alignItems: 'center' }} disabled={busy} onPress={save}>{item ? 'Save' : 'Create'}</Button>
     {item && <Button textColor={colors.danger} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} disabled={busy} onPress={async () => { if (await act((s, at) => deleteItem(s, item.id, at))) leave(); }}>Delete</Button>}</View>
   </Screen>;
 }

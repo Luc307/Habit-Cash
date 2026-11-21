@@ -4,6 +4,8 @@ export const analyticsNames = [
   'objective_step_name', 'objective_step_type', 'objective_step_category', 'objective_step_schedule', 'objective_step_impact',
   'objective_editor_open', 'objective_created', 'check_in_saved',
   'action_rejected', 'local_save_failed', 'local_load_failed',
+  'community_open', 'community_created', 'community_joined', 'community_started',
+  'competitive_open', 'ranked_queued', 'ranked_evidence_saved', 'multiplayer_action_failed',
 ] as const;
 export type AnalyticsName = typeof analyticsNames[number];
 export type AnalyticsEvent = {

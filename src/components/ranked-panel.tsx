@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -36,7 +36,7 @@ async function preparePhoto(asset: ImagePickerAsset) {
   } finally { context.release(); }
 }
 
-export function RankedPanel() {
+export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatch?: string; requestedResult?: string }) {
   const { styles, colors } = useTheme(), account = useCompetitive(), { state, update, act: saveObjective } = useStore();
   const ranked = useRanked();
   const [testSnapshot, setTestSnapshot] = useState<RankedSnapshot | null>(null);
@@ -44,6 +44,8 @@ export function RankedPanel() {
   const [testCompletions, setTestCompletions] = useState<Completion[]>([]);
   const [testPhotos, setTestPhotos] = useState<Record<string, string>>({});
   const [testResultDismissed, setTestResultDismissed] = useState(false);
+  const [openedResult, setOpenedResult] = useState<{ match: RankedMatch; rating: ReturnType<typeof rankedResultRating> } | null>(null);
+  const [closedLink, setClosedLink] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const snapshot = testSnapshot ?? ranked.snapshot;
@@ -68,16 +70,50 @@ export function RankedPanel() {
     return () => clearInterval(timer);
   }, []));
   const match = snapshot?.match, me = match?.players.find(player => player.id === owner);
-  const result = pendingRankedResult(snapshot, testSnapshot ? testResultDismissed ? ['ranked:private-test'] : [] : state?.competitive?.dismissedResults);
-  const matchOpen = dialog === 'match';
-  useDeveloperShortcut(openTools, !!snapshot && !journey && !dialog && !result);
+  const dismissed = testSnapshot ? testResultDismissed ? ['ranked:private-test'] : [] : state?.competitive?.dismissedResults;
+  const matchLinked = !testSnapshot && requestedMatch === match?.id && !!match;
+  const linkedResult = !testSnapshot && requestedResult !== closedLink && snapshot?.history.find(result => result.id === requestedResult && result.status === 'finished');
+  const unreadResult = !testSnapshot && snapshot?.history.find(result => ranked.unreadResultIds.includes(result.id));
+  const candidate = linkedResult || (!matchLinked && (unreadResult || pendingRankedResult(snapshot, dismissed))) || null;
+  const presentation = openedResult ?? (snapshot && owner && candidate
+    ? { match: candidate, rating: rankedResultRating(snapshot, owner, !!testSnapshot, candidate.id) }
+    : null);
+  const result = presentation?.match;
+  const { markSeen, unreadMatchId } = ranked;
+  const shownResultId = openedResult?.match.id;
+  const shownResultIsUnread = !!shownResultId && ranked.unreadResultIds.includes(shownResultId);
+  const matchOpen = dialog === 'match' || matchLinked;
+  useEffect(() => {
+    if (!focused || !matchOpen || testSnapshot || result || !unreadMatchId || match?.id !== unreadMatchId) return;
+    const acknowledge = () => { if (AppState.currentState === 'active') markSeen('match', unreadMatchId); };
+    acknowledge();
+    const foreground = AppState.addEventListener('change', acknowledge);
+    return () => foreground.remove();
+  }, [focused, matchOpen, testSnapshot, result, match?.id, unreadMatchId, markSeen]);
+  useEffect(() => {
+    if (!focused || testSnapshot || !shownResultId || !shownResultIsUnread || result?.id !== shownResultId) return;
+    const acknowledge = () => { if (AppState.currentState === 'active') markSeen('result', shownResultId); };
+    acknowledge();
+    const foreground = AppState.addEventListener('change', acknowledge);
+    return () => foreground.remove();
+  }, [focused, testSnapshot, result?.id, shownResultId, shownResultIsUnread, markSeen]);
+  const showResult = () => { if (!openedResult) setOpenedResult(presentation); };
+  useDeveloperShortcut(openTools, !!snapshot && !journey && !dialog && !matchOpen && !result);
   const exitResult = async () => {
     if (!result || !owner) return false;
-    if (testSnapshot) { setTestResultDismissed(true); return true; }
-    return update(s => {
+    if (testSnapshot) { setTestResultDismissed(true); setOpenedResult(null); return true; }
+    const saved = await update(s => {
       if (s.competitive?.account !== owner) return;
       s.competitive.dismissedResults = [...new Set([...(s.competitive.dismissedResults ?? []), `ranked:${result.id}`])];
     });
+    if (saved) {
+      if (requestedResult === result.id) {
+        setClosedLink(result.id);
+        router.setParams({ result: undefined });
+      }
+      setOpenedResult(null);
+    }
+    return saved;
   };
   const disabled = ranked.busy || processing || account.offline || !account.ready;
   const objectiveState = state && testSnapshot?.match ? rankedTestState(state, testSnapshot.match, testCompletions) : state;
@@ -164,13 +200,14 @@ export function RankedPanel() {
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
       </View>}
-      <Button disabled={!match && (disabled || !!testSnapshot)} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight }} onPress={() => {
+      <Button disabled={!match && (disabled || !!testSnapshot)} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!match && !snapshot.queue && { minHeight: 78 }) }} onPress={() => {
         if (match) { setDialog('match'); return; }
         if (!snapshot.queue) void ranked.enableNotifications();
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
       }}>{match ? 'View match' : snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
     </CompetitionTab>
-    {matchOpen && match && !result && <CompetitionDialog title="Ranked match" onClose={() => { setDialog(null); setSelected(null); setDraft(null); }}>
+    {matchOpen && match && !result && <CompetitionDialog title="Ranked match" onClose={() => { if (matchLinked) router.replace('/competitive'); setDialog(null); setSelected(null); setDraft(null); }}>
+      {matchLinked && unreadResult && <Button quiet onPress={() => router.setParams({ result: unreadResult.id })}>Results ready</Button>}
       {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
       {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
       {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
@@ -219,8 +256,8 @@ export function RankedPanel() {
     {dialog === 'tools' && !result && <CompetitionDialog title="Ranked test tools" onClose={() => setDialog(null)}>
       <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
     </CompetitionDialog>}
-    {focused && result && owner && <Modal visible presentationStyle="fullScreen" animationType="none" onRequestClose={() => { void exitResult(); }}>
-      <CompetitionCutscene key={result.id} community={rankedCommunity(result, result.reviewEndsAt)} userId={owner} effects={[]} rating={rankedResultRating(snapshot, owner, !!testSnapshot)} eloChanges={Object.fromEntries(result.players.map(player => [player.id, player.change ?? 0]))} onFinish={exitResult}>
+    {focused && presentation && result && owner && <Modal key={result.id} visible presentationStyle="fullScreen" animationType="none" onShow={showResult} onRequestClose={() => { void exitResult(); }}>
+      <CompetitionCutscene community={rankedCommunity(result, result.reviewEndsAt)} userId={owner} effects={[]} rating={presentation.rating} eloChanges={Object.fromEntries(result.players.map(player => [player.id, player.change ?? 0]))} onFinish={exitResult}>
         <CompetitiveChart community={rankedCommunity(result, result.reviewEndsAt)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />
       </CompetitionCutscene>
     </Modal>}

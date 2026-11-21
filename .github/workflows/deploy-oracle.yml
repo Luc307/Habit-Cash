@@ -2,6 +2,12 @@ name: Deploy to Oracle
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Release to publish
+        type: choice
+        options: [production, playtest]
+        default: production
 
 permissions:
   contents: read
@@ -11,4 +17,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/checks.yml
     with:
-      package-oracle-release: true
+      package-oracle-release: ${{ inputs.target != 'playtest' }}
+      package-playtest-release: ${{ inputs.target == 'playtest' }}
+      bootstrap-playtest: ${{ inputs.target == 'playtest' }}
