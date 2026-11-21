@@ -1,0 +1,126 @@
+import { forwardRef, useCallback, useContext, useEffect, useState, type ComponentProps } from 'react';
+import { Animated, AppState, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { useStore } from '../data/store';
+import { useTheme } from './theme';
+import { checkInSettleMs, useReducedMotion } from './motion';
+import { OpeningVisible } from './session-intro';
+import type { ProgressCelebration as Celebration } from '../domain/progress-celebration';
+
+const AnimatedPath = Animated.createAnimatedComponent(forwardRef<Path, ComponentProps<typeof Path> & { collapsable?: boolean }>(function ScenePath(props, ref) {
+  const clean = { ...props }; delete clean.collapsable;
+  return <Path ref={ref} {...clean} />;
+}));
+const rise = 'M22 150L67 137L96 145L135 103L163 114L202 65L228 76L278 28';
+
+export function ProgressCelebration() {
+  const { state, celebration: earned, dismissCelebration: dismissEarned } = useStore();
+  const [preview, setPreview] = useState<Celebration | null>(null);
+  const celebration = preview ?? earned;
+  const quit = celebration?.kind === 'quit';
+  const gain = celebration?.kind === 'quit' ? `+${celebration.rewardPercent}%` : '';
+  const dismissCelebration = useCallback(() => {
+    if (preview) setPreview(null);
+    else dismissEarned();
+  }, [preview, dismissEarned]);
+  const opening = useContext(OpeningVisible);
+  const reduced = useReducedMotion();
+  const { colors } = useTheme();
+  const [time] = useState(() => new Animated.Value(0));
+  const [settled, setSettled] = useState<Celebration | null>(null);
+  const ready = !opening && state?.tourCompleted === true;
+  const visible = ready && !!celebration && (!!preview || reduced || celebration.kind !== 'perfect' || settled === earned);
+
+  useEffect(() => {
+    if (!ready || !earned || earned.kind !== 'perfect' || reduced || settled === earned) return;
+    const timer = setTimeout(() => setSettled(earned), checkInSettleMs);
+    const subscription = AppState.addEventListener('change', value => {
+      if (value !== 'active') dismissEarned();
+    });
+    return () => { clearTimeout(timer); subscription.remove(); };
+  }, [ready, earned, reduced, settled, dismissEarned]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || opening || !state?.tourCompleted || celebration) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'c' && key !== 'q') return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"], [role="dialog"]'))) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      // Preview stays in component memory: no check-ins or daily claim are saved.
+      const quitItem = state.items.find(item => item.kind === 'quit' && !item.deleted);
+      setPreview(key === 'c'
+        ? { kind: 'perfect', title: 'Perfect day.', detail: 'Everything planned, checked off. Nicely done.' }
+        : { kind: 'quit', title: 'Quit complete.', detail: quitItem?.title ?? 'Smoking', rewardPercent: quitItem?.versions.at(-1)?.reward ?? 5 });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [opening, state, celebration]);
+  useEffect(() => {
+    if (!visible) return;
+    time.setValue(0);
+    // Keep the existing entrance pace; Perfect day gets 300 ms more to settle.
+    const duration = reduced ? 1800 : 2600;
+    const animation = Animated.sequence([
+      Animated.timing(time, { toValue: .85, duration: duration * .85, easing: Easing.linear, useNativeDriver: false, isInteraction: false }),
+      Animated.delay(quit ? 0 : 300),
+      Animated.timing(time, { toValue: 1, duration: duration * .15, easing: Easing.linear, useNativeDriver: false, isInteraction: false }),
+    ]);
+    animation.start(({ finished }) => { if (finished) dismissCelebration(); });
+    const subscription = AppState.addEventListener('change', value => { if (value !== 'active') dismissCelebration(); });
+    return () => { animation.stop(); subscription.remove(); };
+  }, [visible, time, reduced, quit, dismissCelebration]);
+  const interpolate = (inputRange: number[], outputRange: number[]) => time.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
+  return <Modal transparent visible={visible} animationType="none" statusBarTranslucent onRequestClose={dismissCelebration}>
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: interpolate([0, .08, .85, 1], [0, .98, .98, 0]) }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${celebration?.title} ${celebration?.detail} ${gain} Dismiss celebration`} onPress={dismissCelebration} style={styles.stage}>
+        <View style={styles.composition}>
+          {quit ? <View pointerEvents="none" style={{ height: 190, alignItems: 'center', justifyContent: 'center' }}>
+            {[-1, 1].map(side => <Animated.View key={side} style={{ position: 'absolute', opacity: reduced ? 1 : interpolate([0, .1, .4, .65], [0, 1, 1, .3]), transform: [
+              { translateX: reduced ? side * 44 : interpolate([0, .2, .43, .6], [17, 17, 43, 44].map(value => side * value)) },
+              { translateY: reduced ? side * -22 : interpolate([0, .2, .43, .6], [-9, -9, -21, -22].map(value => side * value)) },
+            ] }}>
+              <Svg width={96} height={128} viewBox="0 0 96 128" accessible={false}>
+                <Rect x={24} y={16} width={48} height={96} rx={24} rotation={35} origin="48, 64" fill="none" stroke={colors.accent} strokeWidth={7} />
+              </Svg>
+            </Animated.View>)}
+            <Animated.View style={{ opacity: reduced ? 1 : interpolate([.2, .32, .48, .65], [0, 1, 1, 0]), transform: [{ scale: reduced ? 1 : interpolate([.2, .48], [.5, 1.15]) }] }}>
+              <Svg width={64} height={64} viewBox="0 0 64 64" accessible={false}>
+                <Path d="M32 12V22M32 42V52M12 32H22M42 32H52" stroke={colors.goal} strokeWidth={3} strokeLinecap="round" />
+              </Svg>
+            </Animated.View>
+          </View> : <>
+          <Animated.View pointerEvents="none" style={{ opacity: reduced ? 1 : interpolate([0, .08, .25, .48], [0, 1, 1, .2]), transform: [{ translateY: reduced ? 0 : interpolate([0, .35], [16, 0]) }] }}>
+            <Svg width="100%" height={190} viewBox="0 0 300 180" accessible={false}>
+              <Path d={rise} stroke={colors.accent} strokeWidth={18} opacity={.07} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <AnimatedPath d={rise} stroke={colors.accent} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="370 370" strokeDashoffset={reduced ? 0 : interpolate([.06, .38], [370, 0])} />
+              <Circle cx={278} cy={28} r={5} fill={colors.goal} />
+            </Svg>
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[styles.seal, { opacity: reduced ? 1 : interpolate([.26, .42], [0, 1]), transform: [{ scale: reduced ? 1 : interpolate([.26, .45, .56], [.8, 1.04, 1]) }] }]}>
+            <Svg width={112} height={112} viewBox="0 0 112 112" accessible={false}>
+              <Circle cx={56} cy={56} r={49} fill={colors.surface} stroke={colors.divider} strokeWidth={1} />
+              <AnimatedPath d="M34 57L49 72L79 40" fill="none" stroke={colors.accent} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="68 68" strokeDashoffset={reduced ? 0 : interpolate([.36, .55], [68, 0])} />
+            </Svg>
+          </Animated.View>
+          </>}
+          <Animated.View style={{ gap: 12, opacity: reduced ? 1 : interpolate([.33, .48], [0, 1]), transform: [{ translateY: reduced ? 0 : interpolate([.33, .52], [12, 0]) }] }}>
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{celebration?.title}</Text>
+            <Text style={[styles.detail, { color: quit ? colors.text : colors.secondary }, quit && { fontSize: 22, lineHeight: 30, fontWeight: '600' }]}>{celebration?.detail}</Text>
+            {quit && <Text style={[styles.detail, { color: colors.goal, fontWeight: '700' }]}>{gain}</Text>}
+          </Animated.View>
+        </View>
+      </Pressable>
+    </Animated.View>
+  </Modal>;
+}
+
+const styles = StyleSheet.create({
+  stage: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28 },
+  composition: { width: '100%', maxWidth: 360, paddingBottom: 24 },
+  seal: { position: 'absolute', top: 34, alignSelf: 'center', boxShadow: '0 12px 26px #00000014', borderRadius: 56 },
+  title: { fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: -1.2, textAlign: 'center' },
+  detail: { fontSize: 16, lineHeight: 24, textAlign: 'center' },
+});
