@@ -32,8 +32,6 @@ function AppExperience() {
   useEffect(() => { if (!previewingPlaytest) return startAnalytics(); }, [previewingPlaytest]);
   useEffect(() => {
     if (pathname === '/editor' && analytics.status === 'on') recordAnalytics('objective_editor_open');
-    if (isPlaytest && analytics.status === 'on' && ['/community', '/communities'].includes(pathname)) recordAnalytics('community_open');
-    if (isPlaytest && analytics.status === 'on' && pathname === '/competitive') recordAnalytics('competitive_open');
   }, [pathname, analytics.status]);
   const introPreview = pathname === '/intro-preview' || pathname === '/introduction-preview';
   const showIntro = !['/playtest-feedback', '/playtest-preview'].includes(pathname) && shouldShowIntroOnRoute(Platform.OS, pathname);

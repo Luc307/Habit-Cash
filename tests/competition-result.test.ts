@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { competitionImpact, competitionOutcome, competitionPlacement, liveCompetitionResult, pendingCompetitionResult } from '../src/domain/competition-result';
 import { communityPlacementPercent } from '../src/domain/competitive';
+import { preferredCompetitionMode } from '../src/domain/competition-mode';
+import type { RankedSnapshot } from '../src/domain/ranked';
 import type { Community, CompetitiveLocal, Player } from '../src/domain/competitive';
 
 const player = (id: string, rank: number | null, left = false): Player => ({
@@ -89,4 +91,15 @@ test('no-winner rounds still display placements without granting a winner', () =
   assert.match(competitionOutcome(community, 'you'), /No winner/);
   assert.equal(competitionImpact(community, 'you', []).amount, 0);
   assert.equal(competitionPlacement({ ...community, status: 'lobby', startsAt: null }, remaining), null);
+});
+test('Compete opens the live round, ahead of a queue or an upcoming ranked lobby', () => {
+  const now = 1000;
+  const activeRound = { status: 'active' } as Community;
+  const communityLobby = { status: 'lobby' } as Community;
+  const ranked = { match: { status: 'active', startsAt: 2000 } } as RankedSnapshot;
+  assert.equal(preferredCompetitionMode(undefined, null, now), 'community');
+  assert.equal(preferredCompetitionMode(activeRound, { queue: { challenge: 'habits', joinedAt: 0 } } as RankedSnapshot, now), 'community');
+  assert.equal(preferredCompetitionMode(communityLobby, ranked, now), 'ranked');
+  assert.equal(preferredCompetitionMode(activeRound, ranked, now), 'community');
+  assert.equal(preferredCompetitionMode(activeRound, ranked, 3000), 'ranked');
 });

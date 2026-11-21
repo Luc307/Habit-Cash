@@ -19,7 +19,7 @@ export default function CommunityForm() {
     setSubmitError('');
     await account.perform(path, body, setSubmitError);
   };
-  if (state?.competitive?.snapshot?.community || (action !== 'create' && action !== 'join')) return <Redirect href="/communities" />;
+  if (state?.competitive?.snapshot?.community || (action !== 'create' && action !== 'join')) return <Redirect href={{ pathname: '/compete', params: { mode: 'community' } }} />;
   return <Screen back title={action === 'create' ? 'Create a community' : 'Join community'}>
     {action === 'create' ? <>
       <Field label="Name" maxLength={40} value={name} onChangeText={setName} />

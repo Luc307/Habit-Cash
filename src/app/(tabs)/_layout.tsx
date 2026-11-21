@@ -60,7 +60,7 @@ function GlassTabs({ state, navigation, scrollX }: TabController & { scrollX: An
             feedback('tap');
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (event.defaultPrevented) return;
-            if (!selected) navigation.navigate(route.name, route.params);
+            if (!selected) navigation.navigate(route.name, route.name === 'compete' ? undefined : route.params);
           }}
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 60, borderRadius: 31, justifyContent: 'center', alignItems: 'center', gap: 5, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', opacity: pressed ? .75 : 1, overflow: 'hidden' })}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import { rankedCommunity, rankedObjectives } from '../domain/ranked-progress';
 import { complete, done, versionAt, type Completion } from '../domain/model';
 import { CategoryIcon } from './action-card';
 import { readableColor } from './color';
-import { Button, Copy, Divider, Icon, useTheme } from './ui';
+import { Button, Copy, Divider, Icon, Screen, useTheme } from './ui';
 import { LeagueBadge } from './league-badge';
 import { LeagueJourney, LeagueOverview } from './league-journey';
 import { CompetitiveChart } from './competitive-chart';
@@ -36,7 +36,7 @@ async function preparePhoto(asset: ImagePickerAsset) {
   } finally { context.release(); }
 }
 
-export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatch?: string; requestedResult?: string }) {
+export function RankedPanel({ switcher, requestedResult, back }: { switcher: ReactNode; requestedResult?: string; back?: boolean }) {
   const { styles, colors } = useTheme(), account = useCompetitive(), { state, update, act: saveObjective } = useStore();
   const ranked = useRanked();
   const [testSnapshot, setTestSnapshot] = useState<RankedSnapshot | null>(null);
@@ -50,7 +50,7 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const snapshot = testSnapshot ?? ranked.snapshot;
   const [journey, setJourney] = useState(false);
-  const [dialog, setDialog] = useState<'match' | 'tools' | null>(null);
+  const [dialog, setDialog] = useState<'tools' | null>(null);
   const openTools = useCallback(() => setDialog('tools'), []);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ match: string; slot: number; completion?: string; item?: string; date?: string; caption: string; photo: string } | null>(null);
@@ -71,10 +71,10 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
   }, []));
   const match = snapshot?.match, me = match?.players.find(player => player.id === owner);
   const dismissed = testSnapshot ? testResultDismissed ? ['ranked:private-test'] : [] : state?.competitive?.dismissedResults;
-  const matchLinked = !testSnapshot && requestedMatch === match?.id && !!match;
   const linkedResult = !testSnapshot && requestedResult !== closedLink && snapshot?.history.find(result => result.id === requestedResult && result.status === 'finished');
   const unreadResult = !testSnapshot && snapshot?.history.find(result => ranked.unreadResultIds.includes(result.id));
-  const candidate = linkedResult || (!matchLinked && (unreadResult || pendingRankedResult(snapshot, dismissed))) || null;
+  const waitingResult = unreadResult ?? pendingRankedResult(snapshot, dismissed);
+  const candidate = linkedResult || (!match && waitingResult) || null;
   const presentation = openedResult ?? (snapshot && owner && candidate
     ? { match: candidate, rating: rankedResultRating(snapshot, owner, !!testSnapshot, candidate.id) }
     : null);
@@ -82,7 +82,7 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
   const { markSeen, unreadMatchId } = ranked;
   const shownResultId = openedResult?.match.id;
   const shownResultIsUnread = !!shownResultId && ranked.unreadResultIds.includes(shownResultId);
-  const matchOpen = dialog === 'match' || matchLinked;
+  const matchOpen = !!match;
   useEffect(() => {
     if (!focused || !matchOpen || testSnapshot || result || !unreadMatchId || match?.id !== unreadMatchId) return;
     const acknowledge = () => { if (AppState.currentState === 'active') markSeen('match', unreadMatchId); };
@@ -98,7 +98,7 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
     return () => foreground.remove();
   }, [focused, testSnapshot, result?.id, shownResultId, shownResultIsUnread, markSeen]);
   const showResult = () => { if (!openedResult) setOpenedResult(presentation); };
-  useDeveloperShortcut(openTools, !!snapshot && !journey && !dialog && !matchOpen && !result);
+  useDeveloperShortcut(openTools, !!snapshot && !journey && !dialog && !selected && !result);
   const exitResult = async () => {
     if (!result || !owner) return false;
     if (testSnapshot) { setTestResultDismissed(true); setOpenedResult(null); return true; }
@@ -187,27 +187,27 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
     finally { uploadLock.current = false; setProcessing(false); }
   };
   const emblem = <CompetitionEmblem name="Competitive" onShortcut={snapshot ? openTools : undefined} />;
-  if (!snapshot) return <CompetitionTab title="Ranked" emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
+  if (!snapshot) return <CompetitionTab title="Compete" switcher={switcher} back={back} emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
     {ranked.error ? <Button onPress={() => { void ranked.refresh(); }}>Retry</Button> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}
   </CompetitionTab>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
-  const matchStatus = lobby && match ? `Starts in ${countdown(match.startsAt - now)}` : match?.status === 'review' ? 'Evidence review' : 'Match in progress';
-  const summary = match ? (testSnapshot ? `Test match · ${matchStatus}` : matchStatus) : testSnapshot ? 'Test mode' : snapshot.queue ? 'We’ll notify you when opponents are found.' : 'Three players per ranked match';
+  const summary = testSnapshot ? 'Test mode' : snapshot.queue ? 'We’ll notify you when opponents are found.' : 'Three players per ranked match';
   return <>
-    <CompetitionTab title="Ranked" summary={summary}
-      emblem={match ? emblem : <LeagueOverview rating={snapshot.rating} onShortcut={openTools} onPress={() => setJourney(true)} />}>
+    {!match && <CompetitionTab title="Compete" switcher={switcher} back={back} summary={summary}
+      emblem={<LeagueOverview rating={snapshot.rating} onShortcut={openTools} onPress={() => setJourney(true)} />}>
       {ranked.error ? <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
       </View> : null}
-      <Button disabled={!match && (disabled || !!testSnapshot)} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!match && !snapshot.queue && { minHeight: 78 }) }} onPress={() => {
-        if (match) { setDialog('match'); return; }
+      <Button disabled={disabled || !!testSnapshot} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!snapshot.queue && { minHeight: 78 }) }} onPress={() => {
         if (!snapshot.queue) void ranked.enableNotifications();
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
-      }}>{match ? 'View match' : snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
-    </CompetitionTab>
-    {matchOpen && match && !result && <CompetitionDialog title="Ranked match" onClose={() => { if (matchLinked) router.replace('/competitive'); setDialog(null); setSelected(null); setDraft(null); }}>
-      {matchLinked && unreadResult && <Button quiet onPress={() => router.setParams({ result: unreadResult.id })}>Results ready</Button>}
+      }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
+    </CompetitionTab>}
+    {match && <Screen title="Compete" back={back} showAccount={!back}>
+      {switcher}
+      {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
+      <Text accessibilityRole="header" style={styles.subheading}>{testSnapshot ? 'Ranked test match' : 'Ranked match'}</Text>
       {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
       {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
       {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
@@ -228,7 +228,7 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
       <Divider tight />
       <Text accessibilityRole="header" style={styles.subheading}>Your objectives</Text>
       <Copy small>Photos earn competition progress and share the objective name with both opponents. Uploading also completes an unchecked objective.</Copy>
-      {!objectives.length && <Copy small>Add a habit or task on the Habits page to see objectives here.</Copy>}
+      {!objectives.length && <Copy small>Add a habit or task in Plan to see objectives here.</Copy>}
       {objectives.map(({ key, date, item, completion, blocked }) => {
         const evidence = completion && match.evidence.find(e => e.user === owner && e.completion === completion.id);
         const version = versionAt(item.versions, date);
@@ -252,7 +252,7 @@ export function RankedPanel({ requestedMatch, requestedResult }: { requestedMatc
       {feed.slice(0, feedCount).map(evidence => <EvidencePost key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} match={match} owner={owner} disabled={disabled || !!me?.left || now >= match.reviewEndsAt} onFlag={() => { void act('/ranked/vote', { evidence: evidence.id, valid: !!evidence.flagged }); }} />)}
       {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
       </>}
-    </CompetitionDialog>}
+    </Screen>}
     {dialog === 'tools' && !result && <CompetitionDialog title="Ranked test tools" onClose={() => setDialog(null)}>
       <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
     </CompetitionDialog>}

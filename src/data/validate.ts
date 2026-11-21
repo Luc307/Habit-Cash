@@ -2,6 +2,7 @@ import { validProfilePicture } from '../domain/profile-picture';
 import { CATEGORIES, AVAILABLE_CATEGORY_COLORS } from '../domain/categories';
 import { AXES, boundaryFor, validPercent, dateAt, dayStart, addDays, validDate, versionAt, type State } from '../domain/model';
 import { GOALS, stockGoalRuns } from '../domain/goals';
+import { PERSONAL_GOAL_MAX_LENGTH, validEuroProgress, type PersonalGoal } from '../domain/personal-stock-goal';
 
 export function parseBackup(text: string): State {
   if (text.length > 20_000_000) throw Error('Backup exceeds 20 MB.');
@@ -27,6 +28,16 @@ export function parseBackup(text: string): State {
   for (const i of s.items) if (!['habit', 'task', 'quit'].includes(i.kind) || !string(i.title) || !i.title.trim() || i.title.length > 80 || !time(i.created) || (i.deleted !== undefined && typeof i.deleted !== 'boolean') || (i.due !== null && !validDate(i.due)) || !versions(i.versions, v => categoryIds.has(v.category) && !!versionAt(s.categories.find((c: any) => c.id === v.category).versions, v.from) && (v.due === undefined || v.due === null || validDate(v.due)) && (v.kind === undefined || ['habit', 'task', 'quit'].includes(v.kind)) && (v.reward === undefined || ((v.kind ?? i.kind) === 'quit' ? validPercent(v.reward) : [5, 12, 20].includes(v.reward))) && (v.penalty === undefined || validPercent(v.penalty)) && (v.quitDays === undefined || Number.isInteger(v.quitDays) && v.quitDays >= 1 && v.quitDays <= 365) && (v.quitFrom === undefined || validDate(v.quitFrom)) && (v.color === undefined || AVAILABLE_CATEGORY_COLORS.includes(v.color)) && typeof v.archived === 'boolean' && Array.isArray(v.days) && v.days.every((d: number) => Number.isInteger(d) && d >= 0 && d < 7) && ((v.kind ?? i.kind) === 'task' || v.days.length > 0))) fail();
   if (s.items.filter((i: any) => i.kind === 'habit' && !i.deleted && !i.versions.at(-1).archived).length > 10) fail();
   const itemIds = new Set(s.items.map((i: any) => i.id));
+  let personalGoal: PersonalGoal | undefined;
+  if (s.personalGoal !== undefined) {
+    const goal = s.personalGoal;
+    if (!goal || !string(goal.title) || !goal.title.trim() || goal.title.length > PERSONAL_GOAL_MAX_LENGTH
+      || !Array.isArray(goal.habits) || goal.habits.length > 10 || new Set(goal.habits).size !== goal.habits.length
+      || goal.habits.some((id: unknown) => !itemIds.has(id))
+      || (goal.euro !== undefined && !validEuroProgress(goal.euro))) fail();
+    personalGoal = { title: goal.title.trim(), habits: goal.habits };
+    if (validEuroProgress(goal.euro)) personalGoal.euro = { target: goal.euro.target, current: goal.euro.current };
+  }
   let previousEnd = 0;
   for (const r of s.runs) {
     if (!time(r.start) || r.start > s.lastSeen || r.start < previousEnd || (r.ended !== null && (!time(r.ended) || r.ended < r.start || r.ended > s.lastSeen)) || r.zone !== s.zone || !r.rules || r.rules.initial !== 100 || !(r.rules.version === 1 && r.rules.hourly === .5 && r.rules.gain === 6 && r.rules.cap === 24 || [2, 3, 4].includes(r.rules.version) && r.rules.hourly === .01 && r.rules.gain === 5 && r.rules.cap === 0) || (r.upgradedAt !== undefined && (!time(r.upgradedAt) || r.upgradedAt < r.start || r.upgradedAt > s.lastSeen))) fail();
@@ -92,5 +103,5 @@ export function parseBackup(text: string): State {
   if (s.chartTheme !== undefined && !GOALS.some(goal => goal.value === s.chartTheme)) fail();
   if (s.title !== undefined && !GOALS.some(goal => goal.title === s.title)) fail();
   // Whitelist persisted user data: imported purchase/consent flags never enter the app.
-  return { ...(s.dayBoundaryFrom !== undefined ? { dayBoundaryFrom: s.dayBoundaryFrom } : {}), ...(s.midnightFrom !== undefined ? { midnightFrom: s.midnightFrom } : {}), ...(s.profilePicture ? { profilePicture: s.profilePicture } : {}), ...(s.title ? { title: s.title } : {}), ...(s.chartTheme !== undefined ? { chartTheme: s.chartTheme } : {}), ...(s.milestoneRewards ? { milestoneRewards: s.milestoneRewards } : {}), schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { ...(s.preferences?.appearance !== undefined ? { appearance: s.preferences.appearance } : {}), habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all', ...(s.preferences?.sounds !== undefined ? { sounds: s.preferences.sounds } : {}), ...(s.preferences?.haptics !== undefined ? { haptics: s.preferences.haptics } : {}), ...(s.preferences?.categoryColors ? { categoryColors: s.preferences.categoryColors } : {}) } };
+  return { ...(personalGoal ? { personalGoal } : {}), ...(s.dayBoundaryFrom !== undefined ? { dayBoundaryFrom: s.dayBoundaryFrom } : {}), ...(s.midnightFrom !== undefined ? { midnightFrom: s.midnightFrom } : {}), ...(s.profilePicture ? { profilePicture: s.profilePicture } : {}), ...(s.title ? { title: s.title } : {}), ...(s.chartTheme !== undefined ? { chartTheme: s.chartTheme } : {}), ...(s.milestoneRewards ? { milestoneRewards: s.milestoneRewards } : {}), schema: 1, lastSeen: s.lastSeen, zone: s.zone, onboarded: s.onboarded, categories: s.categories, items: s.items, plans: s.plans, runs: s.runs, completions: s.completions, preferences: { ...(s.preferences?.appearance !== undefined ? { appearance: s.preferences.appearance } : {}), habit: null, run: null, days: 7, zero: false, habits: true, tasks: true, category: 'all', ...(s.preferences?.sounds !== undefined ? { sounds: s.preferences.sounds } : {}), ...(s.preferences?.haptics !== undefined ? { haptics: s.preferences.haptics } : {}), ...(s.preferences?.categoryColors ? { categoryColors: s.preferences.categoryColors } : {}) } };
 }

@@ -20,7 +20,7 @@ The first-use introduction and web preview share an autoplay cutscene, the first
 
 Completed tasks leave the task lists after their planning day and a five-minute minimum. Keep the check-in for scoring and History.
 
-Community and Ranked have separate entry screens under Compete. Open round or match details to see longer content. Hold the center icon or press Shift+D on web to open test tools. README lists the app shortcuts.
+Compete opens an ongoing match or Community round directly. The two mode buttons keep the other mode accessible in the same tab. Old /communities and /competitive links open the matching mode. Hold the entry emblem or press Shift+D on web to open test tools.
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 
@@ -52,4 +52,4 @@ Objective rewards use browser animations for transform and opacity on web and th
 
 Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. Goals shows the next milestone and reward status. Account shows the equipped title.
 
-The five tabs are Home, Plan, Progress, Goals and Compete. Home links its compact stock chart to Progress. Compete opens Community and Ranked detail pages. Keep the existing /communities and /competitive URLs for bookmarks and notifications.
+The five tabs are Home, Plan, Progress, Goals and Compete. The compact stock chart links to Progress and credits the latest positive check-in. Goals keeps one personal goal with linked habits, weekly check-ins and optional manually recorded euro progress. Personal goals sync with the account and stay out of competition planning.

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { money } from '../domain/model';
 import { stockFrame, stockTransition } from '../domain/stock-transition';
+import type { StockGain } from '../domain/personal-stock-goal';
 import { Chart, type Point } from './charts';
 import { useReducedMotion } from './motion';
 import { Icon, useTheme } from './ui';
 
-export function HomeStock({ points, value, zone, onOpen }: { points: Point[]; value: number; zone: string; onOpen: () => void }) {
+export function HomeStock({ points, value, zone, gain, onOpen }: { points: Point[]; value: number; zone: string; gain?: StockGain; onOpen: () => void }) {
   const { colors, styles, isDark } = useTheme();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(320);
@@ -27,7 +28,8 @@ export function HomeStock({ points, value, zone, onOpen }: { points: Point[]; va
     animation.start(({ finished }) => { if (finished) publish(target); });
     return () => { progress.removeListener(listener); animation.stop(); };
   }, [signature, reduced]);
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. Open Progress`} onPress={onOpen}
+  const gainLabel = gain ? `Last gain · ${gain.title} · +${money(gain.gain).replace('$ ', '$')}` : '';
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. ${gainLabel ? `${gainLabel}. ` : ''}Open Progress`} onPress={onOpen}
     style={({ pressed }) => [styles.tile, {
       padding: 16, borderWidth: 1, borderColor: colors.controlBorder, borderCurve: 'continuous',
       boxShadow: isDark ? '0 8px 24px #00000040' : '0 8px 24px #18274114',
@@ -42,5 +44,6 @@ export function HomeStock({ points, value, zone, onOpen }: { points: Point[]; va
       <Icon name="Chevron" color={colors.secondary} size={18} />
     </View>
     <Chart accent={colors.accent} points={frame.points} scale={frame} zone={zone} compact />
+    {gainLabel ? <Text accessibilityLiveRegion="polite" style={styles.small}>{gainLabel}</Text> : null}
   </Pressable>;
 }
