@@ -8,7 +8,7 @@ export type Item = { id: string; kind: 'habit' | 'task' | 'quit'; title: string;
 export type Plan = { date: string; zone: string; start: number; end: number; entries: { item: string; category: string; axis: Axis }[] };
 export type RunRules = { version: number; initial: number; hourly: number; gain: number; cap: number };
 export const RULES: RunRules = { version: 4, initial: 100, hourly: .01, gain: 5, cap: 0 };
-export type DailyRevision = { at: number; until?: number; rewards: { item: string; percent: number }[] };
+export type DailyRevision = { at: number; until?: number; taskDatesApplied?: true; rewards: { item: string; percent: number }[] };
 export type DailyBudget = { date: string; start: number; end: number; settledAt?: number; base: number; revisions: DailyRevision[] };
 export type Run = { id: string; start: number; zone: string; rules: RunRules; upgradedAt?: number; daily?: { from: number; curveFrom?: number; movementFrom?: number; smoothFrom?: number; days: DailyBudget[]; excluded?: string[] }; ended: number | null; effects?: { id: string; at: number; factor: number }[] };
 export type Completion = { id: string; item: string; date: string; at: number; run: string | null; undone: number | null; kind?: 'habit' | 'task' | 'quit'; reward?: number; rewardUnit?: 'percent'; quitOutcome?: 'relapse' | 'milestone'; recordedAt?: number };
@@ -105,14 +105,25 @@ function reconcileQuitMilestones(state: State, now: number) {
   }
 }
 export type RunResult = { value: number; ended: number | null; loss: number; gains: Record<string, number>; points: { at: number; value: number }[] };
+function taskCountsForLoss(item: Item, date: string) {
+  const due = dueAt(item, date);
+  return due === null || due <= date;
+}
+function correctTaskDates(state: State, date: string, revision: DailyRevision): DailyRevision {
+  if (revision.taskDatesApplied) return revision;
+  return { ...revision, taskDatesApplied: true, rewards: revision.rewards.filter(reward => {
+    const item = state.items.find(item => item.id === reward.item);
+    return !item || (versionAt(item.versions, date)?.kind ?? item.kind) !== 'task' || taskCountsForLoss(item, date);
+  }) };
+}
 function dailyRewards(state: State, run: Run, date: string, at: number): DailyRevision['rewards'] {
   return state.items.flatMap(item => {
     const completed = state.completions.find(c => c.item === item.id && c.date === date && !c.undone && !c.quitOutcome && (c.kind ?? item.kind) !== 'quit');
-    if (completed) return completed.run === run.id && completed.at >= run.daily!.from && !run.daily!.excluded?.includes(completed.id) ? [{ item: item.id, percent: completed.reward ?? 5 }] : [];
+    if (completed) return completed.run === run.id && completed.at >= run.daily!.from && !run.daily!.excluded?.includes(completed.id) && ((completed.kind ?? item.kind) !== 'task' || taskCountsForLoss(item, date)) ? [{ item: item.id, percent: completed.reward ?? 5 }] : [];
     const v = versionAt(item.versions, date), kind = v?.kind ?? item.kind;
     if (!v || item.created > at || item.deleted || v.archived || kind === 'quit') return [];
     if (kind === 'habit' && !v.days.includes(weekday(date))) return [];
-    if (kind === 'task' && state.completions.some(c => c.item === item.id && !c.undone && (c.kind ?? item.kind) === 'task' && c.date < date)) return [];
+    if (kind === 'task' && (!taskCountsForLoss(item, date) || state.completions.some(c => c.item === item.id && !c.undone && (c.kind ?? item.kind) === 'task' && c.date < date))) return [];
     return [{ item: item.id, percent: v.reward ?? 5 }];
   });
 }
@@ -129,14 +140,17 @@ function budgetFor(state: State, run: Run, date: string, base: number): DailyBud
     for (const completion of tasks) {
       if (completion.undone === null || completion.undone <= revision.at || completedEarlier.has(completion.item) || rewards.some(reward => reward.item === completion.item)) continue;
       const item = state.items.find(item => item.id === completion.item), version = item && versionAt(item.versions, date);
-      if (!item || item.deleted || item.created > revision.at || !version || version.archived || (version.kind ?? item.kind) !== 'task' || (completion.kind ?? item.kind) !== 'task') continue;
+      if (!item || item.deleted || item.created > revision.at || !version || version.archived || (version.kind ?? item.kind) !== 'task' || (completion.kind ?? item.kind) !== 'task' || !taskCountsForLoss(item, date)) continue;
       rewards.push({ item: item.id, percent: version.reward ?? completion.reward ?? 5 });
     }
     return rewards;
   };
   // The first budget may start at an upgrade/link boundary. Later capital must
   // follow replay, including corrections to earlier completions and effects.
-  return stored ? { ...stored, base: start === run.daily!.from || stored.start <= run.start && run.start < stored.end ? stored.base : base, revisions: stored.revisions.map(revision => ({ ...revision, rewards: rewardsFor(revision) })) } : { date, start, end, base, revisions: [{ at: start, rewards: dailyRewards(state, run, date, start) }] };
+  return stored ? { ...stored, base: start === run.daily!.from || stored.start <= run.start && run.start < stored.end ? stored.base : base, revisions: stored.revisions.map(revision => {
+    const corrected = correctTaskDates(state, date, revision);
+    return { ...corrected, rewards: rewardsFor(corrected) };
+  }) } : { date, start, end, base, revisions: [{ at: start, taskDatesApplied: true, rewards: dailyRewards(state, run, date, start) }] };
 }
 // Correlated hour-scale swings replace independent ten-minute shocks.
 // The envelope vanishes at both ends, keeping the exact daily budget.
@@ -194,8 +208,10 @@ function syncDailyBudgets(state: State, now: number) {
       run.daily.days.push(budgetFor(state, run, date, base));
     }
     const day = run.daily.days.at(-1)!;
+    // Save today's correction before an edit can replace its task dates.
+    if (day.revisions.some(revision => !revision.taskDatesApplied)) day.revisions = day.revisions.map(revision => correctTaskDates(state, today, revision));
     const rewards = dailyRewards(state, run, today, now);
-    if (JSON.stringify(rewards) !== JSON.stringify(day.revisions.at(-1)!.rewards)) day.revisions.push({ at: now, rewards });
+    if (JSON.stringify(rewards) !== JSON.stringify(day.revisions.at(-1)!.rewards)) day.revisions.push({ at: now, taskDatesApplied: true, rewards });
   }
 }
 export function replay(state: State, now: number): Record<string, RunResult> {

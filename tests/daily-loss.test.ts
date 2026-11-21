@@ -4,6 +4,7 @@ import { complete, deleteItem, emptyState, replay, saveItem, startRun, touch, un
 import { parseBackup } from '../src/data/validate';
 import { CompetitiveService } from '../server/service';
 import { AccountService } from '../server/accounts';
+import { automaticLossPercent } from '../src/domain/auto-loss';
 
 const START = Date.parse('2026-10-21T00:00:00Z'), DAY = 86400000;
 function setup(zone = 'UTC', start = START) {
@@ -13,6 +14,44 @@ function setup(zone = 'UTC', start = START) {
 }
 const price = (state: ReturnType<typeof setup>, at: number) => replay(state, at)[state.runs[0].id].value;
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
+
+test('future tasks affect loss from their due date, including when catching up offline', () => {
+  const state = emptyState(); state.zone = 'UTC';
+  for (let i = 0; i < 3; i++) saveItem(state, { title: `Future ${i}`, kind: 'task', category: 'mind', days: [], due: '2026-10-28', reward: 20 }, START);
+  startRun(state, START);
+  touch(state, START + 8 * DAY);
+  const dueBase = 100 * .95 ** 7;
+  close(price(state, START + 7 * DAY), dueBase);
+  close(price(state, START + 8 * DAY), dueBase * (1 - automaticLossPercent(60) / 100));
+});
+
+test('completing a future task early earns its full reward without raising daily loss', () => {
+  const state = emptyState(); state.zone = 'UTC';
+  for (let i = 0; i < 3; i++) saveItem(state, { title: `Future ${i}`, kind: 'task', category: 'mind', days: [], due: '2026-10-28', reward: 20 }, START);
+  startRun(state, START);
+  for (const item of state.items) complete(state, item.id, START + DAY / 2);
+  close(price(state, START + DAY), 155);
+  close(price(state, START + 8 * DAY), 155 * .95 ** 7);
+});
+
+test('replay removes future task rewards from saved legacy budgets', () => {
+  const state = emptyState(); state.zone = 'UTC';
+  for (let i = 0; i < 3; i++) saveItem(state, { title: `Future ${i}`, kind: 'task', category: 'mind', days: [], due: '2026-10-28', reward: 20 }, START);
+  startRun(state, START);
+  state.runs[0].daily!.days[0].revisions = [{ at: START, rewards: state.items.map(item => ({ item: item.id, percent: 20 })) }];
+  const restored = parseBackup(JSON.stringify(state));
+  close(price(restored, START + DAY), 95);
+});
+
+test('moving tasks to a future date preserves loss already applied earlier that day', () => {
+  const state = emptyState(); state.zone = 'UTC';
+  for (let i = 0; i < 3; i++) saveItem(state, { title: `Due today ${i}`, kind: 'task', category: 'mind', days: [], due: '2026-10-21', reward: 20 }, START);
+  startRun(state, START);
+  const noon = START + DAY / 2, before = price(state, noon);
+  for (const item of state.items) saveItem(state, { id: item.id, title: item.title, kind: 'task', category: 'mind', days: [], due: '2026-10-28', reward: 20 }, noon);
+  close(price(state, noon), before);
+  close(price(state, START + DAY), 95);
+});
 
 test('legacy daily budget delivers +15% for full completion and -15% for no completion, regardless of timing', () => {
   for (const offset of [0, DAY / 2, DAY - 1]) {

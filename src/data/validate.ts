@@ -43,6 +43,7 @@ export function parseBackup(text: string): State {
         dates.add(d.date);
         for (let j = 0; j < d.revisions.length; j++) {
           const revision = d.revisions[j];
+          if (revision.taskDatesApplied !== undefined && revision.taskDatesApplied !== true) fail();
           if (revision.until !== undefined && (s.midnightFrom === undefined || d.end !== s.midnightFrom || revision.until !== dayStart(addDays(d.date, 1), s.zone, s.dayBoundaryFrom ?? Infinity) || revision.until <= d.end)) fail();
           if (!time(revision.at) || revision.at < d.start || revision.at >= d.end || revision.at > s.lastSeen || j > 0 && revision.at < d.revisions[j - 1].at || !Array.isArray(revision.rewards) || new Set(revision.rewards.map((e: any) => e.item)).size !== revision.rewards.length || revision.rewards.some((e: any) => !itemIds.has(e.item) || ![5, 12, 20].includes(e.percent))) fail();
         }

@@ -17,7 +17,7 @@ Habit Cash helps people plan habits, record tasks, and review their own progress
 ## Stock rules
 
 - A new run starts at $100.00. The value is fictional.
-- At each day's start, scheduled habits and available unfinished tasks set that day's possible rewards. Tasks may be completed before their due date.
+- Scheduled habits and unfinished tasks that are due, overdue, or undated set the daily loss budget. Tasks completed early still earn their full reward.
 - A completed task stays in the task lists until its planning day ends and five minutes have passed since it was checked. The completion remains in History and counts toward the score.
 - Easy, Medium and Hard earn 5%, 12% and 20% of starting stock. Daily loss follows the square-root curve with a 5% minimum. Planning days start at 00:00 in the saved planning time zone. Existing 04:00 data switches at its next local midnight.
 - Daily loss uses the available base reward budget `R` in percentage points. The loss percentage is `5 + 0.75 × max(0, R − 15 × sqrt(R / 20) − 5)`. See [the loss chart](docs/auto-loss.svg) for examples. Regenerate it with `node scripts/generate-auto-loss-chart.mjs`.
