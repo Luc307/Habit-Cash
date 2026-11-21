@@ -1,7 +1,7 @@
 import { validProfilePicture } from '../domain/profile-picture';
 import { CATEGORIES, AVAILABLE_CATEGORY_COLORS } from '../domain/categories';
 import { AXES, boundaryFor, validPercent, dateAt, dayStart, addDays, validDate, versionAt, type State } from '../domain/model';
-import { earnedGoals, GOALS } from '../domain/goals';
+import { GOALS, stockGoalRuns } from '../domain/goals';
 
 export function parseBackup(text: string): State {
   if (text.length > 20_000_000) throw Error('Backup exceeds 20 MB.');
@@ -77,7 +77,18 @@ export function parseBackup(text: string): State {
   for (const key of ['sounds', 'haptics', 'quits']) if (s.preferences?.[key] !== undefined && typeof s.preferences[key] !== 'boolean') fail();
   if (s.profilePicture !== undefined && !validProfilePicture(s.profilePicture)) fail();
   if (s.milestoneRewards !== undefined && (!Array.isArray(s.milestoneRewards) || s.milestoneRewards.length > GOALS.length || new Set(s.milestoneRewards.map((c: any) => c.goal)).size !== s.milestoneRewards.length || s.milestoneRewards.some((c: any) => !GOALS.some(goal => goal.value === c.goal) || !runIds.has(c.run) || !time(c.at) || c.at < s.runs.find((r: any) => r.id === c.run).start || c.at > s.lastSeen))) fail();
-  if (s.milestoneRewards?.some((claim: any) => !earnedGoals({ ...s, milestoneRewards: s.milestoneRewards.filter((prior: any) => prior.at < claim.at) }, claim.at).some(goal => goal.value === claim.goal))) fail();
+  if (s.milestoneRewards?.some((claim: any) => {
+    const history: State = {
+      ...s,
+      milestoneRewards: s.milestoneRewards.filter((prior: any) => prior.at < claim.at),
+      completions: s.completions
+        .filter((completion: State['completions'][number]) => (completion.recordedAt ?? completion.at) <= claim.at)
+        .map((completion: State['completions'][number]) => completion.undone !== null && completion.undone > claim.at
+          ? { ...completion, undone: null }
+          : completion),
+    };
+    return !stockGoalRuns(history, claim.at).has(claim.goal);
+  })) fail();
   if (s.chartTheme !== undefined && !GOALS.some(goal => goal.value === s.chartTheme)) fail();
   if (s.title !== undefined && !GOALS.some(goal => goal.title === s.title)) fail();
   // Whitelist persisted user data: imported purchase/consent flags never enter the app.

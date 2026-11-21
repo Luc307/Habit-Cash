@@ -1,6 +1,6 @@
 import { addDays, boundaryFor, dateAt, done, dueAt, planFor, versionAt, type State } from './model';
 
-export type ProgressCelebration = { title: string; detail: string } & ({ kind: 'perfect' } | { kind: 'quit'; rewardPercent: number });
+export type ProgressCelebration = { title: string; detail: string } & ({ kind: 'perfect' } | { kind: 'quit'; rewardPercent: number } | { kind: 'goal'; value: number });
 
 /** Claim alongside the saved progress, so retries and undo cannot replay the scene. */
 export function claimProgressCelebration(before: State, state: State, now: number): ProgressCelebration | null {

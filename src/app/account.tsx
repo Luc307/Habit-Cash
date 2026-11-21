@@ -13,7 +13,6 @@ import { validUsername } from '../domain/username';
 import { validProfilePicture } from '../domain/profile-picture';
 import { useFeedback } from '../components/feedback';
 import { LeagueBadge } from '../components/league-badge';
-import { earnedGoals, GOALS } from '../domain/goals';
 
 export default function Account() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
@@ -33,7 +32,6 @@ export default function Account() {
   const linkedOwner = state?.cloud?.account ?? state?.competitive?.account;
   const disabled = account.busy || saving || processingPhoto || !account.ready || !account.configured;
   const user = state?.competitive?.snapshot?.user;
-  const earnedTitles = state ? earnedGoals(state, state.lastSeen).map(goal => goal.title) : [];
   const usernameError = !validUsername(username) ? 'Use 3–24 letters, numbers or underscores.' : '';
   const passwordError = password.length < 5 || password.length > 50 ? 'Enter your password (5–50 characters).' : '';
   const submit = async () => {
@@ -108,9 +106,7 @@ export default function Account() {
         <Button disabled={disabled || retryingSync} onPress={retrySync}>{retryingSync ? 'Syncing…' : 'Retry'}</Button>
       </View> : null}
       <Divider tight /><LeagueBadge rating={user?.rating} large /><Divider tight />
-      <View style={{ gap: 8 }}><Heading>Titles</Heading><Copy small>Choose an earned title to show beside your name.</Copy>
-        {GOALS.map(goal => { const earned = earnedTitles.includes(goal.title); return <Button key={goal.title} disabled={!earned || disabled} selected={state?.title === goal.title} onPress={() => { void act(s => { s.title = s.title === goal.title ? undefined : goal.title; }); }}>{earned ? goal.title : `🔒 ${goal.title} · $${goal.value}`}</Button>; })}
-      </View>
+      {state?.title && <View style={{ gap: 8 }}><Heading>Title</Heading><Copy>{state.title}</Copy></View>}
       {account.conflict && <View style={{ gap: 12 }}>
         <Heading>Choose which version to keep.</Heading>
         <Copy>This device and your account both have changes. Export a backup first. Your selection replaces the other version; versions are not merged.</Copy>

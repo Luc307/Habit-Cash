@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useStore } from '../data/store';
 import { Chart, type Point } from './charts';
 import { Button, Copy, Heading, useTheme } from './ui';
 import { earnedGoals, GOALS } from '../domain/goals';
@@ -21,7 +20,6 @@ export function GoalHint({ state, now, value }: { state: State; now: number; val
 
 export function GoalJourney({ visible, state, now, value, points, zero, zone, onClose }: { visible: boolean; state: State; now: number; value: number; points: Point[]; zero: boolean; zone: string; onClose: () => void }) {
   const { colors, styles } = useTheme();
-  const { act, busy } = useStore();
   const { height } = useWindowDimensions();
   const [drag] = useState(() => new Animated.Value(height));
   const headerSurface = useRef<View>(null);
@@ -30,7 +28,6 @@ export function GoalJourney({ visible, state, now, value, points, zero, zone, on
   const onCloseRef = useRef(onClose);
   const reduced = useReducedMotion();
   const nativeDriver = Platform.OS !== 'web';
-  const [notice, setNotice] = useState('');
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   const settle = useCallback(() => {
     if (reduced) { drag.stopAnimation(); drag.setValue(0); return; }
@@ -104,7 +101,8 @@ export function GoalJourney({ visible, state, now, value, points, zero, zone, on
     onPanResponderTerminationRequest: () => false,
   }), [begin, drag, release, settle]);
   if (!visible) return null;
-  const earned = earnedGoals(state, now), earnedTitles = earned.map(goal => goal.title);
+  const earned = earnedGoals(state, now);
+  const strongest = GOALS.filter(goal => state.milestoneRewards?.some(claim => claim.goal === goal.value)).at(-1)?.bonus;
   return <Modal visible transparent animationType="none" onShow={() => { closing.current = false; scrollY.current = 0; chartActive.current = false; drag.setValue(height); Animated.timing(drag, { toValue: 0, duration: reduced ? 0 : 260, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver, isInteraction: false }).start(); }} onRequestClose={close}>
     <View style={{ flex: 1 }}>
       <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#000', opacity: drag.interpolate({ inputRange: [0, height], outputRange: [.55, 0], extrapolate: 'clamp' }) }}><Pressable accessibilityRole="button" accessibilityLabel="Close stock journey" onPress={close} style={{ flex: 1 }} /></Animated.View>
@@ -118,15 +116,13 @@ export function GoalJourney({ visible, state, now, value, points, zero, zone, on
             <Text style={styles.buttonText}>Current stock · ${value.toFixed(2)}</Text>
             <Heading>Goals and titles</Heading>
             <Copy small>Permanent progress rewards carry into future runs. Only your strongest boost applies: up to +1.5 percentage points per habit. A 5% habit becomes 6.5% at the highest tier. Tasks and daily loss budgets stay unchanged.</Copy>
-            {notice ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
             {GOALS.map(goal => {
-              const complete = earnedTitles.includes(goal.title), claim = state.milestoneRewards?.find(claim => claim.goal === goal.value);
-              const strongest = Math.max(0, ...(state.milestoneRewards ?? []).map(claim => GOALS.find(goal => goal.value === claim.goal)?.bonus ?? 0));
-              return <View key={goal.value} style={[styles.tile, complete && { borderColor: colors.mint }, goal.value === 10000 && { borderColor: colors.accent, backgroundColor: colors.selected }]}><Text style={styles.buttonText}>${goal.value.toLocaleString()} · {goal.title}</Text>{goal.value === 10000 && <Copy small>Legendary milestone · exclusive account title. The highest reward: a permanent +1.5-point habit boost.</Copy>}<Copy small>{goal.reward}</Copy><Copy small>{claim ? goal.bonus === strongest ? 'Permanent boost unlocked' : 'Upgraded by a stronger boost' : complete ? 'Reward ready · title unlocked' : `$${Math.max(0, goal.value - value).toFixed(2)} to go`}</Copy>{complete && !claim && <Button disabled={busy} onPress={() => { void act((s, at) => {
-                const run = s.runs.find(run => run.ended === null);
-                if (!run || !earnedGoals(s, at).some(earned => earned.value === goal.value) || s.milestoneRewards?.some(claim => claim.goal === goal.value)) throw Error('This reward is unavailable. An active run is required.');
-                (s.milestoneRewards ??= []).push({ goal: goal.value, run: run.id, at });
-              }).then(saved => { if (saved) setNotice(`${goal.title}: permanent boost unlocked.`); }); }}>Unlock permanent boost</Button>}</View>;
+              const complete = earned.includes(goal);
+              return <View key={goal.value} style={[styles.tile, complete && { borderColor: colors.mint }, goal.value === 10000 && { borderColor: colors.accent, backgroundColor: colors.selected }]}>
+                <Text style={styles.buttonText}>${goal.value.toLocaleString()} · {goal.title}</Text>
+                <Copy small>{goal.reward}</Copy>
+                <Copy small>{complete ? goal.bonus === strongest ? 'Boost active' : 'Goal reached' : `$${Math.max(0, goal.value - value).toFixed(2)} to go`}</Copy>
+              </View>;
             })}
           </ScrollView>
         </SafeAreaView>

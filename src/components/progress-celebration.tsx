@@ -18,6 +18,7 @@ export function ProgressCelebration() {
   const [preview, setPreview] = useState<Celebration | null>(null);
   const celebration = preview ?? earned;
   const quit = celebration?.kind === 'quit';
+  const goal = celebration?.kind === 'goal' ? celebration : null;
   const gain = celebration?.kind === 'quit' ? `+${celebration.rewardPercent}%` : '';
   const dismissCelebration = useCallback(() => {
     if (preview) setPreview(null);
@@ -29,10 +30,10 @@ export function ProgressCelebration() {
   const [time] = useState(() => new Animated.Value(0));
   const [settled, setSettled] = useState<Celebration | null>(null);
   const ready = !opening && state?.tourCompleted === true;
-  const visible = ready && !!celebration && (!!preview || reduced || celebration.kind !== 'perfect' || settled === earned);
+  const visible = ready && !!celebration && (!!preview || reduced || quit || settled === earned);
 
   useEffect(() => {
-    if (!ready || !earned || earned.kind !== 'perfect' || reduced || settled === earned) return;
+    if (!ready || !earned || earned.kind === 'quit' || reduced || settled === earned) return;
     const timer = setTimeout(() => setSettled(earned), checkInSettleMs);
     const subscription = AppState.addEventListener('change', value => {
       if (value !== 'active') dismissEarned();
@@ -62,16 +63,16 @@ export function ProgressCelebration() {
     if (!visible) return;
     time.setValue(0);
     // Keep the existing entrance pace; Perfect day gets 300 ms more to settle.
-    const duration = reduced ? 1800 : 2600;
+    const duration = goal ? 3600 : reduced ? 1800 : 2600;
     const animation = Animated.sequence([
       Animated.timing(time, { toValue: .85, duration: duration * .85, easing: Easing.linear, useNativeDriver: false, isInteraction: false }),
-      Animated.delay(quit ? 0 : 300),
+      Animated.delay(celebration?.kind === 'perfect' ? 300 : 0),
       Animated.timing(time, { toValue: 1, duration: duration * .15, easing: Easing.linear, useNativeDriver: false, isInteraction: false }),
     ]);
     animation.start(({ finished }) => { if (finished) dismissCelebration(); });
     const subscription = AppState.addEventListener('change', value => { if (value !== 'active') dismissCelebration(); });
     return () => { animation.stop(); subscription.remove(); };
-  }, [visible, time, reduced, quit, dismissCelebration]);
+  }, [visible, time, reduced, celebration, goal, dismissCelebration]);
   const interpolate = (inputRange: number[], outputRange: number[]) => time.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
   return <Modal transparent visible={visible} animationType="none" statusBarTranslucent onRequestClose={dismissCelebration}>
     <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: interpolate([0, .08, .85, 1], [0, .98, .98, 0]) }]}>
@@ -91,7 +92,13 @@ export function ProgressCelebration() {
                 <Path d="M32 12V22M32 42V52M12 32H22M42 32H52" stroke={colors.goal} strokeWidth={3} strokeLinecap="round" />
               </Svg>
             </Animated.View>
-          </View> : <>
+          </View> : goal ? <Animated.View pointerEvents="none" style={[styles.goalMark, { opacity: reduced ? 1 : interpolate([.05, .28], [0, 1]), transform: [{ scale: reduced ? 1 : interpolate([.05, .29, .42], [.82, 1.05, 1]) }] }]}>
+            <Svg width={116} height={116} viewBox="0 0 116 116" accessible={false}>
+              <Circle cx={58} cy={58} r={55} fill={colors.goal} opacity={.09} />
+              <Circle cx={58} cy={58} r={44} fill={colors.surface} stroke={colors.goal} strokeWidth={1} />
+              <Path d="M45 79V38M46 39H76L69 49L76 59H46M37 79H55" fill="none" stroke={colors.goal} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </Animated.View> : <>
           <Animated.View pointerEvents="none" style={{ opacity: reduced ? 1 : interpolate([0, .08, .25, .48], [0, 1, 1, .2]), transform: [{ translateY: reduced ? 0 : interpolate([0, .35], [16, 0]) }] }}>
             <Svg width="100%" height={190} viewBox="0 0 300 180" accessible={false}>
               <Path d={rise} stroke={colors.accent} strokeWidth={18} opacity={.07} fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -107,6 +114,7 @@ export function ProgressCelebration() {
           </Animated.View>
           </>}
           <Animated.View style={{ gap: 12, opacity: reduced ? 1 : interpolate([.33, .48], [0, 1]), transform: [{ translateY: reduced ? 0 : interpolate([.33, .52], [12, 0]) }] }}>
+            {goal && <Text style={[styles.detail, { color: colors.goal, fontWeight: '700' }]}>Stock goal reached · {goal.value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}</Text>}
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{celebration?.title}</Text>
             <Text style={[styles.detail, { color: quit ? colors.text : colors.secondary }, quit && { fontSize: 22, lineHeight: 30, fontWeight: '600' }]}>{celebration?.detail}</Text>
             {quit && <Text style={[styles.detail, { color: colors.goal, fontWeight: '700' }]}>{gain}</Text>}
@@ -120,6 +128,7 @@ export function ProgressCelebration() {
 const styles = StyleSheet.create({
   stage: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28 },
   composition: { width: '100%', maxWidth: 360, paddingBottom: 24 },
+  goalMark: { alignSelf: 'center', marginBottom: 24 },
   seal: { position: 'absolute', top: 34, alignSelf: 'center', boxShadow: '0 12px 26px #00000014', borderRadius: 56 },
   title: { fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: -1.2, textAlign: 'center' },
   detail: { fontSize: 16, lineHeight: 24, textAlign: 'center' },

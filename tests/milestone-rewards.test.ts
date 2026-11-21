@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { earnedGoals, equipStockGoals } from '../src/domain/goals';
 import { habitBoost } from '../src/domain/milestone-rewards';
 import { complete, emptyState, replay, saveItem, startRun, undo, initializeTracking, touch } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
@@ -56,4 +57,38 @@ test('competition removes boost gains from subsequent daily capital without chan
   assert.ok(Math.abs(personalBase - rawBase - .25) < 1e-8);
   assert.equal(run.daily!.days.at(-1)!.base, personalBase);
   assert.equal(raw.milestoneRewards, undefined);
+});
+
+test('crossing multiple stock goals equips the highest title and boost once', () => {
+  const at = Date.UTC(2026, 9, 22), state = emptyState(); state.zone = 'UTC';
+  saveItem(state, { title: 'Habit', kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, reward: 5 }, at);
+  startRun(state, at);
+  const run = state.runs[0];
+  run.effects = Array.from({ length: 7 }, (_, i) => ({ id: `effect${i}`, at, factor: 1.3 }));
+  touch(state, at);
+
+  assert.equal(equipStockGoals(state, at)?.title, 'On the Rise');
+  assert.equal(state.title, 'On the Rise');
+  assert.deepEqual(state.milestoneRewards?.map(claim => claim.goal), [200, 500]);
+  assert.equal(habitBoost(state.milestoneRewards, run.id, at + 1), .5);
+  assert.equal(equipStockGoals(state, at + 1), undefined);
+});
+
+test('a stock goal reward survives undo and backup validation without changing the earning check-in', () => {
+  const at = Date.UTC(2026, 9, 22), state = emptyState(); state.zone = 'UTC';
+  saveItem(state, { title: 'Habit', kind: 'habit', category: 'mind', days: [0,1,2,3,4,5,6], due: null, reward: 5 }, at);
+  startRun(state, at);
+  const run = state.runs[0];
+  run.effects = Array.from({ length: 3 }, (_, i) => ({ id: `effect${i}`, at: at + i, factor: 1.25 }));
+  const checkIn = complete(state, state.items[0].id, at + 1000)!;
+  const gain = replay(state, at + 1000)[run.id].gains[checkIn.id];
+
+  assert.equal(equipStockGoals(state, at + 1000)?.title, 'Rising Star');
+  assert.equal(replay(state, at + 1000)[run.id].gains[checkIn.id], gain);
+  undo(state, checkIn.id, at + 2000);
+
+  const restored = parseBackup(JSON.stringify(state));
+  assert.equal(restored.title, 'Rising Star');
+  assert.equal(habitBoost(restored.milestoneRewards, run.id, at + 2000), .25);
+  assert.deepEqual(earnedGoals(restored, at + 2000).map(goal => goal.title), ['Rising Star']);
 });
