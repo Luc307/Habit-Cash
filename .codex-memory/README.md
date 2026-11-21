@@ -12,7 +12,7 @@ Read this at the start of a chat. Check Git status and recent commits before edi
 
 Use the README for setup and public links. Keep product rules and operating procedures in their linked references.
 
-Habit Cash uses `habitcash.duckdns.org` on Oracle. Keep the legacy sslip.io address serving web and API for browser data and existing EAS builds. The production web export uses the API on its own hostname. See [Oracle recovery](../docs/ORACLE-RECOVERY.md).
+Habit Cash uses `habitcash.duckdns.org` on Oracle. The legacy sslip.io web address redirects to DuckDNS. Keep the legacy API available for existing EAS builds and its release manifest available for deployment checks. See [Oracle recovery](../docs/ORACLE-RECOVERY.md).
 
 Dated tasks enter the automatic-loss budget on their due date in the saved planning time zone. Replay corrects premature contributions in older daily budgets using the saved task dates. Early completion still earns the full reward.
 
@@ -24,9 +24,9 @@ Compete opens an ongoing match or Community round directly. The two mode buttons
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 
-Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action. Share chart is available in Progress.
+Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action.
 
-Optional product analytics is off by default. First-use onboarding offers optional usage sharing on a separate final page after the practice check-in. Settings and Safety and privacy manage sharing.
+Optional product analytics is off by default. First-use onboarding offers optional usage sharing on a separate final page after the practice check-in. Use Account > Safety and privacy to manage sharing, backups, sync recovery, data deletion, reporting and blocking.
 
 The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/ORACLE-RECOVERY.md for thresholds and Caddy's trusted proxy setup.
 
@@ -47,6 +47,8 @@ Quit scenes display the earned reward percentage. Shift+Q uses the configured Qu
 The day-14 survey ends with an optional text field. The owner dashboard shows submissions under Day 14 responses.
 
 Production and Playtest ship together through Deploy to Oracle. Verify both manifests against the workflow commit. See docs/PLAYTEST-OPERATIONS.md.
+
+Playtest recruitment starts with source-tagged invitations. Five Reddit posts were filtered, so keep them paused and use the shortlist in docs/PLAYTEST-RECRUITING.md. Use the completed-window dashboard view and the publisher template in docs/PLAYTEST-OPERATIONS.md. Report opt-in browser installations and exclude QA activity, previews and simulations.
 
 Objective rewards use browser animations for transform and opacity on web and the native driver on devices. Check-in confirmations are announced without adding a visible row.
 

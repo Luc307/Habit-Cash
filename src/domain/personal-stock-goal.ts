@@ -41,10 +41,19 @@ export function savePersonalGoal(state: State, name: string, habits: string[], e
   };
 }
 
-export function latestStockGain(state: State, run: string, gains: Record<string, number>): StockGain | undefined {
+export function updatePersonalGoalAmount(state: State, current: number) {
+  const goal = state.personalGoal;
+  if (!goal?.euro) throw Error('This goal no longer has a euro target.');
+  const euro = { ...goal.euro, current };
+  if (!validEuroProgress(euro)) throw Error('Enter a valid euro amount.');
+  state.personalGoal = { ...goal, euro };
+}
+
+export function latestStockGain(state: State, run: string, gains: Record<string, number>, items?: readonly string[]): StockGain | undefined {
   let latest: Completion | undefined;
   for (const completion of state.completions) {
     if (completion.run !== run || completion.undone !== null || !((gains[completion.id] ?? 0) > 0)) continue;
+    if (items && !items.includes(completion.item)) continue;
     if (!latest || (completion.recordedAt ?? completion.at) >= (latest.recordedAt ?? latest.at)) latest = completion;
   }
   if (!latest) return;

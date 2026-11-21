@@ -50,6 +50,14 @@ function createStyles(colors: ThemeColors) {
 }
 const darkTheme = { colors: darkColors, styles: createStyles(darkColors), isDark: true };
 const lightTheme = { colors: lightColors, styles: createStyles(lightColors), isDark: false };
+const documentColors: ThemeColors = {
+  controlSurface: '#FFFFFF', controlBorder: '#A3A3A3', controlShadow: 'none',
+  background: '#FFFFFF', surface: '#FFFFFF', text: '#171717', secondary: '#525252',
+  divider: '#D4D4D4', grid: '#D4D4D4', accent: '#171717', mint: '#171717',
+  highlight: '#171717', danger: '#171717', dangerSurface: '#F5F5F5',
+  goal: '#171717', goalGlow: '#D4D4D4', empty: '#F5F5F5', glass: '#FFFFFF', selected: '#E5E5E5',
+};
+const documentTheme = { colors: documentColors, styles: createStyles(documentColors), isDark: false };
 // Static exports keep generated share cards independent of the app appearance.
 export const { colors, styles } = darkTheme;
 const ThemeContext = createContext(darkTheme);
@@ -92,3 +100,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return createElement(ThemeContext.Provider, { value: appearance === 'light' ? lightTheme : darkTheme }, children);
 }
 export function useTheme() { return useContext(ThemeContext); }
+export function DocumentTheme({ children }: { children: ReactNode }) {
+  return createElement(ThemeContext.Provider, { value: documentTheme }, children);
+}

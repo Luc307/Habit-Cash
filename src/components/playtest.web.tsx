@@ -101,7 +101,7 @@ function PlaytestExperience({ preview = false }: { preview?: boolean } = {}) {
         <h1 id="playtest-title">The Habit Cash Playtest</h1>
         <p>Pick one habit. Try it for 14 days. See how your actions move your personal stock.</p>
         <p>Adults 18+ can share playtest activity, including this invite’s source, steps reached, failed actions and optional survey answers. Habit names, account details and photos are excluded from these measurements.</p>
-        <p>Share optional written feedback at any time. Change your choice and remove your analytics, feedback and survey answers in Settings.</p>
+        <p>Share optional written feedback at any time. To change your choice and remove analytics, feedback and survey answers, open Safety and privacy from Account.</p>
         <button disabled={busy} onClick={() => void enroll(true)}>I’m 18+ and agree to share</button>
         <button className="secondary" disabled={busy} onClick={() => void enroll(false)}>Continue without sharing</button>
       </> : thanks ? <>

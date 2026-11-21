@@ -8,7 +8,7 @@ Use **Habit Cash** as the listing title on both stores. Use **Build. Grow. Compe
 | 2 | Build a streak | Tracking with a seven-day streak |
 | 3 | See your progress | Daily progress calendar |
 
-The numbered PNGs use the running app's mobile web interface with sample data. Before submitting, replace those captures with the same screens from signed iOS and Android builds. Keep the captions and order. The folders contain iPhone large (1320 × 2868), iPhone medium (1206 × 2622), and Google Play phone (1080 × 2340) artwork.
+Capture the listed screens from signed iOS and Android builds before submitting. Keep the captions and order. The generator creates iPhone large (1320 × 2868), iPhone medium (1206 × 2622), and Google Play phone (1080 × 2340) artwork.
 
 Regenerate with Pillow: `python scripts/generate-store-art.py CAPTURE_DIR`. Supply `plan.png`, `streak.png`, and `progress.png` in that directory. If DejaVu Sans Bold is unavailable, pass a font file as the second argument (e.g. `C:/Windows/Fonts/arialbd.ttf`).
 

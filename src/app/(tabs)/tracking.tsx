@@ -33,7 +33,6 @@ export default function Tracking() {
         onViewportMatchChange={updateMatches} history={chartPoints(state, run, now, Infinity)} accent={colors.accent} points={chartPoints(state, run, now, preset.days)} zero={preset.zero} zone={run.zone} selectable={inspect} nowLabel goals={nextGoal ? [nextGoal] : []} goalLabels={false} />}
       <View style={[styles.row, { flexWrap: 'wrap' }]}>
         <Button quiet onPress={() => router.push('/history')}>History</Button>
-        {run && <Button quiet onPress={() => router.push({ pathname: '/share', params: { run: run.id } })}>Share chart</Button>}
       </View>
     </View>
     <Divider />

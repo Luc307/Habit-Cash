@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'expo-router';
 import { View } from 'react-native';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { id } from '../domain/model';
-import { Button, Copy, Confirm, Heading, Field, useTheme } from './ui';
+import { Button, Copy, Confirm, Heading, Field } from './ui';
 
 type Safety = { policy: string; accepted: boolean; blocks: { id: string; name: string }[]; playersLimited: boolean; players: { id: string; name: string }[]; photos: { id: string; user: string; caption: string; at: number }[] };
 const reasons = [
@@ -19,7 +18,6 @@ export function SafetyCenter() {
 }
 function SafetySession({ owner }: { owner?: string }) {
   const account = useCompetitive();
-  const { colors } = useTheme();
   const [data, setData] = useState<Safety | null>(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false), [target, setTarget] = useState<{ user: string; name: string; evidence?: string } | null>(null);
   const [search, setSearch] = useState('');
@@ -38,7 +36,6 @@ function SafetySession({ owner }: { owner?: string }) {
   };
   if (!owner) return <Copy small>Sign in to report a player, accept the content rules or manage blocks.</Copy>;
   return <View style={{ gap: 8 }}>
-    <Link href="/content-rules" style={{ color: colors.text, textDecorationLine: 'underline', minHeight: 48, paddingVertical: 12 }}>Content rules and photo safety</Link>
     {data && !data.accepted && <><Copy small>Before joining or sharing, read the content rules. Never share faces, private documents, location details, sexual content or sensitive habit information.</Copy><Button disabled={busy} onPress={() => { void act('/safety/accept', { policy: data.policy }); }}>I accept the content rules</Button></>}
     {data?.accepted && <Copy small>Content rules accepted.</Copy>}
     <Heading>Reporting and blocking</Heading>

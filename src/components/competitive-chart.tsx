@@ -7,15 +7,11 @@ import { communityAxisLabel, communityChart, inspectCommunityChart, communityPer
 import { chartCurvePoint, timeTicks } from '../domain/chart-scale';
 import { money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
-import { PagerGestureBoundary } from './pager-gestures';
 
 export { playerColors } from '../domain/community-chart';
 
 type CompetitiveChartProps = { community: Community; zone: string; localUserId?: string; growthOnly?: boolean };
-export function CompetitiveChart(props: CompetitiveChartProps) {
-  return <PagerGestureBoundary><CompetitiveChartPlot {...props} /></PagerGestureBoundary>;
-}
-function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false }: CompetitiveChartProps) {
+export function CompetitiveChart({ community, zone, localUserId, growthOnly = false }: CompetitiveChartProps) {
   const { colors, styles, isDark } = useTheme();
   const playerColor = (player: Community['players'][number]) => readableColor(communityPlayerColor(community, player, localUserId, colors.accent, isDark), colors.background);
   const surface = useRef<View>(null), origin = useRef({ x: 0, y: 0 });

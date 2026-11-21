@@ -8,7 +8,7 @@ Last reviewed: 9 November 2026. This file distinguishes technical evidence from 
 - Intended launch markets: worldwide (Luc's stated preference). This requires a country-specific legal and youth review, not a claim that one policy covers every country.
 - Minimum age: not decided. The existing product target is 14–20; that is not verified consent, age assurance or legal approval.
 - Publisher identity shown in the app: Luc Klein. Business/trader status, any guardian/company arrangements, registration, tax, developer account ownership, public business address and owned domain remain for Luc to confirm. Do not invent these facts or publish a home address without an informed decision.
-- Public web uses the free `habitcash.duckdns.org` subdomain. The legacy hostname supports existing EAS builds and browser data. Luc deferred buying a domain and waitlist promotion.
+- Public web uses the free `habitcash.duckdns.org` subdomain. The legacy web address redirects to DuckDNS and its API supports existing EAS builds. Luc deferred buying a domain and waitlist promotion.
 - No advertising or analytics SDK is initialized. Intro funding preferences are device-only informational choices; they are not consent to advertising, analytics, tracking or a purchase. Do not add those services until age/country/lawful-basis decisions are approved.
 
 ## Credentials and repository review

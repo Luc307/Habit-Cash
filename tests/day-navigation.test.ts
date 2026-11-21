@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, archiveItem, attributes, complete, dateAt, dayStart, deleteItem, done, emptyState, planFor, replay, saveItem, startRun, streak, toggleCompletion, touch, undo } from '../src/domain/model';
+import { addDays, attributes, complete, dateAt, dayStart, deleteItem, done, emptyState, planFor, replay, saveItem, startRun, streak, toggleCompletion, touch, undo } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 
 const START = Date.parse('2026-10-24T08:00:00Z'), HOUR = 3600000;
@@ -56,7 +56,7 @@ test('historical schedules and prices survive edits, archives, deletion and DST'
   const state = setup('Europe/Berlin'), item = state.items[0], date = '2026-10-25', now = START + 48 * HOUR;
   touch(state, now);
   saveItem(state, { id: item.id, title: 'Read', kind: 'habit', category: 'body', days: [2], due: null, reward: 5 }, now);
-  archiveItem(state, item.id, now);
+  item.versions.push({ ...item.versions.at(-1)!, from: '2026-10-27', archived: true });
   deleteItem(state, item.id, now);
   const completion = toggleCompletion(state, item.id, now, date)!;
   assert.equal(completion.reward, 12);

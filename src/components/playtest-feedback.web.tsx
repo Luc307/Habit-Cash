@@ -75,7 +75,7 @@ export default function PlaytestFeedback() {
           <small id="feedback-help">10–2000 characters. Please leave out names, passwords, private habit details and photos.</small>
           {error && <p role="alert">{error}</p>}
           <button type="submit" disabled={busy || message.trim().length < 10}>{busy ? 'Saving…' : 'Send feedback'}</button>
-          <small>Visible to the playtest owner. Settings lets you stop sharing and remove your feedback and analytics.</small>
+          <small>Visible to the playtest owner. To stop sharing and remove your feedback and analytics, open Safety and privacy from Account.</small>
         </form>}
       </>}
     </div>

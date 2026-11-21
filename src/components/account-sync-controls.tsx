@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useCompetitive } from '../data/competitive';
+import { useStore } from '../data/store';
+import { Button, Confirm, Copy, FieldError } from './ui';
+
+export function AccountSyncControls() {
+  const account = useCompetitive();
+  const { state, busy } = useStore();
+  const [retrying, setRetrying] = useState(false);
+  const [choice, setChoice] = useState<'account' | 'device' | null>(null);
+  const [removeOwner, setRemoveOwner] = useState<string | null>(null);
+  const owner = state?.cloud?.account ?? state?.competitive?.account;
+  const disabled = busy || account.busy || retrying;
+
+  if (!account.ready) return null;
+  if (!account.signedIn) {
+    if (!owner) return null;
+    return removeOwner ? <Confirm title="Remove the previous account from this device?" action="Remove from this device"
+      onCancel={() => setRemoveOwner(null)} onConfirm={async () => {
+        if (await account.removeDeviceAccount(removeOwner)) setRemoveOwner(null);
+      }}>This clears the previous account’s data on this device, including unsynced changes. Export a backup above to keep a copy. The server account stays intact.</Confirm>
+      : <Button quiet disabled={disabled} onPress={() => setRemoveOwner(owner)}>Remove previous account from this device</Button>;
+  }
+  const problem = account.error || (account.offline ? 'Could not sync while offline.' : '');
+  return <View style={{ gap: 10 }}>
+    {state?.cloud?.syncedAt && !problem && !account.conflict
+      ? <Copy small>Last synced {new Date(state.cloud.syncedAt).toLocaleString()}</Copy> : null}
+    {problem ? <>
+      <FieldError>{problem}</FieldError>
+      <Button quiet disabled={disabled} onPress={async () => {
+        setRetrying(true);
+        try { await account.refresh(); }
+        finally { setRetrying(false); }
+      }}>{retrying ? 'Syncing…' : 'Retry sync'}</Button>
+    </> : null}
+    {account.conflict && <>
+      <Copy>This device and your account both have changes. Export a backup before replacing either copy.</Copy>
+      <Button quiet disabled={disabled} onPress={() => setChoice('account')}>Use account data</Button>
+      <Button quiet disabled={disabled} onPress={() => setChoice('device')}>Use this device’s data</Button>
+    </>}
+    {choice && <Confirm title="Replace this version?" action="Use selected version" onCancel={() => setChoice(null)} onConfirm={async () => {
+      if (await account.resolve(choice)) setChoice(null);
+    }}>{choice === 'device' ? 'Replace the synced account copy with this device’s data. Other devices will receive this version.' : 'Replace this device’s data with the latest account copy.'}</Confirm>}
+  </View>;
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, startRun, replay, saveItem, complete, undo, dayStart, dateAt, dueAt, touch, archiveItem, planFor, attributes, streak, money, chartPoints } from '../src/domain/model';
+import { emptyState, startRun, replay, saveItem, complete, undo, dayStart, dateAt, dueAt, touch, planFor, attributes, streak, money, chartPoints } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 
 const HOUR = 3600000, START = Date.parse('2027-01-12T00:00:00Z');
@@ -37,7 +37,8 @@ test('schedule and category edits apply today; legacy archive remains versioned'
   saveItem(s, { id: item.id, title: 'Renamed', kind: 'habit', category: 'body', days: [2, 3], due: null }, START + 2 * HOUR);
   assert.equal(planFor(s, '2027-01-12').entries[0].axis, 'Body');
   assert.equal(planFor(s, '2027-01-13').entries[0].axis, 'Body');
-  archiveItem(s, item.id, START + 3 * HOUR); assert.equal(planFor(s, '2027-01-12').entries.length, 1); assert.equal(planFor(s, '2027-01-13').entries.length, 0);
+  item.versions.push({ ...item.versions.at(-1)!, from: '2027-01-13', archived: true });
+  assert.equal(planFor(s, '2027-01-12').entries.length, 1); assert.equal(planFor(s, '2027-01-13').entries.length, 0);
 });
 test('new habits and tasks start immediately; tasks complete only once', () => {
   const s = setup();
@@ -100,7 +101,8 @@ test('at exact zero completion cannot revive, next day budget resets', () => {
   assert.equal(value(other, START + 24 * HOUR).value, 118);
 });
 test('editing restores a legacy archived item; validation does not mutate committed state', () => {
-  const s = setup(); archiveItem(s, s.items[0].id, START);
+  const s = setup();
+  s.items[0].versions[0].archived = true;
   saveItem(s, { id: s.items[0].id, title: 'New title', kind: 'habit', category: 'mind', days: [2], due: null }, START);
   assert.equal(s.items[0].versions.at(-1)!.archived, false);
   const saved = JSON.stringify(s), transaction = structuredClone(s);

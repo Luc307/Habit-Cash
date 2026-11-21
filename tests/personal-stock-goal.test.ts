@@ -4,7 +4,7 @@ import { parseBackup } from '../src/data/validate';
 import { accountData, accountFingerprint, competitionPlanning } from '../src/domain/account';
 import { localRunOffer } from '../src/domain/competitive';
 import { complete, emptyState, replay, saveItem, startRun, undo } from '../src/domain/model';
-import { goalCheckInsThisWeek, latestStockGain, parseEuroAmount, savePersonalGoal } from '../src/domain/personal-stock-goal';
+import { goalCheckInsThisWeek, latestStockGain, parseEuroAmount, savePersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
 
 const MONDAY = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 86_400_000;
@@ -30,6 +30,7 @@ test('latest gain uses the displayed run and actual replay amount, and falls bac
   const gain = replayAt(now).gains[state.completions[1].id];
   assert.ok(gain > 0);
   assert.deepEqual(latestStockGain(state, run.id, replayAt(now).gains), { title: 'Stretch', gain });
+  assert.deepEqual(latestStockGain(state, run.id, replayAt(now).gains, [running.id]), { title: 'Run', gain: replayAt(now).gains[state.completions[0].id] });
   undo(state, state.completions[1].id, now + 1);
   const gains = replayAt(now + 1).gains;
   assert.deepEqual(latestStockGain(state, run.id, gains), { title: 'Run', gain: gains[state.completions[0].id] });
@@ -77,6 +78,10 @@ test('real euro progress is stored in cents and stays separate from habit and st
   assert.ok(replay(state, MONDAY)[state.runs[0].id].gains[checkIn.id] > 0);
   assert.equal(goalCheckInsThisWeek(state, '2026-11-16'), 1);
   assert.deepEqual(parseBackup(JSON.stringify(accountData(state))).personalGoal?.euro, { target: 100_000, current: 12_550 });
+  const beforeAmountUpdate = replay(state, MONDAY)[state.runs[0].id].value;
+  updatePersonalGoalAmount(state, 25_075);
+  assert.deepEqual(state.personalGoal, { title: 'Earn €1,000', habits: [habit.id], euro: { target: 100_000, current: 25_075 } });
+  assert.equal(replay(state, MONDAY)[state.runs[0].id].value, beforeAmountUpdate);
   assert.throws(() => savePersonalGoal(state, 'Earn €1,000', [habit.id], { target: 0, current: 10 }), /valid euro/);
   assert.throws(() => parseBackup(JSON.stringify({ ...state, personalGoal: { ...state.personalGoal, euro: { target: 100_000, current: -1 } } })), /Invalid backup/);
 });

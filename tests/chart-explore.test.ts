@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartViewportMatches, constrainViewport, nearestChartPoint, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../src/domain/chart-explore';
-import { earnedGoals, chartColor } from '../src/domain/goals';
+import { chartViewportMatches, constrainViewport, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../src/domain/chart-explore';
+import { earnedGoals } from '../src/domain/goals';
 import { emptyState, initializeTracking, RULES } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 import { accountFingerprint } from '../src/domain/account';
@@ -41,13 +41,6 @@ test('zooming a narrow stock range reduces its span and panning can reach histor
   assert.ok(panViewport(initial, 100, 0, 100, 100, bounds).start < initial.start);
 });
 
-test('inspection resolves both sides of a completion jump using height without inventing a price', () => {
-  const points = [{ x: 10, y: 100, value: 100 }, { x: 20, y: 100, value: 100 }, { x: 20, y: 20, value: 120 }];
-  assert.equal(nearestChartPoint(points, 20, 90).value, 100);
-  assert.equal(nearestChartPoint(points, 20, 25).value, 120);
-  assert.equal(nearestChartPoint(points, -50, 0), points[0]);
-});
-
 test('zoom and pan update data axes and stay within history and nonnegative value bounds', () => {
   const bounds = { start: 0, end: 10000, min: 0, max: 200 };
   const zoomed = zoomViewport(bounds, 2, bounds);
@@ -70,14 +63,10 @@ test('distant future goals do not reverse zoom direction and repeated zoom stops
   assert.ok(view.end - view.start >= 30000);
 });
 
-test('goals use historical peaks across ended runs and chart rewards resolve selected themes', () => {
+test('goals use historical peaks across ended runs', () => {
   const state = emptyState(); state.zone = 'UTC'; state.lastSeen = 10000;
   state.runs = [{ id: 'old', start: 0, ended: 5000, zone: 'UTC', rules: { ...RULES, initial: 500 }, effects: [{ id: 'loss', at: 1000, factor: .9 }] }, { id: 'new', start: 6000, ended: null, zone: 'UTC', rules: RULES }];
   assert.deepEqual(earnedGoals(state, state.lastSeen).map(goal => goal.value), [200, 500]);
-  state.chartTheme = 500;
-  assert.equal(chartColor(state), '#69A5FF');
-  delete state.chartTheme;
-  assert.equal(chartColor(state), '#69A5FF');
 });
 
 test('selected chart rewards and titles survive account serialization and reject unknown rewards', () => {

@@ -394,23 +394,6 @@ export function saveItem(state: State, input: ItemInput, clock: number) {
   state.plans = state.plans.filter(p => p.date !== today);
   touch(state, now);
 }
-export function archiveItem(state: State, itemId: string, clock: number) {
-  const now = touch(state, clock), item = state.items.find(i => i.id === itemId)!;
-  const last = item.versions.at(-1)!;
-  if (last.archived && item.kind === 'habit' && state.items.filter(i => i.kind === 'habit' && !i.deleted && !i.versions.at(-1)!.archived).length >= 10) throw Error('Keep up to 10 active habits.');
-  const from = addDays(dateAt(now, state.zone, boundaryFor(state)), 1);
-  item.versions = item.versions.filter(v => v.from !== from); item.versions.push({ ...last, from, archived: !last.archived });
-}
-export function saveCategory(state: State, name: string, axis: Axis, clock: number, categoryId?: string) {
-  const now = touch(state, clock), title = name.trim();
-  if (!title || title.length > 80 || !AXES.includes(axis)) throw Error('Choose a name (1–80 characters) and an axis.');
-  if (state.categories.some(c => c.id !== categoryId && c.name.toLowerCase() === title.toLowerCase())) throw Error('That category already exists.');
-  const from = state.runs.length ? addDays(dateAt(now, state.zone, boundaryFor(state)), 1) : dateAt(now, state.zone, boundaryFor(state));
-  const category = state.categories.find(c => c.id === categoryId);
-  if (category) { category.name = title; category.versions = category.versions.filter(v => v.from !== from); category.versions.push({ from, axis }); }
-  else state.categories.push({ id: id(), name: title, versions: [{ from: '0001-01-01', axis }] });
-  if (!state.runs.length) state.plans = [];
-}
 export function opportunities(state: State, itemId: string, from: string, to: string) {
   const rows: { date: string; planned: boolean; completed: boolean; relapsed: boolean; exists: boolean }[] = [];
   const item = state.items.find(i => i.id === itemId)!;

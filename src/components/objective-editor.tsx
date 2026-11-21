@@ -34,7 +34,7 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
   const [quitDays, setQuitDays] = useState(String(initial?.quitDays ?? 7));
   const [quitReward, setQuitReward] = useState(initial?.reward ?? 10);
   const [attempted, setAttempted] = useState(false);
-  if (!state) return <Screen title="Create" back compact />;
+  if (!state) return <Screen title="Create" back />;
   const today = dateAt(now, state.zone, boundaryFor(state));
   const leave = () => router.canGoBack() ? router.back() : router.replace('/habits');
   const nameError = !title.trim() ? 'Enter a name.' : '';
@@ -109,7 +109,7 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     saving.current = false;
     if (saved) leave();
   };
-  return <Screen back compact title={item ? 'Edit' : 'Create'} scrollRef={scroll}>
+  return <Screen back title={item ? 'Edit' : 'Create'} scrollRef={scroll}>
     {name}<Divider />{categoryField}<Divider />{type}
     <View onLayout={event => { scheduleTop.current = event.nativeEvent.layout.y; }}>{schedule}</View>
     <Divider />{stock}

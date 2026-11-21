@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { Switch, View } from 'react-native';
 import { useFirstUseTour } from '../components/first-use-tour';
 import { Button, Copy, Divider, Heading, Screen } from '../components/ui';
-import { AnalyticsChoice } from '../components/analytics-choice';
 import { useStore } from '../data/store';
 import { BrowserNotificationSettings } from '../components/browser-notification-settings';
 
@@ -21,6 +20,5 @@ export default function Settings() {
     <BrowserNotificationSettings zone={state?.zone} />
     <Divider />
     <Button quiet onPress={tour.replay}>Replay introduction</Button>
-    <AnalyticsChoice />
   </Screen>;
 }

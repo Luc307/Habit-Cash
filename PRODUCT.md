@@ -7,14 +7,14 @@ Habit Cash helps people plan habits, record tasks, and review their own progress
 ## Main features
 
 - Five tabs: Home for check-ins, Plan for objectives, Progress for charts and history, Goals for stock milestones and rewards, and Compete for Community and Ranked.
-- Habits, one-off tasks, categories, schedules, history, streaks, attributes, and shareable progress charts.
+- Habits, one-off tasks, categories, schedules, history, streaks, attributes, and progress charts.
 - Goals shows one personal goal and weekly check-ins from its linked habits. An optional euro target uses a manually entered amount. The fictional stock value tracks check-ins separately. Home shows the latest positive check-in and its stock gain.
 - Local-first tracking without an account or network. Native devices use SQLite; web uses IndexedDB.
 - Optional accounts sync private plans, titles, and progress across devices. The latest account snapshot takes priority when device and account revisions differ, without a version prompt. New accounts adopt device data; offline changes upload when the account revision is unchanged. Snapshots are not merged.
 - Communities compare relative progress over a fixed round. Other players never receive private habit titles or plans. Community uses self-reported progress. Ranked Competitive uses shared photo challenges; photos reduce cheating opportunities but cannot verify real-world actions.
 - Compete opens a current round inline and lets players switch between Community and Ranked. Existing bookmarks and ranked notification links still open their mode and results.
 - Community test tools create private test communities with simulated opponents, progress and instant results. Tests use the account’s community slot but never change real stock or habits.
-- Account has one Safety and privacy button opening a plain information screen with privacy details, content rules, reporting, blocking, backup import/export and local deletion. Settings keeps preferences and introduction replay.
+- Account links to one plain Safety and privacy page with privacy choices, backups, sync recovery, reporting, blocking, deletion and support. Settings keeps app preferences and introduction replay.
 
 ## Stock rules
 
