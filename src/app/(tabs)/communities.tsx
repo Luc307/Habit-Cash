@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
-import { Button, Copy, Divider, Screen, useTheme } from '../../components/ui';
+import { useCallback, useState } from 'react';
+import { Text } from 'react-native';
+import { Button, Copy, useTheme } from '../../components/ui';
+import { CompetitionDialog, CompetitionEmblem, CompetitionTab, useDeveloperShortcut } from '../../components/competition-tab';
 import { CommunityPanel } from '../../components/community-panel';
-import { CommunityEntry } from '../../components/community-entry';
 import { CompetitiveDevTools } from '../../components/competitive-dev-tools';
 import { useCompetitive } from '../../data/competitive';
 import { useStore } from '../../data/store';
@@ -11,24 +12,35 @@ export default function Communities() {
   const { colors, styles } = useTheme();
   const account = useCompetitive();
   const { state, update } = useStore();
-  const local = state?.competitive, snapshot = local?.snapshot;
-  const current = account.signedIn ? snapshot?.community : null;
+  const [dialog, setDialog] = useState<'round' | 'tools' | null>(null);
+  const openTools = useCallback(() => setDialog('tools'), []);
+  useDeveloperShortcut(openTools, !dialog);
+  const local = state?.competitive;
+  const current = account.signedIn ? local?.snapshot?.community : null;
   const community = current?.status === 'lobby' || current?.status === 'active' ? current : null;
-  const open = (action: 'create' | 'join') => {
-    if (!account.signedIn) { router.push('/account'); return; }
-    router.push({ pathname: '/community', params: { action } });
-  };
-  if (!account.signedIn) return <Screen title="Community" fill><Divider />
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, paddingVertical: 32 }}>
-      <Text style={[styles.text, { textAlign: 'center', maxWidth: 320 }]}>Log into your account or create one to join a community.</Text>
-      <Button style={{ backgroundColor: colors.highlight, borderColor: colors.highlight }} textColor={colors.background} onPress={() => router.push('/account')}>Sign in to join</Button>
-    </View>
-    <CompetitiveDevTools />
-  </Screen>;
-  return <Screen title="Community" fill={!community}>
-    {community ? <><Divider /><CommunityPanel key={community.id} community={community} /><CompetitiveDevTools /></> : <CommunityEntry disabled={!account.ready || account.busy} onCreate={() => open('create')} onJoin={() => open('join')} />}
-    {account.error ? <View accessibilityRole="alert"><Copy>{account.error}</Copy></View> : null}
-    {account.offline && community && <Copy small>Offline. Showing saved community.</Copy>}
-    {!!local?.rejected.length && <View style={styles.tile}><Copy>{local.rejected.at(-1)!.message}</Copy><Button quiet onPress={() => { void update(s => { if (s.competitive) s.competitive.rejected = []; }); }}>Dismiss</Button></View>}
-  </Screen>;
+  const rejected = local?.rejected.at(-1);
+  const open = (action: 'create' | 'join') => router.push({ pathname: '/community', params: { action } });
+  const primary = { backgroundColor: colors.highlight, borderColor: colors.highlight, alignItems: 'center' } as const;
+  return <>
+    <CompetitionTab title="Community" emblem={<CompetitionEmblem name="Community" onShortcut={openTools} />}
+      summary={community ? `${community.name} · ${community.status === 'lobby' ? 'Lobby' : 'Round in progress'}` : '1–30 day rounds · 2–20 players'}>
+      {account.error && <Text accessibilityRole="alert" numberOfLines={2} style={styles.small}>{account.error}</Text>}
+      {rejected && !community && <Button quiet style={{ alignItems: 'center' }} onPress={() => setDialog('round')}>Review sync notice</Button>}
+      {!account.signedIn ? <Button style={primary} textColor={colors.background} onPress={() => router.push('/account')}>Sign in to join</Button> : community ?
+        <Button style={primary} textColor={colors.background} onPress={() => setDialog('round')}>View community</Button> : <>
+          <Button disabled={!account.ready || account.busy} style={primary} textColor={colors.background} onPress={() => open('create')}>Create community</Button>
+          <Button disabled={!account.ready || account.busy} style={{ alignItems: 'center' }} onPress={() => open('join')}>Join with code</Button>
+        </>}
+    </CompetitionTab>
+    {dialog === 'tools' && <CompetitionDialog title="Community test tools" onClose={() => setDialog(null)}><CompetitiveDevTools onSignIn={() => { setDialog(null); router.push('/account'); }} /></CompetitionDialog>}
+    {dialog === 'round' && <CompetitionDialog title={community ? 'Community round' : 'Sync notice'} onClose={() => setDialog(null)}>
+      {community && <CommunityPanel key={community.id} community={community} />}
+      {account.error && <Copy small>{account.error}</Copy>}
+      {account.offline && community && <Copy small>Offline. Showing saved community.</Copy>}
+      {rejected && <>
+        <Copy>{rejected.message}</Copy>
+        <Button quiet onPress={() => { void update(s => { if (s.competitive) s.competitive.rejected = []; }); if (!community) setDialog(null); }}>Dismiss notice</Button>
+      </>}
+    </CompetitionDialog>}
+  </>;
 }

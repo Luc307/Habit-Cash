@@ -15,3 +15,5 @@ Use the README for setup and public links. Keep product rules and operating proc
 The first-use introduction and web preview share an autoplay cutscene, the first-habit setup and fictional check-in. Only the first real finish can save a habit. The demo completion stays in memory. See PRODUCT.md.
 
 Completed tasks leave the task lists after their planning day and a five-minute minimum. Keep the check-in for scoring and History.
+
+Community and Competitive tabs are fixed-height entry screens. Open round or match details to see longer content. Hold the center icon or press Shift+D on web to open test tools. README lists the app shortcuts.

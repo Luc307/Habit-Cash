@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -12,14 +12,14 @@ import { rankedCommunity, rankedObjectives } from '../domain/ranked-progress';
 import { complete, done, versionAt, type Completion } from '../domain/model';
 import { CategoryIcon } from './action-card';
 import { readableColor } from './color';
-import { Button, Copy, Divider, Icon, Screen, useTheme } from './ui';
+import { Button, Copy, Divider, Icon, useTheme } from './ui';
 import { LeagueBadge } from './league-badge';
 import { LeagueJourney, LeagueOverview } from './league-journey';
 import { CompetitiveChart } from './competitive-chart';
 import { RankedDevTools } from './ranked-dev-tools';
 import { rankedTestMatch, rankedTestProgress, rankedTestFinish, rankedTestUpload, rankedTestState, rankedTestStart } from '../domain/ranked-testing';
 import { useReducedMotion } from './motion';
-import { useFeedback } from './feedback';
+import { CompetitionDialog, CompetitionEmblem, CompetitionTab, useDeveloperShortcut } from './competition-tab';
 import { CompetitionCutscene } from './competition-cutscene';
 import { pendingRankedResult, rankedResultRating } from '../domain/ranked-result';
 
@@ -48,7 +48,8 @@ export function RankedPanel() {
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const snapshot = testSnapshot ?? ranked.snapshot;
   const [journey, setJourney] = useState(false);
-  const [devTools, setDevTools] = useState(false);
+  const [dialog, setDialog] = useState<'match' | 'tools' | null>(null);
+  const openTools = useCallback(() => setDialog('tools'), []);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ match: string; slot: number; completion?: string; item?: string; date?: string; caption: string; photo: string } | null>(null);
   const [processing, setProcessing] = useState(false), [notice, setNotice] = useState('');
@@ -68,6 +69,8 @@ export function RankedPanel() {
   }, []));
   const match = snapshot?.match, me = match?.players.find(player => player.id === owner);
   const result = pendingRankedResult(snapshot, testSnapshot ? testResultDismissed ? ['ranked:private-test'] : [] : state?.competitive?.dismissedResults);
+  const matchOpen = dialog === 'match';
+  useDeveloperShortcut(openTools, !!snapshot && !journey && !dialog && !result);
   const exitResult = async () => {
     if (!result || !owner) return false;
     if (testSnapshot) { setTestResultDismissed(true); return true; }
@@ -147,14 +150,30 @@ export function RankedPanel() {
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Upload failed. Try again.'); }
     finally { uploadLock.current = false; setProcessing(false); }
   };
-  if (!snapshot) return <Screen title="Competitive" scrollEnabled={false}><View style={{ gap: 16 }}>{ranked.error ? <><Copy>{ranked.error}</Copy><Button onPress={() => { void ranked.refresh(); }}>Retry</Button></> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}</View></Screen>;
+  const emblem = <CompetitionEmblem name="Competitive" onShortcut={snapshot ? openTools : undefined} />;
+  if (!snapshot) return <CompetitionTab title="Competitive" emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
+    {ranked.error ? <Button onPress={() => { void ranked.refresh(); }}>Retry</Button> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}
+  </CompetitionTab>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
-  return <Screen title="Competitive" scrollEnabled={!!match || devTools}><Divider tight /><View style={{ gap: match ? 24 : 14 }}>
-    {!match && <LeagueOverview rating={snapshot.rating} onPress={() => setJourney(true)} />}
-    {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
-    {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
-    {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
-    {match ? <>
+  const matchStatus = lobby && match ? `Starts in ${countdown(match.startsAt - now)}` : match?.status === 'review' ? 'Evidence review' : 'Match in progress';
+  const summary = match ? (testSnapshot ? `Test match · ${matchStatus}` : matchStatus) : testSnapshot ? 'Test mode' : snapshot.queue ? 'We’ll notify you when opponents are found.' : 'Three players per ranked match';
+  return <>
+    <CompetitionTab title="Competitive" summary={summary}
+      emblem={match ? emblem : <LeagueOverview rating={snapshot.rating} onShortcut={openTools} onPress={() => setJourney(true)} />}>
+      {ranked.error && <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
+        <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
+      </View>}
+      <Button disabled={!match && (disabled || !!testSnapshot)} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight }} onPress={() => {
+        if (match) { setDialog('match'); return; }
+        if (!snapshot.queue) void ranked.enableNotifications();
+        void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
+      }}>{match ? 'View match' : snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
+    </CompetitionTab>
+    {matchOpen && match && !result && <CompetitionDialog title="Ranked match" onClose={() => { setDialog(null); setSelected(null); setDraft(null); }}>
+      {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
+      {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
+      {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
       {lobby ? <View style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
         <Text accessibilityRole="header" style={styles.subheading}>Round starts in</Text>
         <Text accessibilityLabel={`${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts`} style={[styles.heading, { color: colors.highlight, fontSize: 48, textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{countdown(match.startsAt - now)}</Text>
@@ -196,8 +215,10 @@ export function RankedPanel() {
       {feed.slice(0, feedCount).map(evidence => <EvidencePost key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} match={match} owner={owner} disabled={disabled || !!me?.left || now >= match.reviewEndsAt} onFlag={() => { void act('/ranked/vote', { evidence: evidence.id, valid: !!evidence.flagged }); }} />)}
       {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
       </>}
-    </> : <><Divider tight /><FindMatchButton disabled={disabled} searching={!!snapshot.queue} onPress={() => { if (!snapshot.queue) void ranked.enableNotifications(); void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue'); }} /></>}
-    <RankedDevTools expanded={devTools} onToggle={() => setDevTools(value => !value)} testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
+    </CompetitionDialog>}
+    {dialog === 'tools' && !result && <CompetitionDialog title="Ranked test tools" onClose={() => setDialog(null)}>
+      <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
+    </CompetitionDialog>}
     {focused && result && owner && <Modal visible presentationStyle="fullScreen" animationType="none" onRequestClose={() => { void exitResult(); }}>
       <CompetitionCutscene key={result.id} community={rankedCommunity(result, result.reviewEndsAt)} userId={owner} effects={[]} rating={rankedResultRating(snapshot, owner, !!testSnapshot)} eloChanges={Object.fromEntries(result.players.map(player => [player.id, player.change ?? 0]))} onFinish={exitResult}>
         <CompetitiveChart community={rankedCommunity(result, result.reviewEndsAt)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />
@@ -209,7 +230,7 @@ export function RankedPanel() {
         return <View key={result.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.divider }}><View style={{ flex: 1, gap: 6 }}><Text style={styles.buttonText}>{CHALLENGES.find(c => c.id === result.challenge)?.name ?? 'Competitive'}</Text><Text style={styles.small}>{result.status === 'cancelled' ? 'Cancelled' : `Place ${player?.rank} · +${player?.score ?? 0}%`}</Text></View><Text style={styles.buttonText}>{(player?.change ?? 0) > 0 ? '+' : ''}{player?.change ?? 0} Elo</Text></View>;
       })}</View>}
     </LeagueJourney>}
-  </View></Screen>;
+  </>;
 }
 
 
@@ -276,18 +297,4 @@ function EvidencePost({ evidence, preview, match, owner, disabled, onFlag }: { e
     <EvidenceImage evidence={evidence} preview={preview} />
     <View style={{ gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.small}>{completed === uploaded ? `Completed and uploaded ${uploaded}` : `Completed ${completed}\nUploaded ${uploaded}`}</Text><Text style={[styles.small, { color: rejected ? colors.secondary : colors.accent }]}>{rejected ? 'Flagged by both opponents · Credit removed' : `+${evidence.reward ?? 1}% competition progress`}</Text></View>
   </View>;
-}
-
-function FindMatchButton({ disabled, searching, onPress }: { disabled: boolean; searching: boolean; onPress: () => void }) {
-  const { colors, styles } = useTheme(), reduced = useReducedMotion(), feedback = useFeedback();
-  const [scale] = useState(() => new Animated.Value(1));
-  const press = (value: number) => Animated.timing(scale, { toValue: value, duration: reduced ? 0 : 140, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
-  return <Animated.View style={{ transform: [{ scale }], opacity: disabled ? .5 : 1 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={searching ? 'Cancel search' : 'Find opponents'} accessibilityState={{ disabled, busy: searching }} disabled={disabled} onPressIn={() => press(.975)} onPressOut={() => press(1)} onPress={() => { feedback('tap'); onPress(); }} style={[styles.control, { minHeight: 78, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 22, backgroundColor: searching ? colors.accent : colors.highlight, flexDirection: 'row', alignItems: 'center', gap: 12, boxShadow: colors.controlShadow }]}>
-      {searching ? <ActivityIndicator color={colors.background} /> : <Icon name="Competitive" size={28} color={colors.background} />}
-      <View style={{ flex: 1, gap: 3 }}><Text style={{ color: colors.background, fontSize: 19, fontWeight: '700', letterSpacing: -.4 }}>{searching ? 'Finding opponents' : 'Find opponents'}</Text>{searching && <Text style={{ color: colors.background, fontSize: 13 }}>Cancel search</Text>}</View>
-      {searching && <Text accessibilityLiveRegion="polite" style={{ flex: 1, color: colors.background, fontSize: 11, lineHeight: 16 }}>you will be notified once opponents have been found</Text>}
-      {!searching && <Icon name="Chevron" size={22} color={colors.background} />}
-    </Pressable>
-  </Animated.View>;
 }
