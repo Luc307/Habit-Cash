@@ -18,7 +18,7 @@ Dated tasks enter the automatic-loss budget on their due date in the saved plann
 
 The first-use introduction and web preview share an autoplay cutscene, the first-habit setup and fictional check-in. Only the first real finish can save a habit. The demo completion stays in memory. See PRODUCT.md.
 
-Completed tasks leave the task lists after their planning day and a five-minute minimum. Keep the check-in for scoring and History.
+Completed tasks leave the task lists after their planning day and a five-minute minimum. Keep the check-in for scoring. Progress shows the stock chart below daily progress. The standalone History screen has been removed.
 
 Compete opens an ongoing match or Community round directly. The two mode buttons keep the other mode accessible in the same tab. Old /communities and /competitive links open the matching mode. Hold the entry emblem or press Shift+D on web to open test tools.
 
