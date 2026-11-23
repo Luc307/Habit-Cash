@@ -67,9 +67,9 @@ export default function Account() {
     <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
     {account.signedIn ? <>
       <View style={accountStyles.profileRow}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
-          <Text accessibilityRole="header" style={[styles.heading, { flexShrink: 1, marginTop: 0 }]}>{user?.username ?? user?.name ?? 'Your account'}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit account name" accessibilityState={{ expanded: editingName, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setNameDraft(user?.username ?? user?.name ?? ''); setNameError(''); setEditingName(!editingName); setPhotoOptions(false); }} style={({ pressed }) => [styles.control, { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Icon name="Edit" /></Pressable>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: 6 }}>
+          <Text accessibilityRole="header" style={[styles.heading, { flexShrink: 1, marginTop: 0, lineHeight: 36 }]}>{user?.username ?? user?.name ?? 'Your account'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit account name" accessibilityState={{ expanded: editingName, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setNameDraft(user?.username ?? user?.name ?? ''); setNameError(''); setEditingName(!editingName); setPhotoOptions(false); }} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'flex-start', justifyContent: 'center', paddingBottom: 4, opacity: disabled ? .45 : pressed ? .65 : 1 })}><Icon name="Edit" color={colors.secondary} size={17} /></Pressable>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={state?.profilePicture ? 'Change or remove profile picture' : 'Upload profile picture'} accessibilityState={{ expanded: photoOptions, disabled }} disabled={disabled} onPress={() => { feedback('tap'); setPhotoOptions(!photoOptions); }} style={({ pressed }) => [styles.control, accountStyles.photo, { opacity: disabled ? .45 : pressed ? .65 : 1 }]}>
           {processingPhoto ? <ActivityIndicator color={colors.mint} /> : state?.profilePicture ? <Image accessibilityLabel="Your profile picture" source={{ uri: state.profilePicture }} style={accountStyles.photoImage} /> : <Icon name="Account" />}
