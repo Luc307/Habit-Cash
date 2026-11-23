@@ -36,7 +36,7 @@ function AppExperience() {
     if (isPlaytest && analytics.status === 'on' && pathname === '/competitive') recordAnalytics('competitive_open');
   }, [pathname, analytics.status]);
   const introPreview = pathname === '/intro-preview' || pathname === '/introduction-preview';
-  const showIntro = !['/playtest-feedback', '/playtest-preview'].includes(pathname) && shouldShowIntroOnRoute(Platform.OS, pathname);
+  const showIntro = pathname !== '/playtest-preview' && shouldShowIntroOnRoute(Platform.OS, pathname);
   const { state, error } = useStore();
   const ready = (!!state || !!error) && (!isPlaytest || !['loading', 'ask'].includes(analytics.status));
   const { colors, isDark } = useTheme();

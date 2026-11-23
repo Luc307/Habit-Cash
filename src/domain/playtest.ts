@@ -27,19 +27,3 @@ export const playtestFeedbackAreas = {
   community: 'Community rounds', competitive: 'Competitive', other: 'Something else',
 } as const;
 export const playtestFeedbackMoods = { helpful: 'Helpful', mixed: 'Mixed', frustrating: 'Frustrating' } as const;
-export type PlaytestFeedback = {
-  id: string;
-  area: keyof typeof playtestFeedbackAreas;
-  mood: keyof typeof playtestFeedbackMoods;
-  message: string;
-  version: string;
-};
-
-export function validPlaytestFeedback(value: Record<string, unknown>): value is Record<string, unknown> & PlaytestFeedback {
-  return Object.keys(value).length === 5 &&
-    typeof value.id === 'string' && /^[a-z0-9-]{12,64}$/.test(value.id) &&
-    typeof value.area === 'string' && Object.hasOwn(playtestFeedbackAreas, value.area) &&
-    typeof value.mood === 'string' && Object.hasOwn(playtestFeedbackMoods, value.mood) &&
-    typeof value.message === 'string' && value.message.trim().length >= 10 && value.message.length <= 2000 &&
-    typeof value.version === 'string' && /^[a-z0-9][a-z0-9.+-]{0,63}$/i.test(value.version);
-}

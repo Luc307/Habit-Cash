@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { analyticsConsentVersion, analyticsNames, type AnalyticsEvent } from '../src/domain/analytics';
 import { ApiError, type CompetitiveService } from './service';
-import { playtestDay, playtestDuration, playtestQuestionKeys, playtestQuestions, playtestThoughtsLimit, validPlaytestSource, validPlaytestFeedback } from '../src/domain/playtest';
+import { playtestDay, playtestDuration, playtestQuestionKeys, playtestQuestions, playtestThoughtsLimit, validPlaytestSource } from '../src/domain/playtest';
 
 const day = 86_400_000;
 const names = new Set<string>(analyticsNames);
@@ -149,20 +149,6 @@ export function createAnalytics(service: CompetitiveService, playtest = false) {
       }
       if (!db.prepare('SELECT 1 FROM analytics_installations WHERE id=? AND consent_version=? AND last_seen >= ?').get(id, analyticsConsentVersion, now - 90 * day)) {
         throw new ApiError('Analytics consent is required.', 401);
-      }
-      if (playtest && path === '/analytics/playtest-feedback') {
-        if (!validPlaytestFeedback(body)) throw new ApiError('Choose an area and an experience, then write 10–2000 characters.');
-        service.transaction(() => {
-          if (!db.prepare('SELECT 1 FROM playtest_cohorts WHERE installation=?').get(id)) throw new ApiError('Playtest enrollment is required.', 404);
-          if (db.prepare('SELECT 1 FROM playtest_feedback WHERE installation=? AND id=?').get(id, body.id)) return;
-          const recent = db.prepare('SELECT count(*) AS n FROM playtest_feedback WHERE installation=? AND submitted_at>?')
-            .get(id, now - 3600_000) as { n: number };
-          if (recent.n >= 5) throw new ApiError('Thanks for your feedback. You can send more in an hour.', 429);
-          db.prepare('INSERT INTO playtest_feedback VALUES (?, ?, ?, ?, ?, ?, ?)')
-            .run(id, body.id, body.area, body.mood, body.message.trim(), body.version, now);
-          db.prepare('UPDATE analytics_installations SET last_seen=? WHERE id=?').run(now, id);
-        });
-        return {};
       }
       if (playtest && (path === '/analytics/playtest-status' || path === '/analytics/playtest-survey')) {
         const cohort = db.prepare(`

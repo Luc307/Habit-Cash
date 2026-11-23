@@ -84,12 +84,11 @@ export function showPlaytestDashboard(
     ${table(['Version', 'Installations', 'Events', 'Errors', 'Last activity'], releases.map(release => [
       release.version, release.people, release.events, release.errors, new Date(Number(release.last_seen)).toISOString(),
     ]))}
-    <h2>Written feedback</h2><p>The latest 100 submissions. Text is private to this dashboard.</p>
-    ${feedback.length ? feedback.map(item => `<article>
+    ${feedback.length ? `<h2>Earlier written feedback</h2>${feedback.map(item => `<article>
       <h3>${escape(playtestFeedbackAreas[item.area as keyof typeof playtestFeedbackAreas])}
         · ${escape(playtestFeedbackMoods[item.mood as keyof typeof playtestFeedbackMoods])}</h3>
       <small>${escape(item.source)} · ${escape(item.version)} · ${new Date(Number(item.submitted_at)).toISOString()}</small>
-      <p>${escape(item.message)}</p></article>`).join('') : '<p>No feedback yet.</p>'}
+      <p>${escape(item.message)}</p></article>`).join('')}` : ''}
     <details id="bot-preview"${parameters.get('preview') === 'bots' ? ' open' : ''}>
       <summary>Simulated opponent preview</summary>
       <p>Example Competitive round. An empty ranked queue adds opponents after about 23–27 minutes. Solo Community lobbies get a simulated player after about 22–27 minutes.</p>

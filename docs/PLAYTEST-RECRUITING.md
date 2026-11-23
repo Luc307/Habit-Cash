@@ -2,7 +2,7 @@
 
 These 15 drafts are written in English for Luc to publish as the maker. Copy a title into the title field and the corresponding body into the post. For a recurring thread, paste the body as a comment. No image or video is required.
 
-Each post has its own invitation and feedback link. Keep those links when copying a post so the dashboard can identify its community.
+Each post has its own invitation link. Keep it when copying a post so the dashboard can identify its community.
 
 A friendly tester request still counts as self-promotion under many community rules. The placement notes link to moderator guidance, an existing thread or the community itself. Check the current rules and current thread before publishing. Where permission is unclear, ask the moderators using the message at the end.
 
@@ -29,9 +29,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-productivityapps
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-productivityapps, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## ProductivityHQ
@@ -57,9 +57,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-productivityhq
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-productivityhq, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## alphaandbetausers
@@ -85,9 +85,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-alphaandbetausers
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-alphaandbetausers, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## BetaTests
@@ -113,9 +113,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-betatests
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-betatests, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## TestMyApp
@@ -141,9 +141,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-testmyapp
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-testmyapp, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## betatesters
@@ -169,9 +169,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-betatesters
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-betatesters, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## SideProject
@@ -197,9 +197,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-sideproject
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-sideproject, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## sideprojects
@@ -225,9 +225,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-sideprojects
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-sideprojects, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## promoteMyApp
@@ -253,9 +253,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-promotemyapp
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-promotemyapp, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## buildinpublic
@@ -275,7 +275,7 @@ Hi everyone, I’m Luc. I’m building Habit Cash, a habit tracker where a check
 
 I’m at the point where I need to see how other people use it. My main questions are whether people understand the first check-in, find the chart useful, and choose to come back during the second week.
 
-The beta includes an optional feedback form and a short day-14 survey. I’ll also be looking at consented activity by the version people tested, because I plan to keep making improvements during the test.
+The beta includes a short day-14 survey. I’ll also be looking at consented activity by the version people tested, because I plan to keep making improvements during the test.
 
 If you’re curious, try one real habit. I’d value a specific note about the moment you got stuck or lost interest.
 
@@ -283,9 +283,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-buildinpublic
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-buildinpublic, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## indiehackers
@@ -305,15 +305,15 @@ Hi everyone, I’m Luc. I’m building Habit Cash, a browser app that lets you p
 
 I’m testing a simple product question. After someone sets up a habit and sees the first movement, is there a reason to return the next day?
 
-If you enjoy testing early products, I’d appreciate you trying it with something you actually want to do for 14 days. I’m particularly interested in where the explanation is unclear, which interaction takes too long, and what you’d remove. There’s an optional feedback form inside the beta.
+If you enjoy testing early products, I’d appreciate you trying it with something you actually want to do for 14 days. I’m particularly interested in where the explanation is unclear, which interaction takes too long, and what you’d remove. There’s an optional survey after 14 days.
 
 The beta is free, runs in your browser, and is open to adults 18+. No download is needed. Personal tracking works without an account. Shared rounds require an account, and some playtest opponents are labelled simulations.
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-indiehackers
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-indiehackers, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## startups
@@ -341,7 +341,7 @@ Feedback Requested: Is the first habit easy to set up? Can you understand the ch
 
 Seeking Beta-Testers: Yes, adults 18+ for a free 14-day browser test. Try one habit at your own pace. No download is needed, and personal tracking works without an account. Shared rounds require an account. Some playtest opponents are labelled simulations.
 
-Additional Comments: Activity sharing is optional. Feedback can be sent from the first visit at https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-startups. A short survey opens after 14 days for participants who opt in. The beta receives improvements during the test, and feedback is associated with the version tested. A comment here is welcome too.
+Additional Comments: Activity sharing is optional. A short survey opens after 14 days for participants who opt in. The beta receives improvements during the test. A comment here is welcome too.
 ```
 
 ## indie_startups
@@ -367,9 +367,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-indie-startups
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-indie-startups, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## ProductHuntLaunches
@@ -395,9 +395,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-producthuntlaunches
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-producthuntlaunches, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## indiebiz
@@ -423,9 +423,9 @@ The beta is free, runs in your browser, and is open to adults 18+. No download i
 
 Try it here: https://play.130-61-72-172.sslip.io/?source=reddit-indiebiz
 
-Use it at your own pace over 14 days. You can send feedback from your first visit here: https://play.130-61-72-172.sslip.io/playtest-feedback?source=reddit-indiebiz, or leave a comment below. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
+Use it at your own pace over 14 days. Feedback is welcome in the comments. Sharing product activity is optional. Participants who opt in also get a short survey after 14 days.
 
-I’ll be improving the beta during the test. Feedback is saved with the version you tried. Thanks for taking a look.
+I’ll be improving the beta during the test. Thanks for taking a look.
 ```
 
 ## Moderator message when the posting rules are unclear

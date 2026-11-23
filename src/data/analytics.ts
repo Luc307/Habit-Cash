@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { analyticsConsentVersion, type AnalyticsEvent, type AnalyticsName } from '../domain/analytics';
 import { readAnalyticsPreference, watchAnalyticsPreference, writeAnalyticsPreference } from './analytics-preference';
-import { validPlaytestSource, type PlaytestFeedback } from '../domain/playtest';
+import { validPlaytestSource } from '../domain/playtest';
 
 type Preference = { status: 'loading' | 'ask' | 'off' } | { status: 'on' | 'withdrawing'; token: string };
 const base = (process.env.EXPO_PUBLIC_COMPETITIVE_API_URL ?? '').replace(/\/$/, '');
@@ -65,15 +65,6 @@ export async function playtestSurvey(answers?: Record<string, string>) {
   const response = await request(answers ? 'playtest-survey' : 'playtest-status', answers ?? {}, preference.token);
   if (!response.ok) throw new Error('Playtest request failed.');
   return await response.json() as { dueAt: number; answered: boolean };
-}
-
-export async function sendPlaytestFeedback(feedback: Omit<PlaytestFeedback, 'version'>) {
-  if (!isPlaytest || preference.status !== 'on') throw new Error('Playtest consent is required.');
-  const response = await request('playtest-feedback', { ...feedback, version }, preference.token);
-  if (!response.ok) {
-    const result = await response.json() as { error?: string };
-    throw new Error(result.error ?? 'Could not save your feedback. Please retry.');
-  }
 }
 
 export async function setAnalyticsConsent(enabled: boolean) {

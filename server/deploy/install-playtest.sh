@@ -141,6 +141,6 @@ phase=public-dashboard
 test "$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$hostname/api/analytics/playtest-dashboard")" = 401
 phase=public-pages
 curl --fail --silent "https://$hostname/?source=oracle-smoke" | grep -F 'Habit Cash' >/dev/null
-curl --fail --silent "https://$hostname/playtest-feedback" | grep -F 'Habit Cash' >/dev/null
+curl --fail --silent "https://$hostname/playtest-preview" | grep -F 'Habit Cash' >/dev/null
 curl --fail --silent "https://$hostname/oracle-release.json" | cmp - "$release/web/oracle-release.json"
 echo "Verified playtest at https://$hostname"

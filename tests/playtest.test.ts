@@ -58,7 +58,7 @@ test('playtest dashboard requires its own credentials and the regular API has no
   }
 });
 
-test('written feedback is private, retry-safe, limited and removed with consent', async () => {
+test('the retired feedback form rejects submissions and keeps earlier feedback private', async () => {
   const service = new CompetitiveService();
   const api = createApi(service, [], false, false, createHash('sha256').update('luc:owner-password-for-private-feedback').digest('hex'));
   api.listen(0, '127.0.0.1');
@@ -70,24 +70,20 @@ test('written feedback is private, retry-safe, limited and removed with consent'
     const analytics = createAnalytics(service, true);
     const { token } = analytics.post('/analytics/consent', { version: 1, source: 'reddit-testmyapp' }, undefined) as { token: string };
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
-    const body = { id: 'feedback-retry-123', area: 'chart', mood: 'mixed', message: '<script>alert("private feedback")</script>', version: 'build-2' };
-    const submit = (payload = body, authorization = headers) => fetch(`${base}/analytics/playtest-feedback`, {
-      method: 'POST', headers: authorization, body: JSON.stringify(payload),
+    const submission = await fetch(`${base}/analytics/playtest-feedback`, {
+      method: 'POST', headers, body: '{}',
     });
-    assert.equal((await submit(body, { ...headers, Authorization: '' })).status, 401);
-    assert.equal((await submit({ ...body, message: 'short' })).status, 400);
-    assert.equal((await submit()).status, 200);
-    assert.equal((await submit()).status, 200);
-    assert.equal(analytics.playtestReport().feedback.length, 1);
-    assert.equal(analytics.playtestReport().feedback[0].version, 'build-2');
-    for (let index = 0; index < 4; index++) assert.equal((await submit({ ...body, id: `feedback-extra-${index}` })).status, 200);
-    assert.equal((await submit({ ...body, id: 'feedback-limit-123' })).status, 429);
-    assert.equal((await submit()).status, 200);
+    assert.equal(submission.status, 404);
+    assert.equal((await fetch(`${base}/analytics/playtest-dashboard`)).status, 401);
+    service.db.prepare(`
+      INSERT INTO playtest_feedback SELECT installation, 'earlier-feedback', 'chart', 'mixed', ?, 'old-build', ?
+      FROM playtest_cohorts
+    `).run('<script>alert("private feedback")</script>', Date.now());
     const dashboard = await fetch(`${base}/analytics/playtest-dashboard?refresh=off`, {
       headers: { Authorization: `Basic ${Buffer.from('luc:owner-password-for-private-feedback').toString('base64')}` },
     });
     const html = await dashboard.text();
-    assert.match(html, /Written feedback/);
+    assert.match(html, /Earlier written feedback/);
     assert.match(html, /&lt;script&gt;/);
     assert(!html.includes('<script>'));
     assert(!html.includes('http-equiv="refresh"'));
