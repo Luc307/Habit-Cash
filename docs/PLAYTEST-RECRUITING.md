@@ -1,10 +1,50 @@
-# Habit Cash — Reddit beta tester posts
+# Habit Cash playtest recruiting
 
-These 15 drafts are written in English for Luc to publish as the maker. Copy a title into the title field and the corresponding body into the post. For a recurring thread, paste the body as a comment. No image or video is required.
+## First recruitment wave
 
-Each post has its own invitation and feedback link. Keep those links when copying a post so the dashboard can identify its community.
+Start with Betabound and a small group of adults who have agreed to receive a personal invitation. Keep one source tag per channel and record the first confirmed public URL and UTC time for any public listing. No recruitment listing is confirmed public for this wave.
 
-A friendly tester request still counts as self-promotion under many community rules. The placement notes link to moderator guidance, an existing thread or the community itself. Check the current rules and current thread before publishing. Where permission is unclear, ask the moderators using the message at the end.
+### Betabound
+
+**Status (2026-11-21)** Submitted once. The form confirmed receipt. Editorial review is pending. A signed-out search showed no public listing.
+
+The announcement is free and reviewed. Betabound asks for a working beta and an entry page that explains how to join and send feedback. The current entry uses “Playtest” in the signup dialog. Betabound's FAQ asks for an explicit beta label, so ask whether they accept that wording if the reviewer flags it. Use Luc's approved contact address for editorial follow-up. [Announcement form](https://betabound.com/announce/) · [Developer FAQ](https://betabound.com/product-developer-faq/)
+
+**Product** Habit Cash
+
+**Form choices** Web · Personal/Home · Open · Now
+
+**Brief description** Check off a real habit and watch it move a fictional stock chart in this free, 14-day browser beta.
+
+**Beta URL** https://play.130-61-72-172.sslip.io/?source=betabound
+
+**Tester requirements** Adults 18+ with a mobile or desktop browser. Try one everyday routine at your own pace for up to 14 days.
+
+> Habit Cash makes a routine visible on a fictional stock chart. Pick one habit you already want to do and try logging it for up to 14 days. We’re looking for adults 18+ who can tell us what was confusing at the first check-in and what made them come back or stop. The free beta runs in your browser. Personal tracking needs no account. Activity sharing is optional. If you opt in, you can [send feedback from day one](https://play.130-61-72-172.sslip.io/playtest-feedback?source=betabound) and answer a short survey when you return after day 14.
+
+### Personal invitations
+
+Use for a small first group of adults who welcome a beta invitation. Keep this source distinct from public listings.
+
+> I’m testing Habit Cash, a browser app where checking off a habit moves a fictional stock chart. If you’re 18+ and have one routine you want to try, could you use it for up to 14 days? I’d love to hear what feels easy or where you lose interest. It’s free and personal tracking needs no account. Sharing activity is optional. [Try the beta](https://play.130-61-72-172.sslip.io/?source=direct-invite) · [Send feedback](https://play.130-61-72-172.sslip.io/playtest-feedback?source=direct-invite)
+
+### Peerlist Launchpad
+
+Reserve for a later wave. Peerlist invites project owners to get early users and feedback. Publishing requires a verified owner profile and the Monday launch window. Keep this cohort identifiable because the audience mainly consists of developers and designers. [Launchpad](https://peerlist.io/launchpad) · [Verification rule](https://peerlist.io/scroll/post/ACTHOK8Q9KRBE8GML2AMLAPBBR9689)
+
+> I built Habit Cash to see whether a fictional stock chart makes small habits easier to follow. I’m running a free, 14-day browser beta for adults 18+. Try logging one real habit and tell me whether the chart is clear after the first check-in. Personal tracking needs no account. Activity sharing is optional. [Try Habit Cash](https://play.130-61-72-172.sslip.io/?source=peerlist-launchpad) · [Send feedback](https://play.130-61-72-172.sslip.io/playtest-feedback?source=peerlist-launchpad)
+
+## Reddit status
+
+Pause Reddit for this wave. Five prior submissions were automatically filtered. Do not resubmit them or route around the filters.
+
+- r/TestMyApp (`1y0m3kf`)
+- r/SideProject (`1y0m4im`)
+- r/alphaandbetausers (`1y0mbc8`)
+- r/betatesters (`1y0mcej`)
+- r/ProductivityHQ (`1y284oj`). The moderation request failed with “You can’t message that user.”
+
+The drafts below are retained for reference. Before any later attempt, verify current rules, eligibility and placement. The old r/ProductivityApps thread is archived.
 
 ## ProductivityApps
 

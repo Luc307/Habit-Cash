@@ -55,3 +55,11 @@ Objective rewards use browser animations for transform and opacity on web and th
 Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. Goals shows the next milestone and reward status. Account shows the equipped title.
 
 The five tabs are Home, Plan, Progress, Goals and Compete. The compact stock chart links to Progress and credits the latest positive check-in. Goals keeps one personal goal with linked habits, weekly check-ins and optional manually recorded euro progress. Personal goals sync with the account and stay out of competition planning.
+
+## Laptop handoff (2026-11-23)
+
+Start from codex/laptop-handoff. It is based on the deployed five-tab main commit f62b1bf and includes the desktop recruitment and playtest measurement notes. Use the README's local setup with Node.js 24. Copy .env.example to .env.local so the dev app talks to its own API. GitHub sign-in as Luc307 gives access to the private repository and its deployment workflow.
+
+Saved branches under codex/laptop-backup/ preserve the original desktop edits (desktop), the in-progress playtest and competition layout work (playtest and competition-layout), the personal stock goal commit (personal-stock-goal), the GitHub Desktop stash commit (desktop-stash), and three older checkouts (older-pencil, older-rewards, older-design). These branches are recovery points. Inspect their changes before integrating them into current main.
+
+Desktop credentials, local database files, and browser storage stay on the desktop. Local testing on the laptop starts with a fresh database. The live playtest dashboard uses its existing owner credential.
