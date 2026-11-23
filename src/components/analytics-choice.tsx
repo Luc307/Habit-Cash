@@ -1,31 +1,41 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { analyticsAvailable, isPlaytest, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
-import { Button, Copy } from './ui';
+import { SettingRow, SettingSwitch } from './setting-row';
+import { Confirm, FieldError } from './ui';
 
 export function AnalyticsChoice() {
   const { status } = useAnalyticsPreference();
-  const [expanded, setExpanded] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
   if (!analyticsAvailable || status === 'loading') return null;
 
   const change = async (enabled: boolean) => {
+    setConfirming(false);
     setBusy(true);
-    setError(false);
-    setError(!await setAnalyticsConsent(enabled));
+    setError('');
+    if (!await setAnalyticsConsent(enabled)) setError('Could not save data sharing. Try again.');
     setBusy(false);
   };
-  return <>
-    <Button quiet onPress={() => setExpanded(value => !value)}>{expanded ? 'Hide analytics options' : 'Optional analytics'}</Button>
-    {expanded && <View style={{ gap: 12 }}>
-      {isPlaytest && <Copy small>Sharing includes your invite source, app version, optional written feedback and day-14 answers.</Copy>}
-      <Copy small>Share which steps you reach and which actions fail, with your platform and app version. We use a random code for this app installation. Habit names, account details and photos stay out of analytics.</Copy>
-      <Copy small>Optional for adults 18+. You can turn sharing off and remove active analytics here.</Copy>
-      {status === 'withdrawing' ? <Copy small>Sharing is off. Removal will retry when you reconnect.</Copy>
-        : status === 'on' ? <Button quiet disabled={busy} onPress={() => { void change(false); }}>Stop sharing and remove analytics</Button>
-        : <Button disabled={busy} onPress={() => { void change(true); }}>I’m 18 or older and agree to share</Button>}
-      {error && <Copy small>Could not update analytics. Check your connection and try again.</Copy>}
-    </View>}
-  </>;
+
+  return <View style={{ gap: 8 }}>
+    <SettingRow label="Data sharing" description={status === 'withdrawing'
+      ? 'Sharing is off. Removal will retry when you reconnect.'
+      : 'Optional app usage analytics · Ages 18+'}>
+      <SettingSwitch accessibilityLabel="Data sharing" value={status === 'on'}
+        disabled={busy || confirming || status === 'withdrawing'} onValueChange={enabled => {
+          setError('');
+          if (enabled) setConfirming(true);
+          else void change(false);
+        }} />
+    </SettingRow>
+    {confirming && <Confirm title="Share app usage?" action="I’m 18 or older and agree"
+      onCancel={() => setConfirming(false)} onConfirm={() => { void change(true); }}>
+      Share app activity, errors, platform and app version using a random installation ID. Habit names, account details and photos stay private.
+      {isPlaytest ? ' Playtest sharing includes invite source, submitted feedback and survey answers.' : ''}
+      {' Turning sharing off removes active analytics.'}
+    </Confirm>}
+    <FieldError>{error}</FieldError>
+  </View>;
 }

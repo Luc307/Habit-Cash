@@ -11,6 +11,9 @@ import { validUsername } from '../domain/username';
 import { validProfilePicture } from '../domain/profile-picture';
 import { useFeedback } from '../components/feedback';
 import { LeagueBadge } from '../components/league-badge';
+import { AnalyticsChoice } from '../components/analytics-choice';
+import { BrowserNotificationSettings } from '../components/browser-notification-settings';
+import { SettingRow, SettingSwitch } from '../components/setting-row';
 
 export default function Account() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
@@ -109,10 +112,22 @@ export default function Account() {
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
       </View>
     </>}
-    <View style={{ gap: 12 }}>
+    {!deletionMode && <View>
+      <Text accessibilityRole="header" style={styles.subheading}>Settings</Text>
+      <AnalyticsChoice />
+      <SettingRow label="Sounds">
+        <SettingSwitch accessibilityLabel="Sounds" disabled={saving} value={state?.preferences.sounds !== false}
+          onValueChange={value => { void act(s => { s.preferences.sounds = value; }); }} />
+      </SettingRow>
+      <SettingRow label="Haptics">
+        <SettingSwitch accessibilityLabel="Haptics" disabled={saving} value={state?.preferences.haptics !== false}
+          onValueChange={value => { void act(s => { s.preferences.haptics = value; }); }} />
+      </SettingRow>
+      <BrowserNotificationSettings zone={state?.zone} />
+    </View>}
+    <View style={{ gap: 8 }}>
       <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
       {account.signedIn && (account.error || account.offline || account.conflict) && <Copy small>Sync needs attention.</Copy>}
-      {!deletionMode && <Button quiet onPress={() => router.push('/settings')}>Settings</Button>}
     </View>
   </Screen>;
 }

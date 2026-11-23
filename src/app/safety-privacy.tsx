@@ -2,7 +2,6 @@ import { Link, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { AccountSyncControls } from '../components/account-sync-controls';
-import { AnalyticsChoice } from '../components/analytics-choice';
 import { DeviceDataControls } from '../components/device-data-controls';
 import { SafetyCenter } from '../components/safety-controls';
 import { DocumentTheme } from '../components/theme';
@@ -42,7 +41,6 @@ export default function SafetyPrivacy() {
   return <DocumentTheme><Screen title="Safety and privacy" back backFallback="/account" showAccount={false} plain>
     <Section title="Privacy" first>
       <DocumentLink href="/privacy">Privacy policy</DocumentLink>
-      <AnalyticsChoice />
     </Section>
     <Section title="Backups and sync">
       <DeviceDataControls />
@@ -59,6 +57,7 @@ export default function SafetyPrivacy() {
     <Section title="Help and terms">
       <DocumentLink href="/support">Support and privacy requests</DocumentLink>
       <DocumentLink href="/terms">Terms of use</DocumentLink>
+      <DocumentLink href="/settings">App information</DocumentLink>
       {analyticsAvailable && isPlaytest && <DocumentLink href="/playtest-feedback">Give playtest feedback</DocumentLink>}
     </Section>
   </Screen></DocumentTheme>;
