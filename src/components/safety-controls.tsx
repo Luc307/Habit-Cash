@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { id } from '../domain/model';
-import { Button, Copy, Confirm, Heading, Field } from './ui';
+import { Button, Copy, Confirm, Field, useTheme } from './ui';
 
 type Safety = { policy: string; accepted: boolean; blocks: { id: string; name: string }[]; playersLimited: boolean; players: { id: string; name: string }[]; photos: { id: string; user: string; caption: string; at: number }[] };
 const reasons = [
@@ -17,6 +17,7 @@ export function SafetyCenter() {
   return <SafetySession key={owner ?? 'signed-out'} owner={owner} />;
 }
 function SafetySession({ owner }: { owner?: string }) {
+  const { styles } = useTheme();
   const account = useCompetitive();
   const [data, setData] = useState<Safety | null>(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false), [target, setTarget] = useState<{ user: string; name: string; evidence?: string } | null>(null);
@@ -38,8 +39,7 @@ function SafetySession({ owner }: { owner?: string }) {
   return <View style={{ gap: 8 }}>
     {data && !data.accepted && <><Copy small>Before joining or sharing, read the content rules. Never share faces, private documents, location details, sexual content or sensitive habit information.</Copy><Button disabled={busy} onPress={() => { void act('/safety/accept', { policy: data.policy }); }}>I accept the content rules</Button></>}
     {data?.accepted && <Copy small>Content rules accepted.</Copy>}
-    <Heading>Reporting and blocking</Heading>
-    <Copy small>Report a player or an uploaded photo here. Safety reports are private and do not affect scoring flags.</Copy>
+    <Copy small>Safety reports are private and separate from scoring disputes.</Copy>
     <Button quiet disabled={!data} onPress={() => { setReporting(!reporting); setTarget(null); }}>Report a player or photo</Button>
     {reporting && data && !target && <>
       <Field label="Find a player by account name" value={search} onChangeText={setSearch} maxLength={24} autoCapitalize="none" autoCorrect={false} />
@@ -51,7 +51,7 @@ function SafetySession({ owner }: { owner?: string }) {
       {data.photos.map(photo => <Button quiet key={photo.id} onPress={() => setTarget({ user: photo.user, name: data.players.find(player => player.id === photo.user)?.name ?? 'player', evidence: photo.id })}>{photo.caption || 'Photo'} · {new Date(photo.at).toLocaleDateString()}</Button>)}
     </>}
     {reporting && target && <><PlayerSafety key={target.evidence ?? target.user} {...target} onChange={() => { void account.request<Safety>('/safety/me').then(setData).catch(() => setMessage('Saved. Reopen this screen to refresh blocks.')); }} /><Button quiet onPress={() => setTarget(null)}>Choose another player or photo</Button></>}
-    <Heading>Blocked players</Heading>
+    <Text accessibilityRole="header" style={styles.subheading}>Blocked players</Text>
     {data && !data.blocks.length && <Copy small>No blocked players.</Copy>}
     {data?.blocks.map(player => <Button key={player.id} quiet disabled={busy} onPress={() => { void act('/safety/block', { user: player.id, blocked: false }); }}>Unblock {player.name}</Button>)}
     {message ? <Copy small>{message}</Copy> : null}

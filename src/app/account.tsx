@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View 
 import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Divider, Button, Confirm, Copy, Field, FieldError, Heading, Icon, Screen, useTheme } from '../components/ui';
+import { Divider, Button, Copy, Field, FieldError, Heading, Icon, Screen, useTheme } from '../components/ui';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { validUsername } from '../domain/username';
@@ -24,7 +24,6 @@ export default function Account() {
   const [visible, setVisible] = useState(false), [notice, setNotice] = useState('');
   const [photoOptions, setPhotoOptions] = useState(false), [processingPhoto, setProcessingPhoto] = useState(false);
   const [editingName, setEditingName] = useState(false), [nameDraft, setNameDraft] = useState(''), [nameError, setNameError] = useState('');
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const disabled = account.busy || saving || processingPhoto || !account.ready || !account.configured;
   const user = state?.competitive?.snapshot?.user;
   const usernameError = !validUsername(username) ? 'Use 3–24 letters, numbers or underscores.' : '';
@@ -35,7 +34,7 @@ export default function Account() {
     setSignInError('');
     if (usernameError || passwordError) return;
     const result = await account.submit(deletionMode ? '/login' : '/authenticate', { username: username.trim(), password }, setSignInError);
-    if (result === 'signed-in') { setPassword(''); setNotice(''); setVisible(false); setAttempted(false); }
+    if (result === 'signed-in') { setUsername(''); setPassword(''); setNotice(''); setVisible(false); setAttempted(false); }
   };
   const accessError = signInError || account.error || (!account.configured ? 'Account connection is unavailable in this build. Local tracking remains available.' : '');
   const changePhoto = async () => {
@@ -62,7 +61,6 @@ export default function Account() {
     finally { setProcessingPhoto(false); }
   };
   if (deletionMode && account.signedIn) return <Redirect href="/delete-account" />;
-  const privacyButton = <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>;
   return <Screen title="Account" back fill showAccount={false}>
     {!account.ready && <ActivityIndicator color={colors.mint} />}
     {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View> : null}
@@ -89,16 +87,6 @@ export default function Account() {
       <Divider tight /><LeagueBadge rating={user?.rating} large /><Divider tight />
       {state?.title && <View style={{ gap: 8 }}><Heading>Title</Heading><Copy>{state.title}</Copy></View>}
       {!account.configured && <Copy small>Account connection is unavailable in this build. Local tracking remains available.</Copy>}
-      <View style={{ gap: 12 }}>
-        {privacyButton}
-        {(account.error || account.offline || account.conflict) && <Copy small>Sync needs attention. Open Safety and privacy to review it.</Copy>}
-        <Button quiet onPress={() => router.push('/settings')}>Settings</Button>
-      </View>
-      {confirmSignOut ? <Confirm title="Sign out?" action="Sign out" onCancel={() => setConfirmSignOut(false)} onConfirm={async () => {
-        if (await account.logout()) { setConfirmSignOut(false); setUsername(''); }
-      }}>Your data must sync first. Signing out clears this device’s account copy. Sign in again to restore it.</Confirm>
-        : <Button quiet disabled={disabled} onPress={() => setConfirmSignOut(true)}>Sign out</Button>}
-      {confirmSignOut && <FieldError>{account.error}</FieldError>}
     </> : <>
       <Field label="Account name" value={username} onChangeText={value => { setUsername(value); setSignInError(''); }} autoComplete="username" textContentType="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!account.busy} error={attempted ? usernameError : ''} />
       <View style={{ gap: 8 }}>
@@ -119,10 +107,13 @@ export default function Account() {
       <View style={accountStyles.accessInfo}>
         <Text style={[styles.small, accountStyles.subtle]}>{deletionMode ? 'Use your existing account name and password. There is no password recovery.' : 'New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores. New passwords need 12–50 characters; existing passwords still work. There is no password recovery.'}</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
-        {privacyButton}
-        {!deletionMode && <Button quiet onPress={() => router.push('/settings')}>Settings</Button>}
       </View>
     </>}
+    <View style={{ gap: 12 }}>
+      <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
+      {account.signedIn && (account.error || account.offline || account.conflict) && <Copy small>Sync needs attention.</Copy>}
+      {!deletionMode && <Button quiet onPress={() => router.push('/settings')}>Settings</Button>}
+    </View>
   </Screen>;
 }
 

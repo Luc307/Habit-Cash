@@ -40,7 +40,7 @@ Light-mode Home and Habits were reviewed in a 390px mobile browser viewport; Hom
 
 Goals puts the personal goal first, with linked check-ins and an inline update for manually tracked euros. Stock milestones sit below a divider, with the next milestone visible and the full list expandable. Home uses a 112-point chart. Full chart height responds to width at 0.58, bounded to 196–246.
 
-Safety and privacy uses a white reading surface, near-black text and monochrome controls in both appearances. Sections group privacy choices, device data and sync, reporting, account security and support.
+Safety and privacy uses a white reading surface, near-black text and monochrome controls in both appearances. Divided sections group privacy choices, backups and sync, community safety, account actions, and help. Policy links use underlined text.
 
 Task dates use an expandable inline calendar shared across web, iOS, and Android. Weeks start on Monday. Month controls, Today, and No date support selection without typing. Selected dates use a border and fill; today uses a border. Date calculations use UTC calendar days to avoid time-zone and daylight-saving shifts. Native device appearance remains unverified.
 
