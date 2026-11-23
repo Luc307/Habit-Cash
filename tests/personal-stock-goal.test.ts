@@ -4,7 +4,7 @@ import { parseBackup } from '../src/data/validate';
 import { accountData, accountFingerprint, competitionPlanning } from '../src/domain/account';
 import { localRunOffer } from '../src/domain/competitive';
 import { complete, emptyState, replay, saveItem, startRun, undo } from '../src/domain/model';
-import { goalCheckInsThisWeek, latestStockGain, parseEuroAmount, savePersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
+import { latestStockGain, personalGoalWeek, parseEuroAmount, savePersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
 
 const MONDAY = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 86_400_000;
@@ -46,10 +46,10 @@ test('weekly goal progress counts linked habit check-ins by planning date', () =
   complete(state, running.id, MONDAY);
   complete(state, stretching.id, MONDAY);
   complete(state, running.id, MONDAY + DAY);
-  assert.equal(goalCheckInsThisWeek(state, '2026-11-17'), 2);
+  assert.equal(personalGoalWeek(state, '2026-11-17').checkIns, 2);
   undo(state, state.completions[3].id, MONDAY + DAY + 1);
-  assert.equal(goalCheckInsThisWeek(state, '2026-11-17'), 1);
-  assert.equal(goalCheckInsThisWeek(state, '2026-11-23'), 0);
+  assert.equal(personalGoalWeek(state, '2026-11-17').checkIns, 1);
+  assert.equal(personalGoalWeek(state, '2026-11-23').checkIns, 0);
 });
 
 test('personal goals round-trip in account backups and stay out of competition planning', () => {
@@ -76,7 +76,7 @@ test('real euro progress is stored in cents and stays separate from habit and st
   savePersonalGoal(state, 'Earn €1,000', [habit.id], { target: 100_000, current: 12_550 });
   const checkIn = complete(state, habit.id, MONDAY)!;
   assert.ok(replay(state, MONDAY)[state.runs[0].id].gains[checkIn.id] > 0);
-  assert.equal(goalCheckInsThisWeek(state, '2026-11-16'), 1);
+  assert.equal(personalGoalWeek(state, '2026-11-16').checkIns, 1);
   assert.deepEqual(parseBackup(JSON.stringify(accountData(state))).personalGoal?.euro, { target: 100_000, current: 12_550 });
   const beforeAmountUpdate = replay(state, MONDAY)[state.runs[0].id].value;
   updatePersonalGoalAmount(state, 25_075);
@@ -84,4 +84,25 @@ test('real euro progress is stored in cents and stays separate from habit and st
   assert.equal(replay(state, MONDAY)[state.runs[0].id].value, beforeAmountUpdate);
   assert.throws(() => savePersonalGoal(state, 'Earn €1,000', [habit.id], { target: 0, current: 10 }), /valid euro/);
   assert.throws(() => parseBackup(JSON.stringify({ ...state, personalGoal: { ...state.personalGoal, euro: { target: 100_000, current: -1 } } })), /Invalid backup/);
+});
+
+test('goal week attributes only linked habits and only gains from the displayed stock run', () => {
+  const state = setup();
+  const [running, stretching] = state.items;
+  savePersonalGoal(state, 'My first 5K', [running.id]);
+  const [run] = state.runs;
+  const monday = complete(state, running.id, MONDAY)!;
+  const unrelated = complete(state, stretching.id, MONDAY)!;
+  const tuesday = complete(state, running.id, MONDAY + DAY)!;
+  complete(state, running.id, MONDAY + DAY * 2);
+  const gains = { [monday.id]: 12, [tuesday.id]: 15, [unrelated.id]: 100 };
+  assert.deepEqual(personalGoalWeek(state, '2026-11-17', run.id, gains), {
+    days: [1, 1, 0, 0, 0, 0, 0],
+    checkIns: 2,
+    byHabit: new Map([[running.id, { checkIns: 2, stockGain: 27 }]]),
+    stockGain: 27,
+  });
+  assert.equal(personalGoalWeek(state, '2026-11-17', 'another-run', gains).stockGain, 0);
+  undo(state, tuesday.id, MONDAY + DAY + 1);
+  assert.equal(personalGoalWeek(state, '2026-11-17', run.id, gains).stockGain, 12);
 });

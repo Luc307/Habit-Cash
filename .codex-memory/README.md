@@ -52,6 +52,6 @@ Playtest recruitment starts with source-tagged invitations. Five Reddit posts we
 
 Objective rewards use browser animations for transform and opacity on web and the native driver on devices. Check-in confirmations are announced without adding a visible row.
 
-Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. Goals shows the next milestone and reward status. Account shows the equipped title.
+Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. The stock detail screen opened from Home shows the next milestone and reward status below the chart. Account shows the equipped title.
 
-The five tabs are Home, Plan, Progress, Goals and Compete. The compact stock chart links to Progress and credits the latest positive check-in. Goals keeps one personal goal with linked habits, weekly check-ins and optional manually recorded euro progress. Personal goals sync with the account and stay out of competition planning.
+The five tabs are Home, Plan, Progress, Goals and Compete. The compact stock chart credits the latest positive check-in and opens the stock detail screen. Goals keeps one personal goal with daily and per-habit weekly check-ins, its weekly contribution to the displayed stock run, and optional manually recorded euro progress. Personal goals sync with the account and stay out of competition planning.

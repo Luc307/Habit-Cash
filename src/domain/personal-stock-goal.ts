@@ -61,13 +61,23 @@ export function latestStockGain(state: State, run: string, gains: Record<string,
   return title ? { title, gain: gains[latest.id] } : undefined;
 }
 
-export function goalCheckInsThisWeek(state: State, today: string) {
+export function personalGoalWeek(state: State, today: string, run?: string, gains?: Record<string, number>) {
+  const days = Array<number>(7).fill(0);
+  const byHabit = new Map<string, { checkIns: number; stockGain: number }>();
   const linked = new Map(state.items.filter(item => state.personalGoal?.habits.includes(item.id)).map(item => [item.id, item]));
-  if (!linked.size) return 0;
   const monday = addDays(today, -((weekday(today) + 6) % 7));
-  return state.completions.filter(completion => {
-    if (completion.undone !== null || completion.date < monday || completion.date > today) return false;
+  let checkIns = 0;
+  let stockGain = 0;
+  for (const completion of state.completions) {
+    if (completion.undone !== null || completion.date < monday || completion.date > today) continue;
     const habit = linked.get(completion.item);
-    return habit && (completion.kind ?? versionAt(habit.versions, completion.date)?.kind ?? habit.kind) === 'habit';
-  }).length;
+    if (!habit || (completion.kind ?? versionAt(habit.versions, completion.date)?.kind ?? habit.kind) !== 'habit') continue;
+    days[(weekday(completion.date) + 6) % 7]++;
+    const gain = completion.run === run ? Math.max(0, gains?.[completion.id] ?? 0) : 0;
+    const totals = byHabit.get(habit.id);
+    byHabit.set(habit.id, { checkIns: (totals?.checkIns ?? 0) + 1, stockGain: (totals?.stockGain ?? 0) + gain });
+    checkIns++;
+    stockGain += gain;
+  }
+  return { days, byHabit, checkIns, stockGain };
 }

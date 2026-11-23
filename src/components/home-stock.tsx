@@ -29,7 +29,7 @@ export function HomeStock({ points, value, zone, gain, onOpen }: { points: Point
     return () => { progress.removeListener(listener); animation.stop(); };
   }, [signature, reduced]);
   const gainLabel = gain ? `Last gain · ${gain.title} · +${money(gain.gain).replace('$ ', '$')}` : '';
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. ${gainLabel ? `${gainLabel}. ` : ''}Open Progress`} onPress={onOpen}
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. ${gainLabel ? `${gainLabel}. ` : ''}Open stock chart`} onPress={onOpen}
     style={({ pressed }) => [styles.tile, {
       padding: 16, borderWidth: 1, borderColor: colors.controlBorder, borderCurve: 'continuous',
       boxShadow: isDark ? '0 8px 24px #00000040' : '0 8px 24px #18274114',

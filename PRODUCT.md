@@ -6,9 +6,9 @@ Habit Cash helps people plan habits, record tasks, and review their own progress
 
 ## Main features
 
-- Five tabs: Home for check-ins, Plan for objectives, Progress for charts and history, Goals for stock milestones and rewards, and Compete for Community and Ranked.
+- Five tabs: Home for check-ins, Plan for objectives, Progress for daily progress and charts, Goals for personal goals, and Compete for Community and Ranked.
 - Habits, one-off tasks, categories, schedules, history, streaks, attributes, and progress charts.
-- Goals shows one personal goal and weekly check-ins from its linked habits. An optional euro target uses a manually entered amount. The fictional stock value tracks check-ins separately. Home shows the latest positive check-in and its stock gain.
+- Goals centers on one personal goal. It shows linked check-ins by planning day and by habit, plus the stock those check-ins earned this week in the run displayed on Home. An optional euro target uses a manually entered amount. Home shows the latest positive check-in and its stock gain. The stock detail screen opened from Home shows stock milestones and permanent rewards below the chart.
 - Local-first tracking without an account or network. Native devices use SQLite; web uses IndexedDB.
 - Optional accounts sync private plans, titles, and progress across devices. The latest account snapshot takes priority when device and account revisions differ, without a version prompt. New accounts adopt device data; offline changes upload when the account revision is unchanged. Snapshots are not merged.
 - Communities compare relative progress over a fixed round. Other players never receive private habit titles or plans. Community uses self-reported progress. Ranked Competitive uses shared photo challenges; photos reduce cheating opportunities but cannot verify real-world actions.

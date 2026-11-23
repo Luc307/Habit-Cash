@@ -1,27 +1,19 @@
-import { useCallback, useState } from 'react';
-import { earnedGoals, GOALS } from '../../domain/goals';
 import { Text, View } from 'react-native';
 import { Copy, Icon, Divider, Heading, Screen, useTheme } from '../../components/ui';
-import { Chart, Radar } from '../../components/charts';
-import { ShareControls } from '../../components/share-controls';
+import { Radar } from '../../components/charts';
+import { StockChart } from '../../components/stock-chart';
 import { useStore } from '../../data/store';
-import { boundaryFor, activityStreak, attributes, chartPoints, completionRows, dateAt, quitFinishDate } from '../../domain/model';
+import { boundaryFor, activityStreak, attributes, completionRows, dateAt, quitFinishDate } from '../../domain/model';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const progressDate = (date: string) => dateLabel.format(new Date(`${date}T12:00:00Z`));
 
 export default function Tracking() {
-  const [inspect, setInspect] = useState(true);
-  const [preset, setPreset] = useState({ days: 7 as 1 | 7 | 30 | 90, zero: false, time: 0, scale: 0 });
-  const [matches, setMatches] = useState({ time: true, scale: true });
-  const updateMatches = useCallback((next: { time: boolean; scale: boolean }) => setMatches(current => current.time === next.time && current.scale === next.scale ? current : next), []);
   const { colors, styles, isDark } = useTheme();
   const { state, now } = useStore();
   if (!state) return <Screen title="Progress" />;
   const today = dateAt(now, state.zone, boundaryFor(state)), habits = state.items.filter(i => i.kind !== 'task' && !i.deleted && !i.versions.at(-1)!.archived);
   const dayStreak = activityStreak(state, today);
-  const run = state.runs.find(r => r.id === state.preferences.run) ?? state.runs.at(-1);
-  const nextGoal = GOALS[earnedGoals(state, now).length];
   return <Screen title="Progress">
     <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 12 }}>
       <Text style={{ fontSize: 56, lineHeight: 78, color: colors.text, fontWeight: '900' }}>{dayStreak}</Text>
@@ -85,13 +77,6 @@ export default function Tracking() {
     })}
     </View>
     <Divider />
-    <View style={{ gap: 14 }}>
-      <Heading>Stock chart</Heading>
-      <ShareControls inspect={inspect} onInspectChange={setInspect} days={preset.days} zero={preset.zero} timeMatches={matches.time} scaleMatches={matches.scale}
-        onDaysChange={days => { setPreset(p => ({ ...p, days, time: p.time + 1 })); setMatches(m => ({ ...m, time: true })); }}
-        onZeroChange={zero => { setPreset(p => ({ ...p, zero, scale: p.scale + 1 })); setMatches(m => ({ ...m, scale: true })); }} />
-      {run && <Chart key={run.id} explorable resetTime={preset.time} resetScale={preset.scale}
-        onViewportMatchChange={updateMatches} history={chartPoints(state, run, now, Infinity)} accent={colors.accent} points={chartPoints(state, run, now, preset.days)} zero={preset.zero} zone={run.zone} selectable={inspect} nowLabel goals={nextGoal ? [nextGoal] : []} goalLabels={false} />}
-    </View>
+    <StockChart />
   </Screen>;
 }

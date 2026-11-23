@@ -3,9 +3,9 @@ import { replay, type State } from './model';
 import { MILESTONES } from './milestone-rewards';
 export const GOALS = MILESTONES.map(goal => ({ ...goal, reward: `+${goal.bonus} percentage ${goal.bonus === 1 ? 'point' : 'points'} per habit, permanently` }));
 
-export function stockGoalRuns(state: State, now: number) {
+export function stockGoalRuns(state: State, now: number, results = replay(state, now)) {
   const reached = new Map<number, string>();
-  for (const [run, result] of Object.entries(replay(state, now))) {
+  for (const [run, result] of Object.entries(results)) {
     const high = result.points.reduce((best, point) => Math.max(best, point.value), 0);
     for (const goal of GOALS) {
       if (high >= goal.value && !reached.has(goal.value)) reached.set(goal.value, run);
@@ -14,8 +14,8 @@ export function stockGoalRuns(state: State, now: number) {
   return reached;
 }
 
-export function earnedGoals(state: State, now: number) {
-  const reached = stockGoalRuns(state, now);
+export function earnedGoals(state: State, now: number, results?: ReturnType<typeof replay>) {
+  const reached = stockGoalRuns(state, now, results);
   return GOALS.filter(goal => reached.has(goal.value) || state.milestoneRewards?.some(claim => claim.goal === goal.value));
 }
 

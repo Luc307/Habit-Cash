@@ -60,7 +60,7 @@ export default function Home() {
   if (!last || !result) return <Screen title="Home" />;
   const stockPoints = chartPoints(state, last, now, 1.5);
   return <Screen title="Home">
-    <View><HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} gain={latestStockGain(state, last.id, result.gains)} onOpen={() => router.navigate('/tracking')} /></View>
+    <View><HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} gain={latestStockGain(state, last.id, result.gains)} onOpen={() => router.push('/stock')} /></View>
     <Divider tight />
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <View style={{ flex: 1 }}>{date === today ? <Heading>Today.</Heading> : <Text accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit style={[styles.heading, { fontSize: 24 }]}>{date}</Text>}</View>
