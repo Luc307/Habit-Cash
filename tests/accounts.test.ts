@@ -267,3 +267,22 @@ test('HTTP registration immediately authenticates; sessions and cloud data stay 
     assert.equal((await request('/me', undefined, login.token)).status, 401);
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); service.db.close(); }
 });
+
+test('older account uploads preserve multiple goals and explicit deletion syncs', async () => {
+  const { service, accounts } = fixture();
+  try {
+    const session = await accounts.register(input);
+    const user = session.user.id;
+    const device = emptyState(); initializeTracking(device, service.clock());
+    const goals = [
+      { id: 'running', title: 'Run 50 km', habits: [], progress: { target: 5000, current: 725, unit: 'km' } },
+      { id: 'reading', title: 'Read 20 books', habits: [], progress: { target: 2000, current: 100, unit: 'books' } },
+    ];
+    accounts.save(user, { revision: 0, state: { ...device, personalGoals: goals } });
+    const fromOldDevice = accounts.save(user, { revision: 1, state: { ...device, personalGoal: { title: 'Older draft', habits: [] } } });
+    assert.deepEqual(fromOldDevice.state?.personalGoals, goals);
+    assert.equal(fromOldDevice.state?.personalGoal, undefined);
+    assert.deepEqual(accounts.save(user, { revision: 2, state: { ...device, personalGoals: [] } }).state?.personalGoals, []);
+    assert.deepEqual(accounts.save(user, { revision: 3, state: device }).state?.personalGoals, []);
+  } finally { service.db.close(); }
+});

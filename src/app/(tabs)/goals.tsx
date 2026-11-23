@@ -3,44 +3,69 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Copy, Divider, Field, Heading, Icon, Screen, useTheme } from '../../components/ui';
 import { useStore } from '../../data/store';
-import { activeRun, boundaryFor, dateAt, money, replay, weekday } from '../../domain/model';
-import { parseEuroAmount, personalGoalHabits, personalGoalWeek, updatePersonalGoalAmount, type EuroProgress } from '../../domain/personal-stock-goal';
+import { activeRun, boundaryFor, dateAt, money, replay, weekday, type State } from '../../domain/model';
+import { parseGoalAmount, personalGoalHabits, personalGoals, personalGoalWeek, updatePersonalGoalAmount, type GoalProgress, type PersonalGoal } from '../../domain/personal-stock-goal';
 
 const euros = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const checkIns = (count: number) => `${count} check-in${count === 1 ? '' : 's'}`;
 const stock = (value: number) => money(value).replace('$ ', '$');
-const editGoal = () => router.push('/personal-stock-goal');
+const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const addGoal = () => router.push('/personal-stock-goal');
+const editGoal = (id: string) => router.push({ pathname: '/personal-stock-goal', params: { id } });
+const amountLabel = (scaled: number, unit: string) =>
+  unit === '€' ? euros.format(scaled / 100) : [numbers.format(scaled / 100), unit].filter(Boolean).join(' ');
 
 export default function Goals() {
   const { state, now } = useStore();
   const { colors, styles } = useTheme();
+  const [selected, setSelected] = useState<string>();
   if (!state) return <Screen title="Goals" />;
-  const goal = state.personalGoal;
+  const goals = personalGoals(state);
+  const goal = goals.find(item => item.id === selected) ?? goals[0];
   if (!goal) return <Screen title="Goals">
     <View style={[styles.tile, layout.section]}>
       <Icon name="Flag" color={colors.accent} size={30} />
       <Text accessibilityRole="header" style={[styles.heading, layout.goalTitle]}>What are you working toward?</Text>
-      <Copy>Choose one goal and link habits that move you toward it. See your linked check-ins and how much stock they earn each week.</Copy>
-      <Button onPress={editGoal}>Set a personal goal</Button>
+      <Copy>Set a goal and link habits that move you toward it. See your linked check-ins and how much stock they earn each week.</Copy>
+      <Button onPress={addGoal}>Set a personal goal</Button>
     </View>
   </Screen>;
+
+  return <Screen title="Goals">
+    <View style={layout.section}>
+      <View style={[styles.row, layout.split]}>
+        <Text accessibilityRole="header" style={styles.subheading}>Personal goals</Text>
+        <Button quiet style={layout.compactButton} onPress={addGoal}>Add goal</Button>
+      </View>
+      {goals.length > 1 && <View style={styles.row}>
+        {goals.map(item => <Button key={item.id} quiet style={{ ...layout.compactButton, maxWidth: '100%' }}
+          selected={item.id === goal.id} onPress={() => setSelected(item.id)}>{item.title}</Button>)}
+      </View>}
+    </View>
+    <GoalDetail key={goal.id} state={state} now={now} goal={goal} />
+  </Screen>;
+}
+
+function GoalDetail({ state, now, goal }: { state: State; now: number; goal: PersonalGoal }) {
+  const { colors, styles } = useTheme();
+  const edit = () => editGoal(goal.id);
 
   const today = dateAt(now, state.zone, boundaryFor(state));
   const habits = personalGoalHabits(state.items);
   const linked = habits.filter(habit => goal.habits.includes(habit.id));
   const run = activeRun(state) ?? state.runs.at(-1);
   const result = run ? replay(state, now)[run.id] : undefined;
-  const week = personalGoalWeek(state, today, run?.id, result?.gains);
+  const week = personalGoalWeek(state, goal.habits, today, run?.id, result?.gains);
   const linkedIds = new Set(linked.map(habit => habit.id));
   const creditedInactive = state.items.filter(item => week.byHabit.has(item.id) && !linkedIds.has(item.id));
   const habitRows = [...linked, ...creditedInactive];
 
-  return <Screen title="Goals">
+  return <View style={layout.detail}>
     <View style={layout.section}>
       <View style={[styles.row, layout.split]}>
         <Text accessibilityRole="header" style={[styles.heading, layout.goalTitle, layout.grow]}>{goal.title}</Text>
-        <Button quiet onPress={editGoal} style={layout.compactButton}>Edit goal</Button>
+        <Button quiet onPress={edit} style={layout.compactButton}>Edit goal</Button>
       </View>
       <View style={[styles.tile, layout.section]}>
         <View style={[styles.row, layout.split]}>
@@ -75,20 +100,20 @@ export default function Goals() {
             </View>;
           })}
         </View>}
-      {linked.length ? <Button onPress={() => router.navigate('/')}>Check in on Home</Button> : <>
+      {linked.length === 0 && <>
         <Copy>Link an existing habit so its check-ins count toward this goal.</Copy>
         {habits.length
-          ? <Button onPress={editGoal}>Link habits</Button>
+          ? <Button onPress={edit}>Link habits</Button>
           : <Button onPress={() => router.navigate('/habits')}>Create a habit in Plan</Button>}
       </>}
     </View>
 
-    {goal.euro && <View style={layout.section}>
+    {goal.progress && <View style={layout.section}>
       <Divider tight />
-      <Heading>Euro target</Heading>
-      <EuroAmount key={goal.title} amount={goal.euro} />
+      <Heading>Amount target</Heading>
+      <GoalAmount goalId={goal.id} amount={goal.progress} />
     </View>}
-  </Screen>;
+  </View>;
 }
 
 function WeekStrip({ days, today }: { days: number[]; today: number }) {
@@ -110,31 +135,31 @@ function WeekStrip({ days, today }: { days: number[]; today: number }) {
   </View>;
 }
 
-function EuroAmount({ amount }: { amount: EuroProgress }) {
+function GoalAmount({ goalId, amount }: { goalId: string; amount: GoalProgress }) {
   const { colors, styles } = useTheme();
   const { busy, act } = useStore();
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ value: string; original: GoalProgress } | null>(null);
   const [error, setError] = useState('');
   const percent = Math.min(100, Math.round(amount.current / amount.target * 100));
   const save = async () => {
-    const cents = parseEuroAmount(draft ?? '');
-    if (cents === null) { setError('Enter an amount with up to two decimal places.'); return; }
-    if (await act(state => updatePersonalGoalAmount(state, cents))) setDraft(null);
+    const current = parseGoalAmount(draft?.value ?? '');
+    if (current === null) { setError('Enter an amount with up to two decimal places.'); return; }
+    if (await act(state => updatePersonalGoalAmount(state, goalId, current, draft?.original))) setDraft(null);
   };
   return <View style={layout.section}>
     <View style={layout.amount}>
-      <Text style={styles.subheading}>{euros.format(amount.current / 100)} of {euros.format(amount.target / 100)}</Text>
-      <View accessibilityRole="progressbar" accessibilityLabel="Progress toward your euro target"
+      <Text style={styles.subheading}>{amountLabel(amount.current, amount.unit)} of {amountLabel(amount.target, amount.unit)}</Text>
+      <View accessibilityRole="progressbar" accessibilityLabel="Progress toward your amount target"
         accessibilityValue={{ min: 0, max: 100, now: percent }} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} style={[layout.meter, { backgroundColor: colors.divider }]}>
         <View style={[layout.meter, { width: `${percent}%`, backgroundColor: colors.accent }]} />
       </View>
-      <Copy small>{amount.current >= amount.target ? 'Target reached' : `${euros.format((amount.target - amount.current) / 100)} to go`} · Tracked manually</Copy>
+      <Copy small>{amount.current >= amount.target ? 'Target reached' : `${amountLabel(amount.target - amount.current, amount.unit)} to go`} · Tracked manually</Copy>
     </View>
     {draft === null ? <Button quiet style={{ ...layout.compactButton, alignSelf: 'flex-start' }} onPress={() => {
       setError('');
-      setDraft(String(amount.current / 100));
+      setDraft({ value: String(amount.current / 100), original: amount });
     }}>Update amount</Button> : <>
-      <Field label="Amount so far (€)" value={draft} onChangeText={value => { setDraft(value); setError(''); }} keyboardType="decimal-pad" maxLength={12} editable={!busy} error={error} />
+      <Field label={amount.unit ? 'Amount so far (' + amount.unit + ')' : 'Amount so far'} value={draft.value} onChangeText={value => { setDraft({ ...draft, value }); setError(''); }} keyboardType="decimal-pad" maxLength={12} editable={!busy} error={error} />
       <View style={styles.row}>
         <Button disabled={busy} onPress={() => void save()}>Save amount</Button>
         <Button quiet style={layout.compactButton} disabled={busy} onPress={() => setDraft(null)}>Cancel</Button>
@@ -145,6 +170,7 @@ function EuroAmount({ amount }: { amount: EuroProgress }) {
 
 const layout = StyleSheet.create({
   section: { gap: 14 },
+  detail: { gap: 30 },
   split: { justifyContent: 'space-between' },
   goalTitle: { marginTop: 0, fontSize: 32 },
   grow: { flex: 1, minWidth: 0 },

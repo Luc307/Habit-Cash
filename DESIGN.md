@@ -38,7 +38,7 @@ Light-mode Home and Habits were reviewed in a 390px mobile browser viewport; Hom
 - Do not add slogans, scoreboards or features as part of visual work.
 - Do not treat the reference image's illustrative data as required copy.
 
-Goals puts the personal goal first, with a Monday–Sunday check-in strip, linked habits and their stock contributions. The optional euro target has an inline amount editor. Gold identifies the next stock milestone in the expandable list below the chart on the stock detail screen opened from Home. Home uses a 112-point chart. Full chart height responds to width at 0.58, bounded to 196–246.
+Goals lets users switch between personal goals. Each goal has a Monday–Sunday check-in strip, linked habits and their stock contributions. Optional numeric targets use an inline amount editor. The goal editor shares Save and Delete buttons with the objective editor. Gold identifies the next stock milestone in the expandable list below the chart on the stock detail screen opened from Home. Home uses a 112-point chart. Full chart height responds to width at 0.58, bounded to 196–246.
 
 Safety and privacy uses a white reading surface, near-black text and monochrome controls in both appearances. Account uses divided settings rows with switches. Safety and privacy groups policy links, backups and sync, community safety, account actions, and help. Policy links use underlined text.
 

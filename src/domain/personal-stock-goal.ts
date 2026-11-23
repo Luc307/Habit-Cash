@@ -1,52 +1,93 @@
-import { addDays, versionAt, weekday, type Completion, type State } from './model';
+import { addDays, id, versionAt, weekday, type Completion, type State } from './model';
 
 export const PERSONAL_GOAL_MAX_LENGTH = 80;
+export const GOAL_UNIT_MAX_LENGTH = 24;
 
 export type EuroProgress = { target: number; current: number };
-export type PersonalGoal = { title: string; habits: string[]; euro?: EuroProgress };
+export type LegacyPersonalGoal = { title: string; habits: string[]; euro?: EuroProgress };
+export type GoalProgress = EuroProgress & { unit: string };
+export type PersonalGoal = { id: string; title: string; habits: string[]; progress?: GoalProgress };
 export type StockGain = { title: string; gain: number };
 
-const maxCents = 1_000_000_000;
-export function parseEuroAmount(input: string) {
+const maxAmount = 1_000_000_000;
+export function parseGoalAmount(input: string) {
   const amount = input.trim();
   if (!/^\d+(?:[.,]\d{1,2})?$/.test(amount)) return null;
-  const cents = Math.round(Number(amount.replace(',', '.')) * 100);
-  return cents <= maxCents ? cents : null;
+  const scaled = Math.round(Number(amount.replace(',', '.')) * 100);
+  return scaled <= maxAmount ? scaled : null;
 }
 
 export function validEuroProgress(value: unknown): value is EuroProgress {
   if (!value || typeof value !== 'object') return false;
   const { target, current } = value as EuroProgress;
-  return Number.isInteger(target) && target > 0 && target <= maxCents
-    && Number.isInteger(current) && current >= 0 && current <= maxCents;
+  return Number.isInteger(target) && target > 0 && target <= maxAmount
+    && Number.isInteger(current) && current >= 0 && current <= maxAmount;
 }
 
 export function personalGoalHabits(items: State['items']) {
   return items.filter(item => item.kind === 'habit' && !item.deleted && !item.versions.at(-1)?.archived);
 }
 
-export function savePersonalGoal(state: State, name: string, habits: string[], euro?: EuroProgress) {
-  const title = name.trim();
-  if (!title) {
-    delete state.personalGoal;
-    return;
-  }
-  if (title.length > PERSONAL_GOAL_MAX_LENGTH) throw Error('Personal goal is too long.');
-  if (euro !== undefined && !validEuroProgress(euro)) throw Error('Enter a valid euro target and amount.');
-  const selected = new Set(habits);
-  state.personalGoal = {
-    title,
-    habits: personalGoalHabits(state.items).filter(item => selected.has(item.id)).map(item => item.id),
-    ...(euro && { euro: { ...euro } }),
-  };
+export function validGoalProgress(value: unknown): value is GoalProgress {
+  if (!validEuroProgress(value)) return false;
+  const { unit } = value as GoalProgress;
+  return typeof unit === 'string' && unit.length <= GOAL_UNIT_MAX_LENGTH;
 }
 
-export function updatePersonalGoalAmount(state: State, current: number) {
-  const goal = state.personalGoal;
-  if (!goal?.euro) throw Error('This goal no longer has a euro target.');
-  const euro = { ...goal.euro, current };
-  if (!validEuroProgress(euro)) throw Error('Enter a valid euro amount.');
-  state.personalGoal = { ...goal, euro };
+export function personalGoals(state: State): PersonalGoal[] {
+  if (state.personalGoals) return state.personalGoals;
+  const legacy = state.personalGoal;
+  if (!legacy) return [];
+  return [{
+    id: 'legacy-goal', title: legacy.title, habits: legacy.habits,
+    ...(legacy.euro && { progress: { ...legacy.euro, unit: '€' } }),
+  }];
+}
+
+function sameProgress(left?: GoalProgress, right?: GoalProgress) {
+  return left?.target === right?.target && left?.current === right?.current && left?.unit === right?.unit;
+}
+
+function writeGoals(state: State, goals: PersonalGoal[]) {
+  state.personalGoals = goals;
+  delete state.personalGoal;
+}
+
+export function savePersonalGoal(state: State, name: string, habits: string[], progress?: GoalProgress, identity?: { id: string; create?: boolean; expected?: PersonalGoal }) {
+  const title = name.trim();
+  if (!title || title.length > PERSONAL_GOAL_MAX_LENGTH) throw Error('Enter a goal name up to 80 characters.');
+  if (progress !== undefined && !validGoalProgress(progress)) throw Error('Enter a valid target, amount and unit.');
+  const goals = personalGoals(state);
+  const previous = goals.find(goal => goal.id === identity?.id);
+  if (identity?.create && previous) return previous;
+  if (identity && !identity.create && !previous) throw Error('This goal no longer exists.');
+  const expected = identity?.expected;
+  if (expected && previous && (previous.title !== expected.title
+    || JSON.stringify(previous.habits) !== JSON.stringify(expected.habits)
+    || !sameProgress(previous.progress, expected.progress))) throw Error('This goal changed. Reopen it to load the latest details.');
+  const allowed = new Set([...personalGoalHabits(state.items).map(habit => habit.id), ...(previous?.habits ?? [])]);
+  const goal: PersonalGoal = {
+    id: identity?.id ?? id(),
+    title,
+    habits: [...new Set(habits)].filter(habit => allowed.has(habit)),
+    ...(progress && { progress: { ...progress, unit: progress.unit.trim() } }),
+  };
+  writeGoals(state, previous ? goals.map(item => item.id === goal.id ? goal : item) : [goal, ...goals]);
+  return goal;
+}
+
+export function deletePersonalGoal(state: State, goalId: string) {
+  writeGoals(state, personalGoals(state).filter(goal => goal.id !== goalId));
+}
+
+export function updatePersonalGoalAmount(state: State, goalId: string, current: number, expected?: GoalProgress) {
+  const goals = personalGoals(state);
+  const goal = goals.find(item => item.id === goalId);
+  if (!goal?.progress) throw Error('This goal no longer has a target.');
+  if (expected && !sameProgress(goal.progress, expected)) throw Error('This target changed. Reopen the amount editor to load the latest value.');
+  const progress = { ...goal.progress, current };
+  if (!validGoalProgress(progress)) throw Error('Enter a valid amount.');
+  writeGoals(state, goals.map(item => item.id === goalId ? { ...item, progress } : item));
 }
 
 export function latestStockGain(state: State, run: string, gains: Record<string, number>, items?: readonly string[]): StockGain | undefined {
@@ -61,10 +102,11 @@ export function latestStockGain(state: State, run: string, gains: Record<string,
   return title ? { title, gain: gains[latest.id] } : undefined;
 }
 
-export function personalGoalWeek(state: State, today: string, run?: string, gains?: Record<string, number>) {
+export function personalGoalWeek(state: State, habits: readonly string[], today: string, run?: string, gains?: Record<string, number>) {
   const days = Array<number>(7).fill(0);
   const byHabit = new Map<string, { checkIns: number; stockGain: number }>();
-  const linked = new Map(state.items.filter(item => state.personalGoal?.habits.includes(item.id)).map(item => [item.id, item]));
+  const selected = new Set(habits);
+  const linked = new Map(state.items.filter(item => selected.has(item.id)).map(item => [item.id, item]));
   const monday = addDays(today, -((weekday(today) + 6) % 7));
   let checkIns = 0;
   let stockGain = 0;

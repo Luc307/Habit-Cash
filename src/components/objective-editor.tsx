@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View, type ScrollView } from 'react-native';
 import { Button, Copy, Divider, Field, FieldError, Screen, useTheme } from './ui';
+import { EditorActions } from './editor-actions';
 import { CategoryIcon } from './action-card';
 import { DatePicker } from './date-picker';
 import { categoryChoices, categoryStyle } from '../domain/categories';
@@ -113,7 +114,7 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     {name}<Divider />{categoryField}<Divider />{type}
     <View onLayout={event => { scheduleTop.current = event.nativeEvent.layout.y; }}>{schedule}</View>
     <Divider />{stock}
-    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}><Button style={{ flex: 1, alignItems: 'center' }} disabled={busy} onPress={save}>{item ? 'Save' : 'Create'}</Button>
-    {item && <Button textColor={colors.danger} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} disabled={busy} onPress={async () => { if (await act((s, at) => deleteItem(s, item.id, at))) leave(); }}>Delete</Button>}</View>
+    <EditorActions busy={busy} saveLabel={item ? 'Save' : 'Create'} onSave={save}
+      onDelete={item ? async () => { if (await act((s, at) => deleteItem(s, item.id, at))) leave(); } : undefined} />
   </Screen>;
 }

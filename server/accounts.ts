@@ -31,6 +31,14 @@ export class AccountService {
     let state;
     try { state = accountData(parseBackup(JSON.stringify(input.state))); }
     catch { throw new ApiError('Account data is invalid. Your saved account data has not changed.'); }
+    // Older clients can still sync habits without replacing the newer goal list.
+    if (state.personalGoals === undefined && current.state?.personalGoals) {
+      const itemIds = new Set(state.items.map(item => item.id));
+      state.personalGoals = current.state.personalGoals.map(goal => ({
+        ...goal, habits: goal.habits.filter(id => itemIds.has(id)),
+      }));
+      delete state.personalGoal;
+    }
     if (state.profilePicture) state.profilePicture = prepareJpeg(state.profilePicture, 200000, 512);
     if (current.state?.dayBoundaryFrom !== undefined && state.dayBoundaryFrom !== current.state.dayBoundaryFrom) throw new ApiError('Update the app on this device before syncing daily plans.', 409);
     if (current.state?.midnightFrom !== undefined && state.midnightFrom !== current.state.midnightFrom) throw new ApiError('Update the app on this device before syncing daily plans.', 409);

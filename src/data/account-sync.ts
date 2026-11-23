@@ -1,4 +1,5 @@
 import { accountData, accountFingerprint, preserveDeviceState, syncDecision, type AccountData } from '../domain/account';
+import { personalGoals } from '../domain/personal-stock-goal';
 import { emptyState, type State } from '../domain/model';
 import { competitiveRequest, NetworkError } from './competitive-api';
 
@@ -8,7 +9,7 @@ export async function syncAccount(user: string, token: string | null, current: (
   const local = current();
   if (!local) throw Error('Device data is still loading.');
   if (local.cloud && local.cloud.account !== user) throw Error('Sign out of the previous account first.');
-  const baseline = local.cloud ?? { account: user, revision: 0, dirty: !!local.profilePicture || local.items.length > 0 || local.completions.length > 0 || local.runs.length > 1 || JSON.stringify(local.categories) !== JSON.stringify(emptyState().categories), syncedAt: 0 };
+  const baseline = local.cloud ?? { account: user, revision: 0, dirty: !!local.profilePicture || personalGoals(local).length > 0 || local.items.length > 0 || local.completions.length > 0 || local.runs.length > 1 || JSON.stringify(local.categories) !== JSON.stringify(emptyState().categories), syncedAt: 0 };
   // Bind ownership durably before the network request, including when it fails offline.
   if (!local.cloud && !await commit(s => { s.cloud = baseline; })) throw Error('Could not save account status. Retry.');
   const remote = await request<AccountData>('/account-data', token);
@@ -20,7 +21,10 @@ export async function syncAccount(user: string, token: string | null, current: (
   let result = remote;
   if (decision === 'upload') {
     try {
-      result = await request<AccountData>('/account-data', token, { revision: remote.revision, state: accountData(local) });
+      const { personalGoal: _, ...state } = accountData(local);
+      result = await request<AccountData>('/account-data', token, {
+        revision: remote.revision, state: { ...state, personalGoals: personalGoals(local) },
+      });
     } catch (error) {
       if (!(error instanceof NetworkError) || error.status !== 409) throw error;
       // Another device saved between the read and upload. Restore its latest copy.

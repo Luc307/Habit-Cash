@@ -1,36 +1,61 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { EditorActions } from '../components/editor-actions';
 import { Button, Confirm, Copy, Divider, Field, Heading, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
-import type { State } from '../domain/model';
-import { PERSONAL_GOAL_MAX_LENGTH, parseEuroAmount, personalGoalHabits, savePersonalGoal } from '../domain/personal-stock-goal';
+import { id, type State } from '../domain/model';
+import { deletePersonalGoal, GOAL_UNIT_MAX_LENGTH, PERSONAL_GOAL_MAX_LENGTH, parseGoalAmount, personalGoalHabits, personalGoals, savePersonalGoal, type PersonalGoal } from '../domain/personal-stock-goal';
 
-function GoalEditor({ state }: { state: State }) {
+function leave() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/goals');
+}
+
+function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
   const { busy, act } = useStore();
   const { styles } = useTheme();
-  const goal = state.personalGoal;
+  const saving = useRef(false);
+  const draftId = useRef<string>(undefined);
+  const left = useRef(false);
+  const original = useRef(goal);
   const [name, setName] = useState(goal?.title ?? '');
   const [selected, setSelected] = useState(goal?.habits ?? []);
-  const [trackEuros, setTrackEuros] = useState(!!goal?.euro);
-  const [target, setTarget] = useState(goal?.euro ? String(goal.euro.target / 100) : '');
-  const [amount, setAmount] = useState(goal?.euro ? String(goal.euro.current / 100) : '');
-  const [error, setError] = useState('');
+  const [trackAmount, setTrackAmount] = useState(!!goal?.progress);
+  const [target, setTarget] = useState(goal?.progress ? String(goal.progress.target / 100) : '');
+  const [amount, setAmount] = useState(goal?.progress ? String(goal.progress.current / 100) : '');
+  const [unit, setUnit] = useState(goal?.progress?.unit ?? '');
+  const [error, setError] = useState<'target' | 'amount'>();
   const [removing, setRemoving] = useState(false);
   const habits = personalGoalHabits(state.items);
 
-  async function save(title: string, linkedHabits: string[]) {
-    const targetCents = title && trackEuros ? parseEuroAmount(target) : null;
-    const current = amount.trim() ? parseEuroAmount(amount) : 0;
-    if (title && trackEuros && (!targetCents || current === null)) {
-      setError('Enter a target above €0 and a valid amount, using up to two decimal places.');
-      return;
+  useEffect(() => {
+    if (!goal && draftId.current && !left.current && personalGoals(state).some(item => item.id === draftId.current)) {
+      left.current = true;
+      leave();
     }
-    const euro = targetCents && current !== null ? { target: targetCents, current } : undefined;
-    if (await act(next => savePersonalGoal(next, title, linkedHabits, euro))) {
-      if (router.canGoBack()) router.back();
-      else router.replace('/goals');
-    }
+  }, [goal, state]);
+
+  async function save() {
+    if (saving.current) return;
+    const targetValue = parseGoalAmount(target);
+    const current = amount.trim() ? parseGoalAmount(amount) : 0;
+    if (trackAmount && !targetValue) { setError('target'); return; }
+    if (trackAmount && current === null) { setError('amount'); return; }
+    const progress = trackAmount && targetValue && current !== null ? { target: targetValue, current, unit } : undefined;
+    saving.current = true;
+    try {
+      const identity = goal ? { id: goal.id, expected: original.current } : { id: draftId.current ??= id(), create: true };
+      if (await act(next => { savePersonalGoal(next, name, selected, progress, identity); }) && goal) leave();
+    } finally { saving.current = false; }
+  }
+
+  async function remove() {
+    if (!goal || busy || saving.current) return;
+    saving.current = true;
+    try {
+      if (await act(next => deletePersonalGoal(next, goal.id))) leave();
+    } finally { saving.current = false; }
   }
 
   return <View style={{ gap: 22 }}>
@@ -50,28 +75,30 @@ function GoalEditor({ state }: { state: State }) {
     <Divider tight />
     <View style={{ gap: 10 }}>
       <Button quiet style={{ alignSelf: 'flex-start', minHeight: 48 }} disabled={busy} onPress={() => {
-        setTrackEuros(value => !value);
-        setError('');
-      }}>{trackEuros ? 'Remove euro target' : 'Add a euro target'}</Button>
-      {trackEuros && <>
-        <Copy small>Enter your real euro amounts manually.</Copy>
-        <Field label="Target (€)" value={target} onChangeText={value => { setTarget(value); setError(''); }} keyboardType="decimal-pad" maxLength={12} editable={!busy} error={error} />
-        <Field label="Amount so far (€)" value={amount} onChangeText={value => { setAmount(value); setError(''); }}
-          keyboardType="decimal-pad" maxLength={12} editable={!busy} />
+        setTrackAmount(value => !value);
+        setError(undefined);
+      }}>{trackAmount ? 'Remove amount target' : 'Add an amount target'}</Button>
+      {trackAmount && <>
+        <Field label="Target amount" value={target} onChangeText={value => { setTarget(value); setError(undefined); }}
+          keyboardType="decimal-pad" maxLength={12} editable={!busy} error={error === 'target' ? 'Enter a target above zero with up to two decimal places.' : undefined} />
+        <Field label="Amount so far" value={amount} onChangeText={value => { setAmount(value); setError(undefined); }}
+          keyboardType="decimal-pad" maxLength={12} editable={!busy} error={error === 'amount' ? 'Enter a valid amount with up to two decimal places.' : undefined} />
+        <Field label="Unit (optional)" placeholder="Books, km, €, …" value={unit} onChangeText={setUnit}
+          maxLength={GOAL_UNIT_MAX_LENGTH} editable={!busy} />
       </>}
     </View>
-    <Button disabled={busy || removing || !name.trim()} onPress={() => void save(name.trim(), selected)}>Save goal</Button>
-    {goal && (removing
-      ? <Confirm title="Remove personal goal?" action="Remove goal" onConfirm={() => { if (!busy) void save('', []); }} onCancel={() => setRemoving(false)}>
-        This removes the goal and any amount you entered.
-      </Confirm>
-      : <Button quiet style={{ minHeight: 48 }} disabled={busy} onPress={() => setRemoving(true)}>Remove goal</Button>)}
+    {removing ? <Confirm title="Delete this goal?" action="Delete goal" onConfirm={() => void remove()} onCancel={() => setRemoving(false)}>
+      The goal and its tracked amount will be deleted.
+    </Confirm> : <EditorActions busy={busy} saveDisabled={!name.trim()} saveLabel={goal ? 'Save' : 'Create'}
+      onSave={() => void save()} onDelete={goal ? () => setRemoving(true) : undefined} />}
   </View>;
 }
 
 export default function PersonalStockGoal() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const { state } = useStore();
-  return <Screen title={state?.personalGoal ? 'Edit goal' : 'Set a goal'} back backFallback="/goals" showAccount={false}>
-    {state && <GoalEditor state={state} />}
+  const goal = state && id ? personalGoals(state).find(item => item.id === id) : undefined;
+  return <Screen title={id ? 'Edit goal' : 'Set a goal'} back backFallback="/goals" showAccount={false}>
+    {state && (id && !goal ? <Copy>This goal no longer exists.</Copy> : <GoalEditor key={id ?? 'new'} state={state} goal={goal} />)}
   </Screen>;
 }
