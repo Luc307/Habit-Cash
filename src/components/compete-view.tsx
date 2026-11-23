@@ -2,8 +2,8 @@ import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Button, Screen, useTheme } from './ui';
+import { CompetitionAccess } from './competition-access';
 import { Communities } from './communities';
-import { CompetitionEmblem, CompetitionTab } from './competition-tab';
 import { RankedPanel } from './ranked-panel';
 import { useAnalyticsPreference, isPlaytest, recordAnalytics } from '../data/analytics';
 import { useCompetitive } from '../data/competitive';
@@ -13,6 +13,10 @@ import { preferredCompetitionMode, type CompetitionMode } from '../domain/compet
 import { pendingCompetitionResult } from '../domain/competition-result';
 
 export function CompeteView({ linkedMode }: { linkedMode?: CompetitionMode }) {
+  return <CompetitionAccess back={!!linkedMode}><CompeteContent linkedMode={linkedMode} /></CompetitionAccess>;
+}
+
+function CompeteContent({ linkedMode }: { linkedMode?: CompetitionMode }) {
   const { mode, match, result } = useLocalSearchParams<{ mode?: string; match?: string; result?: string }>();
   const [choice, setChoice] = useState<CompetitionMode | null>(null);
   useFocusEffect(useCallback(() => () => setChoice(null), []));
@@ -49,13 +53,10 @@ export function CompeteView({ linkedMode }: { linkedMode?: CompetitionMode }) {
 
   const awaitingRanked = account.signedIn && !ranked.snapshot && !ranked.error && !choice && !explicit
     && local?.snapshot?.community?.status !== 'active';
-  if (!account.ready || awaitingRanked) return <Screen title="Compete" back={!!linkedMode}>
+  if (awaitingRanked) return <Screen title="Compete" back={!!linkedMode}>
     {switcher}
     <ActivityIndicator accessibilityLabel="Loading rounds" color={colors.accent} />
   </Screen>;
   if (selected === 'community') return <Communities switcher={switcher} back={!!linkedMode} />;
-  if (account.signedIn) return <RankedPanel key={local?.account} switcher={switcher} requestedResult={result} back={!!linkedMode} />;
-  return <CompetitionTab title="Compete" switcher={switcher} back={!!linkedMode} emblem={<CompetitionEmblem name="Competitive" />} summary="Three players per ranked match">
-    <Button onPress={() => router.push('/account')}>Sign in to play</Button>
-  </CompetitionTab>;
+  return <RankedPanel key={local?.account} switcher={switcher} requestedResult={result} back={!!linkedMode} />;
 }

@@ -33,6 +33,7 @@ function AppExperience() {
   useEffect(() => {
     if (pathname === '/editor' && analytics.status === 'on') recordAnalytics('objective_editor_open');
   }, [pathname, analytics.status]);
+  const competitionEntry = ['/compete', '/competitive', '/communities', '/community'].includes(pathname);
   const introPreview = pathname === '/intro-preview' || pathname === '/introduction-preview';
   const showIntro = !['/playtest-feedback', '/playtest-preview'].includes(pathname) && shouldShowIntroOnRoute(Platform.OS, pathname);
   const { state, error } = useStore();
@@ -51,7 +52,7 @@ function AppExperience() {
     <Playtest />
     {introPreview
       ? <AppStack />
-      : <SessionIntro ready={ready} enabled={showIntro}><FirstUseTourProvider enabled={showIntro && (!isPlaytest || ready)}><AppStack /><ProgressCelebration /></FirstUseTourProvider></SessionIntro>}
+      : <SessionIntro ready={ready} enabled={showIntro}><FirstUseTourProvider enabled={showIntro && !competitionEntry && (!isPlaytest || ready)}><AppStack /><ProgressCelebration /></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }
 

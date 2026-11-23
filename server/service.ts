@@ -9,6 +9,7 @@ import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
 import { RankedService } from './ranked';
 import { SafetyService, blocked } from './safety';
+import { CONTENT_POLICY } from '../src/domain/content-rules';
 import { simulatedName, simulatedPlayer, simulationValue } from './playtest-opponents';
 
 type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
@@ -242,7 +243,7 @@ export class CompetitiveService {
     const now = this.clock(), account = this.account(user), personal = this.personal(user), current = this.current(user);
     const history = (this.db.prepare('SELECT community FROM memberships WHERE user=? AND open=0 ORDER BY rowid DESC LIMIT 20').all(user) as { community: string }[]).map(row => { const { members: _, ...round } = this.round(row.community); if (blocked(this.db, user, round.creator) || this.db.prepare('SELECT 1 FROM safety_suspended WHERE user=?').get(round.creator)) round.name = 'Hidden community'; return { ...round, players: [] }; });
     const profile = this.db.prepare("SELECT json_extract(json,'$.title') AS title FROM account_data WHERE user=?").get(user) as { title?: string } | undefined;
-    return { user: { id: user, name: account.name, username: account.username, rating: this.ranked.rating(user), ...(profile?.title ? { title: profile.title } : {}) }, serverTime: now, community: current ? this.view(current, now, user) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
+    return { user: { id: user, name: account.name, username: account.username, rating: this.ranked.rating(user), ...(profile?.title ? { title: profile.title } : {}) }, serverTime: now, contentRules: { policy: CONTENT_POLICY, accepted: this.safety.accepted(user) }, community: current ? this.view(current, now, user) : null, history, latestResult: !current && history[0]?.status === 'finished' ? this.result(user, history[0].id) : null, effects: personal.effects, linkedRun: personal.linkedRun, personalValue: personal.initialized ? courseValue(personal.state, now) : null };
   }
   result(user: string, community: unknown): Community {
     const round = this.round(text(community));

@@ -20,7 +20,7 @@ The first-use introduction and web preview share an autoplay cutscene, the first
 
 Completed tasks leave the task lists after their planning day and a five-minute minimum. Keep the check-in for scoring. Progress shows the stock chart below daily progress. The standalone History screen has been removed.
 
-Compete opens an ongoing match or Community round directly. The two mode buttons keep the other mode accessible in the same tab. Old /communities and /competitive links open the matching mode. Hold the entry emblem or press Shift+D on web to open test tools.
+Compete opens an ongoing match or Community round directly after the account accepts the content rules. New players see the rules and Agree on Compete, including through direct links that skip the first-use overlay. The two mode buttons keep the other mode accessible in the same tab. Old /communities and /competitive links open the matching mode. Hold the entry emblem or press Shift+D on web to open test tools.
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 

@@ -5,6 +5,7 @@ import * as Network from 'expo-network';
 import { useStore } from './store';
 import { clearSession, readSession, saveSession } from './session';
 import { competitiveConfigured, competitiveRequest, NetworkError } from './competitive-api';
+import { CONTENT_POLICY } from '../domain/content-rules';
 import { emptyState, id, touch } from '../domain/model';
 import { syncAccount } from './account-sync';
 import { applyCourseEffects, localRunOffer, type Community, type CompetitiveSnapshot, type CourseEffect } from '../domain/competitive';
@@ -20,6 +21,7 @@ type CompetitiveContext = {
   rename: (username: string) => Promise<string | null>;
   removeDeviceAccount: (owner: string) => Promise<boolean>;
   request: <T>(path: string, body?: Record<string, unknown>) => Promise<T>;
+  acceptContentRules: () => Promise<void>;
   result: (community: string) => Promise<Community | null>; preview: (code: string, onError: ReportError) => Promise<Preview | null>; logout: (remove?: boolean) => Promise<boolean>;
 };
 const Context = createContext<CompetitiveContext>(null!);
@@ -171,6 +173,25 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
     lock.current = false;
     try { return await refresh(onError); } finally { setBusy(false); }
   };
+  const acceptContentRules = async () => {
+    await refreshing.current;
+    const owner = stateRef.current?.competitive?.account;
+    if (!owner || (!token.current && Platform.OS !== 'web')) throw Error('Sign in to agree.');
+    if (lock.current) throw Error('Account sync is in progress. Try again.');
+    lock.current = true;
+    setBusy(true);
+    try {
+      const rules = await competitiveRequest<{ policy: string; accepted: boolean }>('/safety/accept', token.current, { policy: CONTENT_POLICY, requestId: id() });
+      if (!rules.accepted || rules.policy !== CONTENT_POLICY) throw Error('Reopen Habit Cash to load the latest content rules.');
+      if (!await update(s => {
+        if (s.competitive?.account !== owner || !s.competitive.snapshot) throw Error('Your account changed. Try again.');
+        s.competitive.snapshot.contentRules = { policy: rules.policy, accepted: true };
+      })) throw Error('Could not save your agreement on this device. Try again.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  };
   const develop = async (action: string, target?: string) => {
     await refreshing.current;
     if (lock.current || !stateRef.current?.competitive) return false;
@@ -242,5 +263,5 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       setSignedIn(false); setConflict(false); setError(''); return true;
     } catch (e) { failed(e); return false; } finally { lock.current = false; setBusy(false); }
   };
-  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, develop, rename, preview, result, logout, removeDeviceAccount, request: <T,>(path: string, body?: Record<string, unknown>) => competitiveRequest<T>(path, token.current, body) }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ready, signedIn, busy, offline, error, configured: competitiveConfigured, conflict, resolve, refresh, submit, perform, acceptContentRules, develop, rename, preview, result, logout, removeDeviceAccount, request: <T,>(path: string, body?: Record<string, unknown>) => competitiveRequest<T>(path, token.current, body) }}>{children}</Context.Provider>;
 }

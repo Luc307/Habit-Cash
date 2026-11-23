@@ -1,11 +1,16 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { CompetitionAccess } from '../components/competition-access';
 import { Button, Copy, Field, FieldError, Heading, Screen, useTheme } from '../components/ui';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 
-export default function CommunityForm() {
+export default function Community() {
+  return <CompetitionAccess back><CommunityForm /></CompetitionAccess>;
+}
+
+function CommunityForm() {
   const { styles } = useTheme();
   const { action } = useLocalSearchParams<{ action?: string }>();
   const { state, busy: saving } = useStore();

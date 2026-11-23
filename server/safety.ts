@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './service';
 
-export const CONTENT_POLICY = '2026-11-05';
+import { CONTENT_POLICY } from '../src/domain/content-rules';
 export const REPORT_REASONS = ['sexual-content', 'child-safety', 'violence', 'harassment', 'privacy', 'spam', 'other'] as const;
 export function blocked(db: DatabaseSync, a: string, b: string) {
   return !!db.prepare('SELECT 1 FROM safety_blocks WHERE (user=? AND target=?) OR (user=? AND target=?)').get(a, b, b, a);
@@ -19,7 +19,7 @@ export class SafetyService {
     `);
   }
   accepted(user: string) { return !!this.db.prepare('SELECT 1 FROM safety_acceptance WHERE user=? AND policy=?').get(user, CONTENT_POLICY); }
-  requireAcceptance(user: string) { if (!this.accepted(user)) throw new ApiError('Open Account, then Safety and privacy, and accept the content rules before sharing or finding opponents.', 403); }
+  requireAcceptance(user: string) { if (!this.accepted(user)) throw new ApiError('Accept the content rules before sharing or finding opponents.', 403); }
   snapshot(user: string, search = '') {
     search = search.trim().toLowerCase();
     if (!/^[a-z0-9_]{0,24}$/.test(search)) throw new ApiError('Search using letters, numbers or underscores.');

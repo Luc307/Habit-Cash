@@ -12,7 +12,7 @@ Habit Cash helps people plan habits, record tasks, and review their own progress
 - Local-first tracking without an account or network. Native devices use SQLite; web uses IndexedDB.
 - Optional accounts sync private plans, titles, and progress across devices. The latest account snapshot takes priority when device and account revisions differ, without a version prompt. New accounts adopt device data; offline changes upload when the account revision is unchanged. Snapshots are not merged.
 - Communities compare relative progress over a fixed round. Other players never receive private habit titles or plans. Community uses self-reported progress. Ranked Competitive uses shared photo challenges; photos reduce cheating opportunities but cannot verify real-world actions.
-- Compete opens a current round inline and lets players switch between Community and Ranked. Existing bookmarks and ranked notification links still open their mode and results.
+- New players agree to the content rules directly on Compete before seeing Ranked or Community. Compete opens a current round inline and lets players switch between Community and Ranked. Existing bookmarks and ranked notification links still open their mode and results.
 - Community test tools create private test communities with simulated opponents, progress and instant results. Tests use the account’s community slot but never change real stock or habits.
 - Account shows data sharing, sounds, haptics and supported browser alerts as settings rows. Its Safety and privacy button opens backups, sync recovery, reporting, blocking, sign-out, deletion and support. App information keeps stock rules and introduction replay.
 

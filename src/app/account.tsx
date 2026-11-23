@@ -37,7 +37,13 @@ export default function Account() {
     setSignInError('');
     if (usernameError || passwordError) return;
     const result = await account.submit(deletionMode ? '/login' : '/authenticate', { username: username.trim(), password }, setSignInError);
-    if (result === 'signed-in') { setUsername(''); setPassword(''); setNotice(''); setVisible(false); setAttempted(false); }
+    if (result === 'signed-in') {
+      setUsername(''); setPassword(''); setNotice(''); setVisible(false); setAttempted(false);
+      if (mode === 'compete') {
+        if (router.canGoBack()) router.back();
+        else router.replace('/compete');
+      }
+    }
   };
   const accessError = signInError || account.error || (!account.configured ? 'Account connection is unavailable in this build. Local tracking remains available.' : '');
   const changePhoto = async () => {

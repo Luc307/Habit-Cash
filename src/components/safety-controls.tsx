@@ -5,7 +5,7 @@ import { useStore } from '../data/store';
 import { id } from '../domain/model';
 import { Button, Copy, Confirm, Field, useTheme } from './ui';
 
-type Safety = { policy: string; accepted: boolean; blocks: { id: string; name: string }[]; playersLimited: boolean; players: { id: string; name: string }[]; photos: { id: string; user: string; caption: string; at: number }[] };
+type Safety = { blocks: { id: string; name: string }[]; playersLimited: boolean; players: { id: string; name: string }[]; photos: { id: string; user: string; caption: string; at: number }[] };
 const reasons = [
   ['sexual-content', 'Sexual content'], ['child-safety', 'Child safety'], ['violence', 'Violence or dangerous content'],
   ['harassment', 'Harassment'], ['privacy', 'Private information'], ['spam', 'Spam'], ['other', 'Other safety concern'],
@@ -24,7 +24,7 @@ function SafetySession({ owner }: { owner?: string }) {
   const [search, setSearch] = useState('');
   useEffect(() => {
     let active = true;
-    if (owner) void account.request<Safety>('/safety/me').then(next => { if (active) setData(next); }).catch(() => { if (active) setMessage('Content rules could not load. Reopen this screen to retry.'); });
+    if (owner) void account.request<Safety>('/safety/me').then(next => { if (active) setData(next); }).catch(() => { if (active) setMessage('Could not load safety controls. Reopen this screen to retry.'); });
     return () => { active = false; };
     // Requests use the current signed-in account; sign-out unmounts account views.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -35,10 +35,8 @@ function SafetySession({ owner }: { owner?: string }) {
     catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save. Retry.'); }
     finally { setBusy(false); }
   };
-  if (!owner) return <Copy small>Sign in to report a player, accept the content rules or manage blocks.</Copy>;
+  if (!owner) return <Copy small>Sign in to report a player or manage blocks.</Copy>;
   return <View style={{ gap: 8 }}>
-    {data && !data.accepted && <><Copy small>Before joining or sharing, read the content rules. Never share faces, private documents, location details, sexual content or sensitive habit information.</Copy><Button disabled={busy} onPress={() => { void act('/safety/accept', { policy: data.policy }); }}>I accept the content rules</Button></>}
-    {data?.accepted && <Copy small>Content rules accepted.</Copy>}
     <Copy small>Safety reports are private and separate from scoring disputes.</Copy>
     <Button quiet disabled={!data} onPress={() => { setReporting(!reporting); setTarget(null); }}>Report a player or photo</Button>
     {reporting && data && !target && <>
