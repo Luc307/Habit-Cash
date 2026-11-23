@@ -27,7 +27,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const accountUpdate = useCallback((change: (state: State) => void | State) => act(change, true, false, false), [act]);
   const update = useCallback((change: (state: State) => void) => act(change, true, false), [act]);
   useEffect(() => {
-    const boot = async () => { try { await load(); await act(s => { s.preferences.habits = true; s.preferences.tasks = true; }); } catch (e) { setError(String(e)); pending.current = async () => { await boot(); return true; }; } };
+    const boot = async () => { try { const previous = await load(); await act(s => { if (s.introDay && previous.lastSeen > 0) s.introClosedAt ??= previous.lastSeen; s.preferences.habits = true; s.preferences.tasks = true; }); } catch (e) { setError(String(e)); pending.current = async () => { await boot(); return true; }; } };
     void boot();
     const timer = setInterval(() => { if (AppState.currentState === 'active') void act(() => {}, true); }, 15000);
     const subscription = AppState.addEventListener('change', value => { if (value === 'active') void act(() => {}, true); });

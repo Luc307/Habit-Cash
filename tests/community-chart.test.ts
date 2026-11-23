@@ -59,7 +59,7 @@ test('community chart fits every player, including departed players, with unique
 test('community time labels show times, midnight dates and dates only over ten days', () => {
   const start = Date.parse('2026-10-20T21:00:00Z');
   const short = timeTicks(start, start + 6 * 3600000, 'UTC', 500);
-  assert.ok(short.some(tick => tick.label === '21/10'));
+  assert.ok(short.some(tick => tick.at === Date.parse('2026-10-21T00:00:00Z') && tick.label === new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', day: '2-digit', month: '2-digit' }).format(tick.at)));
   assert.ok(short.some(tick => tick.label.includes(':')));
   assert.ok(short.every(tick => tick.label !== '00:00'));
   const long = timeTicks(start, start + 10 * 86400000, 'Europe/Berlin', 280);

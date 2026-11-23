@@ -16,7 +16,7 @@ export default function Tracking() {
   const { colors, styles } = useTheme();
   const { state, now } = useStore();
   if (!state) return <Screen title="Tracking" />;
-  const today = dateAt(now, state.zone), habits = state.items.filter(i => i.kind !== 'task' && !i.deleted && !i.versions.at(-1)!.archived);
+  const today = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity), habits = state.items.filter(i => i.kind !== 'task' && !i.deleted && !i.versions.at(-1)!.archived);
   const dayStreak = activityStreak(state, today);
   const run = state.runs.find(r => r.id === state.preferences.run) ?? state.runs.at(-1);
   const nextGoal = GOALS[earnedGoals(state, now).length];

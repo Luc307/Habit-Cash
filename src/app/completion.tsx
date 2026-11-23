@@ -9,6 +9,6 @@ export default function Completion() {
   if (!state) return <Screen back title="Completion" />;
   const item = state.items.find(i => i.id === id);
   if (!item) return <Screen back title="Completion"><Copy>Habit not found.</Copy></Screen>;
-  const end = addDays(dateAt(now, state.zone), -offset), rows = opportunities(state, id, addDays(end, -27), end);
-  return <Screen back title="Completion"><Heading>{item.title}</Heading><Copy>{state.zone}. All dates include the current week.</Copy>{rows.reverse().map(r => <Copy key={r.date}>{r.date} · {!r.exists ? 'Not yet created' : !r.planned ? 'Not planned' : r.relapsed ? 'Relapse' : r.completed ? item.kind === 'quit' ? 'Clean day' : 'Completed' : r.date === dateAt(now, state.zone) ? 'Open today' : 'Missed'}</Copy>)}<Button onPress={() => setOffset(offset + 28)}>Previous 28 days</Button>{offset > 0 && <Button onPress={() => setOffset(Math.max(0, offset - 28))}>Newer dates</Button>}</Screen>;
+  const end = addDays(dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity), -offset), rows = opportunities(state, id, addDays(end, -27), end);
+  return <Screen back title="Completion"><Heading>{item.title}</Heading><Copy>{state.zone}. All dates include the current week.</Copy>{rows.reverse().map(r => <Copy key={r.date}>{r.date} · {!r.exists ? 'Not yet created' : !r.planned ? 'Not planned' : r.relapsed ? 'Relapse' : r.completed ? item.kind === 'quit' ? 'Clean day' : 'Completed' : r.date === dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity) ? 'Open today' : 'Missed'}</Copy>)}<Button onPress={() => setOffset(offset + 28)}>Previous 28 days</Button>{offset > 0 && <Button onPress={() => setOffset(Math.max(0, offset - 28))}>Newer dates</Button>}</Screen>;
 }

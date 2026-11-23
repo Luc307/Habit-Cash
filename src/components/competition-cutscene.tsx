@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, AppState, Easing, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Community, CourseEffect } from '../domain/competitive';
-import { competitionImpact, competitionOutcome, competitionPlacement } from '../domain/competition-result';
+import { communityStandingPercent, competitionImpact, competitionOutcome, competitionPlacement } from '../domain/competition-result';
 import { communityPlayerColor } from '../domain/community-chart';
 import { money } from '../domain/model';
 import { useFeedback } from './feedback';
@@ -104,7 +104,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
             <Text style={[styles.small, scene.rewardCell]}>{rating ? 'Elo change' : 'Reward'}</Text>
           </View>
           {standings.map((entry, i) => {
-            const reward = rating ? eloChanges?.[entry.id] ?? 0 : entry.left ? -10 : entry.rank === 1 ? 30 : 0;
+            const reward = rating ? eloChanges?.[entry.id] ?? 0 : communityStandingPercent(entry);
             const rewardColor = reward > 0 ? isDark ? '#80E0A7' : '#18743C' : reward < 0 ? colors.danger : colors.secondary;
             return <Animated.View key={entry.id} style={[scene.standing, entrance(1060 + Math.min(i, 5) * 70, 12)]}>
               <View style={[scene.playerCell, { gap: 6 }]}>

@@ -1,0 +1,13 @@
+import { LegalDocument, SupportLink } from '../components/legal-document';
+
+export default function Terms() {
+  return <LegalDocument title="Terms of use" sections={[
+    { title: 'The service', text: '2027 Tracker is a habit and task tracker operated by Luc Klein. Tracking features are currently free. Advertising and purchases are not active. These terms cover the app, optional account sync, Community and Competitive.' },
+    { title: 'Fictional progress', text: 'Stock values, dollar symbols, rewards, losses, Elo and leagues are fictional progress indicators. They have no cash value and cannot be exchanged for money. The app does not provide financial, medical or mental-health advice, and its scores do not measure your worth.' },
+    { title: 'Your account and backups', text: 'Keep your password private. Accounts have no password recovery. Keep exported backups if you need an independent copy. When multiple devices conflict, choosing a version replaces the other snapshot rather than merging it. Device time, network outages and older app versions can affect progress or synchronization. Competitive decisions and photo flags are not proof that an activity occurred.' },
+    { title: 'Content and fair use', text: 'Upload only content you have permission to share. Do not submit illegal, sexual, abusive or harmful material, harass other players, expose someone else’s personal information, impersonate others, manipulate evidence or disrupt the service. You retain rights to your content and allow us to store and display it only as needed to operate the features you use. Report abusive content or security concerns to the support email below, including the match and evidence identifiers if available.' },
+    { title: 'Availability and changes', text: 'The service may be interrupted for failures or maintenance. Features and competition rules may change. We may restrict abusive accounts or remove content to protect users and the service. Export important data before deleting your account or replacing a snapshot. Nothing in these terms removes mandatory consumer rights or liability that cannot legally be excluded.' },
+    { title: 'Leaving and deletion', text: 'You can stop using the app at any time. Delete an account through Your account on mobile or web. Account deletion cancels unfinished ranked matches and removes active account data as described in the privacy policy; backups and offline copies have the retention limits described there. Local data and your own exported files must be removed separately.' },
+    { title: 'Contact', text: 'Questions, content reports and complaints can be sent to Luc Klein at the email below. Never send your password.' },
+  ]}><SupportLink /></LegalDocument>;
+}

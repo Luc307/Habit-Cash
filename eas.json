@@ -1,9 +1,33 @@
 {
-  "cli": { "appVersionSource": "remote" },
-  "build": {
-    "development": { "developmentClient": true, "distribution": "internal" },
-    "preview": { "distribution": "internal", "developmentClient": false },
-    "production": { "autoIncrement": true }
+  "cli": {
+    "appVersionSource": "remote"
   },
-  "submit": { "production": {} }
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_COMPETITIVE_API_URL": "https://tracker.130-61-72-172.sslip.io/api"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "developmentClient": false,
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_COMPETITIVE_API_URL": "https://tracker.130-61-72-172.sslip.io/api"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_COMPETITIVE_API_URL": "https://tracker.130-61-72-172.sslip.io/api"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
 }

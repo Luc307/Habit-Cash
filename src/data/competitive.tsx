@@ -1,3 +1,4 @@
+import { accountData } from '../domain/account';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Network from 'expo-network';
@@ -66,7 +67,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
       const events = local?.account === snapshot.user.id ? [...local.outbox] : [];
       await saveSnapshot(snapshot);
       for (let offset = 0; offset < events.length; offset += 100) {
-        const result = await competitiveRequest<{ snapshot: CompetitiveSnapshot; receipts: { id: string; error: string | null }[] }>('/sync', token.current, { events: events.slice(offset, offset + 100) });
+        const result = await competitiveRequest<{ snapshot: CompetitiveSnapshot; receipts: { id: string; error: string | null }[] }>('/sync', token.current, { events: events.slice(offset, offset + 100), planning: stateRef.current ? accountData(stateRef.current) : undefined });
         await saveSnapshot(result.snapshot, result.receipts);
       }
       if (local?.account === snapshot.user.id && local.mutation) {
@@ -209,7 +210,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
         applyCourseEffects(s, result.effects ?? []);
         delete s.competitive; touch(s, Math.max(Date.now(), s.lastSeen), false);
       })) throw Error('Could not clear local account data. Please retry.');
-      if (!await commitAccount(() => emptyState())) throw Error('Could not clear account data on this device. Retry signing out.');
+      if (!await commitAccount(s => ({ ...emptyState(), introDay: s.introDay, introClosedAt: s.introClosedAt }))) throw Error('Could not clear account data on this device. Retry signing out.');
       setSignedIn(false); setConflict(false); setError(''); return true;
     } catch (e) { failed(e); return false; } finally { lock.current = false; setBusy(false); }
   };

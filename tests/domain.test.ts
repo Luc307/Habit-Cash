@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyState, startRun, replay, saveItem, complete, undo, dayStart, dateAt, dueAt, touch, archiveItem, planFor, attributes, streak, money, chartPoints } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
 
-const HOUR = 3600000, START = Date.parse('2027-01-12T00:00:00Z');
+const HOUR = 3600000, START = Date.parse('2027-01-12T04:00:00Z');
 function setup(count = 1) {
   const s = emptyState(); s.zone = 'UTC';
   for (let i = 0; i < count; i++) saveItem(s, { title: `Action ${i}`, kind: 'habit', category: 'mind', days: [0, 1, 2, 3, 4, 5, 6], due: null }, START);
@@ -69,8 +69,8 @@ test('same-day restart keeps spent daily budget and completion identities', () =
   complete(s, s.items[0].id, end); assert.equal(s.completions.length, 5);
 });
 test('DST boundaries use 23/25 hours; reversed clock grants no time', () => {
-  assert.equal((dayStart('2027-03-29', 'Europe/Berlin') - dayStart('2027-03-28', 'Europe/Berlin')) / HOUR, 23);
-  assert.equal((dayStart('2027-11-01', 'Europe/Berlin') - dayStart('2027-10-31', 'Europe/Berlin')) / HOUR, 25);
+  assert.equal((dayStart('2027-03-28', 'Europe/Berlin') - dayStart('2027-03-27', 'Europe/Berlin')) / HOUR, 23);
+  assert.equal((dayStart('2027-10-31', 'Europe/Berlin') - dayStart('2027-10-30', 'Europe/Berlin')) / HOUR, 25);
   const s = setup(); touch(s, START + 5 * HOUR); complete(s, s.items[0].id, START + HOUR);
   assert.equal(s.completions[0].at, START + 5 * HOUR); assert.equal(dateAt(s.completions[0].at, 'UTC'), '2027-01-12');
 });

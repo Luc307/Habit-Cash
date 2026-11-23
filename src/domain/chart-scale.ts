@@ -85,10 +85,11 @@ export function timeTicks(start: number, end: number, zone: string, width: numbe
   const interval = [1, 5, 15, 30, 60, 120, 180, 360, 720, 1440].find(n => n >= minutes) ?? 1440;
   const days = Math.max(1, Math.ceil(minutes / 1440));
   const format = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: '2-digit', month: '2-digit' });
+  const displayTime = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: 'numeric', minute: '2-digit' });
+  const dateFormat = new Intl.DateTimeFormat(undefined, { timeZone: zone, day: '2-digit', month: '2-digit' });
   const ticks: { at: number; label: string }[] = [];
-  for (let date = dateAt(start, zone), index = 0; date <= dateAt(end, zone); date = addDays(date, 1), index++) {
-    const midnight = dayStart(date, zone), next = dayStart(addDays(date, 1), zone);
+  for (let date = dateAt(start, zone, Infinity), index = 0; date <= dateAt(end, zone, Infinity); date = addDays(date, 1), index++) {
+    const midnight = dayStart(date, zone, Infinity), next = dayStart(addDays(date, 1), zone, Infinity);
     if (interval === 1440) {
       if (index % days === 0 && midnight >= start && midnight <= end) ticks.push({ at: midnight, label: dateFormat.format(midnight) });
       continue;
@@ -96,10 +97,10 @@ export function timeTicks(start: number, end: number, zone: string, width: numbe
     for (let at = midnight; at < next && at <= end; at += Math.min(interval, 60) * 60000) {
       if (at < start) continue;
       const time = format.format(at), [hour, minute] = time.split(':').map(Number);
-      if ((hour * 60 + minute) % interval === 0) ticks.push({ at, label: time === '00:00' ? dateFormat.format(at) : time });
+      if ((hour * 60 + minute) % interval === 0) ticks.push({ at, label: time === '00:00' ? dateFormat.format(at) : displayTime.format(at) });
     }
   }
-  if (!ticks.length) { const time = format.format(start); ticks.push({ at: start, label: time === '00:00' ? dateFormat.format(start) : time }); }
+  if (!ticks.length) { const time = format.format(start); ticks.push({ at: start, label: time === '00:00' ? dateFormat.format(start) : displayTime.format(start) }); }
   const span = Math.max(1, end - start);
   return ticks.filter((tick, i) => !i || (tick.at - ticks[i - 1].at) / span * width >= 58); 
 }

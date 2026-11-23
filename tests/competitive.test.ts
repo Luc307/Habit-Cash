@@ -120,6 +120,11 @@ test('deadline freezes rank; winner bonus applies once; late offline upload cann
     assert.equal(final.players[0].rank, 1);
     assert.equal(result.effects.length, 1);
     assert.equal(result.effects[0].factor, 1.3);
+    const loser = f.service.snapshot(f.b.user.id);
+    assert.equal(loser.effects.length, 1);
+    assert.equal(loser.effects[0].factor, .9);
+    assert.equal(final.players.find(player => player.id === f.b.user.id)?.placementPercent, -10);
+    assert.ok(loser.effects[0].amount < 0);
     const winner = final.players.find(player => player.id === f.a.user.id)!;
     assert.equal(winner.points.at(-1)!.value, winner.value);
     assert.ok(Math.abs(result.personalValue! - winner.value * 1.3) < 1e-9);
@@ -133,12 +138,12 @@ test('deadline freezes rank; winner bonus applies once; late offline upload cann
   } finally { f.service.db.close(); }
 });
 
-test('ties reward both players, creator leaving cancels lobby, deleted names are anonymized', async () => {
+test('full ties leave both stocks unchanged, creator leaving cancels lobby, deleted names are anonymized', async () => {
   const f = await fixture();
   try {
     f.advance(86400000); f.service.transaction(() => f.service.finalize());
-    assert.equal(f.service.snapshot(f.a.user.id).effects.length, 1);
-    assert.equal(f.service.snapshot(f.b.user.id).effects.length, 1);
+    assert.equal(f.service.snapshot(f.a.user.id).effects.length, 0);
+    assert.equal(f.service.snapshot(f.b.user.id).effects.length, 0);
     f.command(f.a.user.id, '/create', { name: 'Cancelled', duration: 7, requestId: 'new-lobby' });
     const round = f.service.snapshot(f.a.user.id).community!;
     f.command(f.b.user.id, '/join', { code: round.code, requestId: 'new-join' });
@@ -147,6 +152,32 @@ test('ties reward both players, creator leaving cancels lobby, deleted names are
     f.service.transaction(() => f.service.deleteAccount(f.a.user.id));
     assert.equal(f.service.result(f.b.user.id, round.id).players.find(p => p.id === f.a.user.id)!.name, 'Deleted account');
     assert.throws(() => f.service.user(f.a.token), /expired/);
+  } finally { f.service.db.close(); }
+});
+
+test('account deletion erases private community snapshots while preserving public historical results', async () => {
+  const f = await fixture();
+  try {
+    const archived = f.service.round(f.lobby.id);
+    const course = archived.members.find(member => member.user === f.a.user.id)!.course!;
+    saveItem(course, { title: 'Sensitive private objective', kind: 'habit', category: 'mind', days: [0, 1, 2, 3, 4, 5, 6], due: null }, f.now());
+    course.profilePicture = 'private-photo-marker';
+    f.service.saveRound(archived);
+    f.advance(86400000); f.service.transaction(() => f.service.finalize());
+    const before = f.service.result(f.b.user.id, archived.id).players.find(player => player.id === f.a.user.id)!;
+    assert.match((f.service.db.prepare('SELECT json FROM communities WHERE id=?').get(archived.id) as { json: string }).json, /Sensitive private objective/);
+    f.service.transaction(() => f.service.deleteAccount(f.a.user.id));
+    const stored = (f.service.db.prepare('SELECT json FROM communities WHERE id=?').get(archived.id) as { json: string }).json;
+    assert.doesNotMatch(stored, /Sensitive private objective|private-photo-marker/);
+    const after = f.service.result(f.b.user.id, archived.id).players.find(player => player.id === f.a.user.id)!;
+    assert.equal(after.name, 'Deleted account');
+    assert.equal(after.value, before.value);
+    assert.deepEqual(after.points, before.points);
+    assert.equal(after.rank, before.rank);
+    for (const table of ['accounts', 'account_data', 'sessions', 'events', 'commands', 'ranked_profiles', 'ranked_queue', 'ranked_push_tokens']) {
+      const column = table === 'accounts' ? 'id' : 'user';
+      assert.equal(f.service.db.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE ${column}=?`).get(f.a.user.id)!.count, 0, table);
+    }
   } finally { f.service.db.close(); }
 });
 
@@ -238,14 +269,14 @@ test('a later personal run cannot revive round progress and receives its own lea
   } finally { f.service.db.close(); }
 });
 
-test('ended personal runs record zero bonuses without revival', async () => {
+test('ended personal runs record zero stock changes without revival', async () => {
   const f = await fixture();
   try {
     const round = f.service.round(f.lobby.id);
     for (const member of round.members) {
       const personal = f.service.personal(member.user);
       personal.state.runs[0].rules.initial = .00501;
-      member.course!.runs[0].rules.initial = .00501; member.baseline = .00501;
+      member.baseline = member.user === f.a.user.id ? 99 : 100;
       f.service.savePersonal(member.user, personal);
     }
     f.service.saveRound(round); f.advance(86400000);

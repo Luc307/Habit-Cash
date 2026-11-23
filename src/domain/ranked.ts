@@ -1,4 +1,12 @@
+import { addDays, dateAt, dayStart } from './model';
+
 export const RANKED_DAY = 24 * 60 * 60 * 1000;
+export const RANKED_ZONE = 'Europe/Berlin';
+
+// All opponents share one instant, including across daylight-saving changes.
+export function rankedStart(now: number) {
+  return dayStart(addDays(dateAt(now, RANKED_ZONE), 1), RANKED_ZONE);
+}
 export const REVIEW_WINDOW = 12 * 60 * 60 * 1000;
 export const PHOTO_RETENTION = 7 * RANKED_DAY;
 export const RANKED_TARGET = 3;

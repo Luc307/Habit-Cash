@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
@@ -58,7 +59,7 @@ export default function Account() {
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not open this photo. Please try another image.'); }
     finally { setProcessingPhoto(false); }
   };
-  const syncLabel = account.conflict ? 'Sync needs attention' : account.offline ? 'Offline' : state?.cloud?.syncedAt ? `Last synced\n${new Date(state.cloud.syncedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}` : 'Sync pending';
+  const syncLabel = account.conflict ? 'Sync needs attention' : account.offline ? 'Offline' : state?.cloud?.syncedAt ? `Last synced\n${new Date(state.cloud.syncedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : 'Sync pending';
   return <Screen title="Account" back fill showAccount={false}>
     {!account.ready && <ActivityIndicator color={colors.mint} />}
     {account.signedIn && account.error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{account.error}</Copy><Copy small>Synchronization retries automatically when connected.</Copy></View> : null}
@@ -85,7 +86,7 @@ export default function Account() {
       </View>}
       <View style={accountStyles.summaryRow}>
         <Text style={[styles.small, { flex: 1 }]}>Habits, tasks and progress belong to this account.</Text>
-        <Text accessibilityLabel={state?.cloud?.syncedAt && !account.offline && !account.conflict ? `Last synced ${new Date(state.cloud.syncedAt).toLocaleString('en-US')}` : syncLabel} style={[styles.small, accountStyles.sync]}>{syncLabel}</Text>
+        <Text accessibilityLabel={state?.cloud?.syncedAt && !account.offline && !account.conflict ? `Last synced ${new Date(state.cloud.syncedAt).toLocaleString(undefined)}` : syncLabel} style={[styles.small, accountStyles.sync]}>{syncLabel}</Text>
       </View>
       <Divider tight /><LeagueBadge rating={user?.rating} large /><Divider tight />
       <View style={{ gap: 8 }}><Heading>Titles</Heading><Copy small>Choose an earned title to show beside your name.</Copy>
@@ -136,6 +137,9 @@ export default function Account() {
         <Text style={[styles.small, accountStyles.subtle]}>New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores and a password with 5–50 characters. There is no password recovery.</Text>
         <Text style={[styles.small, accountStyles.subtle]}>Your account syncs habits, tasks, titles and progress to our server. Server backups may keep deleted account data for up to 30 days. Other devices keep offline data until it is removed there.</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
+        <Button quiet onPress={() => router.push('/privacy')}>Privacy policy</Button>
+        <Button quiet onPress={() => router.push('/terms')}>Terms of use</Button>
+        <Button quiet onPress={() => router.push('/support')}>Support</Button>
       </View>
     </>}
     {account.signedIn && !account.configured && <Copy small>Account connection is unavailable in this build. Local tracking remains available.</Copy>}

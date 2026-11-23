@@ -20,7 +20,7 @@ export function ActionCard({ item, categoryId, date, onComplete }: { item: Item;
   const { colors, styles } = useTheme();
   const feedback = useFeedback();
   if (!state) return null;
-  const today = dateAt(now, state.zone), selectedDate = date ?? today, version = versionAt(item.versions, selectedDate) ?? item.versions.at(-1)!;
+  const today = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity), selectedDate = date ?? today, version = versionAt(item.versions, selectedDate) ?? item.versions.at(-1)!;
   const kind = version.kind ?? item.kind, readOnly = selectedDate > today;
   const category = categoryStyle(state.categories.find(c => c.id === (categoryId ?? version.category)));
   const tint = version.color ?? state.preferences.categoryColors?.[category.id] ?? category.color;

@@ -85,7 +85,7 @@ async function fixture(count = 4) {
   const sessions = await Promise.all(Array.from({ length: count }, (_, index) => service.authenticate({ username: `ranked_${index}`, password: 'testing-password' }, true)));
   const users = sessions.map(session => session.user.id);
   const command = (user: string, path: string, body: Record<string, unknown> = {}) => service.transaction(() => { service.finalize(); service.ranked.command(user, path, { requestId: randomUUID(), ...body }); });
-  const start = (players = users.slice(0, 3), challenge = 'daily') => { for (const user of players) command(user, '/ranked/queue', { challenge }); const match = service.ranked.snapshot(players[0]).match!; if (challenge !== 'habits') service.db.prepare('UPDATE ranked_matches SET challenge=? WHERE id=?').run(challenge, match.id); return service.ranked.snapshot(players[0]).match!; };
+  const start = (players = users.slice(0, 3), challenge = 'daily') => { for (const user of players) command(user, '/ranked/queue', { challenge }); const match = service.ranked.snapshot(players[0]).match!; if (challenge !== 'habits') service.db.prepare('UPDATE ranked_matches SET challenge=? WHERE id=?').run(challenge, match.id); now = match.startsAt; service.transaction(() => service.finalize()); return service.ranked.snapshot(players[0]).match!; };
   const submit = (user: string, match: string, slot = 1, seed = 1) => { command(user, '/ranked/submit', { match, slot, photo: photo(seed), caption: 'Completed my daily habit' }); return service.ranked.snapshot(user).match!.evidence.find(item => item.user === user && item.slot === slot)!; };
   const advance = (ms: number) => { now += ms; service.transaction(() => service.finalize()); };
   return { service, users, sessions, command, start, submit, advance, now: () => now };
@@ -106,6 +106,8 @@ test('three-player matchmaking is idempotent, separate from Community and expire
     const match = f.service.ranked.snapshot(a).match!;
     assert.equal(match.players.length, 3);
     assert.equal(match.challenge, 'habits');
+    assert.equal(new Date(match.startsAt).toISOString(), '2026-10-31T03:00:00.000Z');
+    assert.throws(() => f.submit(a, match.id), /not started/);
     assert.equal(match.endsAt - match.startsAt, RANKED_DAY);
     assert.equal(match.reviewEndsAt - match.endsAt, REVIEW_WINDOW);
     assert.equal(f.service.ranked.snapshot(c).match!.id, match.id);
@@ -218,6 +220,7 @@ test('ties, no submissions, leaving, demotion and finalization retries use confi
     assert.equal(f.service.ranked.rating(a), 85);
     assert.equal(f.service.snapshot(a).personalValue, null);
     assert.equal(ratingChange(0, [0, 0]), 0);
+    assert.deepEqual([2, 1, 0].map(score => ratingChange(score, [0, 1, 2].filter(other => other !== score))), [30, 0, -30]);
     for (const league of LEAGUES) assert.equal(leagueFor(league.minimum).name, league.name);
   } finally { f.service.db.close(); }
 });

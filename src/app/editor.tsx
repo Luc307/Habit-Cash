@@ -24,7 +24,7 @@ function EditorForm({ item }: { item?: Item }) {
   const [kind, setKind] = useState<Item['kind']>(item?.kind ?? 'habit');
   const [category, setCategory] = useState(initial?.category ?? 'mind');
   const [days, setDays] = useState(initial?.days ?? [0, 1, 2, 3, 4, 5, 6]);
-  const [due, setDue] = useState(item ? dueAt(item, '9999-12-31') ?? '' : state ? dateAt(now, state.zone) : '');
+  const [due, setDue] = useState(item ? dueAt(item, '9999-12-31') ?? '' : state ? dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity) : '');
   const [reward, setReward] = useState(initial?.reward ?? 5);
   const [penalty, setPenalty] = useState(initial?.penalty ?? 5);
   const [quitDays, setQuitDays] = useState(String(initial?.quitDays ?? 7));
@@ -33,7 +33,7 @@ function EditorForm({ item }: { item?: Item }) {
   const categoryTheme = categoryStyle(state?.categories.find(c => c.id === category));
   const color = customColor ?? state?.preferences.categoryColors?.[categoryTheme.id] ?? categoryTheme.color;
   if (!state) return <Screen title="Create" back compact />;
-  const today = dateAt(now, state.zone);
+  const today = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity);
   const leave = () => router.canGoBack() ? router.back() : router.replace('/habits');
   return <Screen back compact title={item ? 'Edit' : 'Create'}>
     <Field label="Name" placeholder={kind === 'quit' ? 'Smoking' : 'Read 5 pages'} placeholderTextColor={colors.secondary} value={title} onChangeText={setTitle} maxLength={80} autoCapitalize="sentences" />

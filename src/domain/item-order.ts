@@ -1,7 +1,7 @@
 import { activeRun, dateAt, done, versionAt, type Item, type State } from './model';
 import { habitBoost } from './milestone-rewards';
 
-export function sortActionItems(items: Item[], state: State, now: number, date = dateAt(now, state.zone)) {
+export function sortActionItems(items: Item[], state: State, now: number, date = dateAt(now, state.zone, state.dayBoundaryFrom ?? Infinity)) {
   const run = activeRun(state) ?? state.runs.at(-1);
   const priority = { task: 0, habit: 1, quit: 2 };
   const percent = (item: Item, version: Item['versions'][number], kind: Item['kind']) => {

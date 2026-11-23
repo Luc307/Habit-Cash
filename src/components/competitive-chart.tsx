@@ -87,7 +87,7 @@ function CompetitiveChartPlot({ community, zone, localUserId, growthOnly = false
         <G accessibilityLabel={community.status === 'finished' ? 'Finish' : 'Now'}><Line x1={nowX} x2={nowX} y1={bottom + 4} y2={bottom + 9} stroke={colors.mint} /><SvgText x={nowX} y={234} textAnchor="end" fill={colors.mint} fontSize={11} fontWeight="800" letterSpacing={1.8}>{community.status === 'finished' ? 'END' : 'N:OW'}</SvgText></G>
       </Svg>
       {inspected.length > 0 && <View pointerEvents="none" nativeID="competitive-inspection" style={{ position: 'absolute', left: tooltipLeft, top: top + 6, width: tooltipWidth, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.divider, borderRadius: 10, zIndex: 2, padding: 10, gap: 8 }} accessibilityLiveRegion="polite">
-        <Text style={[styles.small, { fontSize: 11 }]}>{new Date(at!).toLocaleString('en', { timeZone: zone })}</Text>
+        <Text style={[styles.small, { fontSize: 11 }]}>{new Date(at!).toLocaleString(undefined, { timeZone: zone })}</Text>
         {inspected.map(player => <View key={player.id} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Text numberOfLines={1} style={[styles.small, { flex: 1, color: playerColor(player), fontWeight: '700' }]}>{player.name}</Text>
           <Text style={[styles.small, { color: playerColor(player), fontVariant: ['tabular-nums'] }]}>{absolute ? money(player.point.value) : communityPercent(player.point.index - 100)}</Text>
