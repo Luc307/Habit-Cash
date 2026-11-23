@@ -38,7 +38,7 @@ export function parseBackup(text: string): State {
         }
       }
     }
-    if (r.effects !== undefined && (!Array.isArray(r.effects) || !unique(r.effects) || r.effects.some((e: any) => !time(e.at) || e.at < r.start || ![.9, 1.3].includes(e.factor)))) fail();
+    if (r.effects !== undefined && (!Array.isArray(r.effects) || !unique(r.effects) || r.effects.some((e: any) => !time(e.at) || e.at < r.start || typeof e.factor !== 'number' || !Number.isFinite(e.factor) || e.factor < .9 || e.factor > 1.3))) fail();
     previousEnd = r.ended ?? Infinity;
   }
   const runIds = new Set(s.runs.map((r: any) => r.id));

@@ -24,7 +24,7 @@
 - Editing a plan changes only the remaining daily calculation. Completed rewards and earlier chart movement stay fixed. Correcting past actions recalculates affected history, but cannot reopen an ended run.
 - The planning time zone is fixed when tracking is set up. The app does not currently support changing it; travel does not create extra days or overlapping budgets.
 - Quit objectives record relapses, reset clean-day progress, and apply the selected penalty. Clean-day milestones earn the selected reward. Relapse and undo can recalculate milestones and move the target date.
-- Community rounds last 1–30 days, allow up to 20 players, apply a 10% penalty for leaving an active round, and award a 30% bonus to tied or sole first-place finishers when at least two players remain. Active rounds finish immediately without a winner when fewer than two players remain; all community slots are released.
+- Community rounds last 1–30 days, allow up to 20 players, apply a 10% penalty for leaving an active round, and scale stock changes from +30% to −10% by how many finishers each player beats or loses to, with no change for a full tie. Active rounds finish immediately without a winner when fewer than two players remain; all community slots are released.
 
 ## Ranked Competitive
 

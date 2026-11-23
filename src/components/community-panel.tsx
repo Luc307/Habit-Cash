@@ -5,7 +5,7 @@ import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import type { Community } from '../domain/competitive';
 import { activeRun, money } from '../domain/model';
-import { competitionPlacement } from '../domain/competition-result';
+import { competitionImpact, competitionPlacement } from '../domain/competition-result';
 import { timeLeft } from '../domain/time-left';
 import { CompetitiveChart } from './competitive-chart';
 import { communityPlayerColor } from '../domain/community-chart';
@@ -51,7 +51,7 @@ export function CommunityPanel({ community }: { community: Community }) {
       </View>;
     })}</View>
     {lobby && !community.testing && <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text selectable style={[styles.text, { flex: 1, fontSize: 15 }]}>Code: {community.code}</Text><Text accessibilityLiveRegion="polite" style={[styles.small, { color: colors.mint, width: 48 }]}>{copied ? 'Copied' : ''}</Text><Button onPress={() => { void copyCode(); }}>Copy code</Button></View>{copyError ? <Copy small>{copyError}</Copy> : null}</>}
-    {community.status === 'finished' && community.players.find(player => player.id === snapshot?.user.id)?.rank === 1 && <Copy>{community.testing ? 'Test win. +30% stock bonus simulated. Your saved stock is unchanged.' : snapshot?.effects.some(effect => effect.id === `${community.id}:${snapshot.user.id}:win` && effect.amount > 0) ? 'You won. +30% stock bonus applied.' : 'You won. Your run ended before the bonus.'}</Copy>}
+    {community.status === 'finished' && snapshot && <Copy>{competitionImpact(community, snapshot.user.id, snapshot.effects).title}</Copy>}
     {current && (lobby || active) && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch', marginTop: 64 }}>
       {lobby && creator && <Button label="Start round" disabled={disabled || players.length < 2} style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round{players.length < 2 && <Text style={{ fontSize: 12, fontWeight: '400' }}>{'\n'}{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Text>}</Button>}
       <View style={{ flex: 1, gap: 8 }}>

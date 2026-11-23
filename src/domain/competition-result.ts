@@ -1,4 +1,4 @@
-import type { Community, CompetitiveLocal, CourseEffect, Player } from './competitive';
+import { communityPlacementPercent, type Community, type CompetitiveLocal, type CourseEffect, type Player } from './competitive';
 
 export function pendingCompetitionResult(local: CompetitiveLocal | undefined): string | null {
   const snapshot = local?.snapshot;
@@ -14,28 +14,43 @@ export function liveCompetitionResult(local: CompetitiveLocal | undefined, viewe
 // Presentation only. Opening or replaying results never applies a stock effect.
 export function competitionImpact(community: Community, userId: string, effects: CourseEffect[]) {
   const player = community.players.find(player => player.id === userId);
-  const reason = player?.left ? 'leave' : player?.rank === 1 ? 'win' : null;
-  const effect = reason && effects.find(effect => effect.id === `${community.id}:${userId}:${reason}`);
-  if (community.testing) return {
-    title: reason === 'win' ? '+30% test bonus' : reason === 'leave' ? '−10% test penalty' : 'No stock change',
-    detail: 'Simulated round. Your saved stock is unchanged.', before: null, after: null, amount: 0,
-  };
+  const effect = effects.find(effect => effect.id === `${community.id}:${userId}:${effect.reason}`);
+  if (community.testing) {
+    const finishers = community.players.filter(other => !other.left);
+    const percent = player?.left ? -10 : player?.rank == null ? 0
+      : communityPlacementPercent(player.rank, finishers.filter(other => other.rank === player.rank).length, finishers.length);
+    return {
+      title: percent ? `${signedPercent(percent)} test ${percent > 0 ? 'bonus' : 'penalty'}` : 'No stock change',
+      detail: 'Simulated round. Your saved stock is unchanged.', before: null, after: null, amount: 0,
+    };
+  }
   if (effect && effect.amount !== 0) {
     const before = effect.amount / (effect.factor - 1);
+    const percent = Math.round((effect.factor - 1) * 100);
+    const label = effect.reason === 'leave' ? 'leave penalty' : percent > 0 ? 'stock bonus' : 'stock penalty';
     return {
-      title: reason === 'win' ? '+30% stock bonus' : '−10% leave penalty',
-      detail: reason === 'win' ? 'Applied to your stock when this round ended.' : 'Applied when you left this round.',
+      title: `${signedPercent(percent)} ${label}`,
+      detail: effect.reason === 'leave' ? 'Applied when you left this round.' : 'Applied to your stock when this round ended.',
       before, after: before + effect.amount, amount: effect.amount,
     };
   }
   return {
     title: 'No stock change',
-    detail: reason === 'win' ? 'Your run ended before the bonus could be applied.'
-      : reason === 'leave' ? 'No active stock was available for a leave penalty.'
+    detail: effect ? 'Your run ended before the stock change could be applied.'
+      : player?.left ? 'No active stock was available for a leave penalty.'
         : player?.rank == null ? 'At least two remaining players are needed to award a winner.'
-          : 'Only first place earns the 30% bonus. Your stock is unchanged.',
+          : 'No placement change was applied to your stock.',
     before: null, after: null, amount: 0,
   };
+}
+
+function signedPercent(percent: number) {
+  return `${percent > 0 ? '+' : '−'}${Math.abs(percent)}%`;
+}
+
+export function communityStandingPercent(player: Player) {
+  if (player.left) return -10;
+  return player.placementPercent ?? (player.rank === 1 ? 30 : 0);
 }
 
 export function competitionOutcome(community: Community, userId: string): string {

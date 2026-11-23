@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { competitionImpact, competitionOutcome, competitionPlacement, liveCompetitionResult, pendingCompetitionResult } from '../src/domain/competition-result';
+import { communityPlacementPercent } from '../src/domain/competitive';
 import type { Community, CompetitiveLocal, Player } from '../src/domain/competitive';
 
 const player = (id: string, rank: number | null, left = false): Player => ({
@@ -20,19 +21,26 @@ test('cutscene shows the recorded effect for this round, without changing it', (
 });
 
 test('cutscene distinguishes simulations, ended runs, departures and no reward', () => {
+  const penaltyEffect = { id: 'round:you:placement', run: 'run', at: 1, factor: .9, reason: 'placement' as const, amount: -10 };
   const won = round(player('you', 1), player('other', 2));
   assert.equal(competitionImpact({ ...won, testing: true }, 'you', []).title, '+30% test bonus');
   assert.equal(competitionImpact({ ...won, testing: true }, 'you', []).before, null);
   assert.equal(competitionImpact(won, 'you', []).title, 'No stock change');
-  assert.match(competitionImpact(won, 'you', []).detail, /run ended/);
+  assert.match(competitionImpact(won, 'you', [{ ...penaltyEffect, id: 'round:you:placement', reason: 'placement', amount: 0 }]).detail, /run ended/);
   const departure = round(player('you', null, true), player('other', null));
   const penalty = competitionImpact(departure, 'you', [{ id: 'round:you:leave', run: 'run', at: 1, factor: .9, reason: 'leave', amount: -10 }]);
   assert.equal(penalty.title, '−10% leave penalty');
   assert.ok(Math.abs(penalty.after! - 90) < .00001);
   assert.equal(competitionImpact({ ...departure, testing: true }, 'you', []).title, '−10% test penalty');
-  assert.match(competitionImpact(round(player('you', 2), player('other', 1)), 'you', []).detail, /Only first place/);
+  assert.equal(competitionImpact(round(player('you', 2), player('other', 1)), 'you', [penaltyEffect]).title, '−10% stock penalty');
   assert.match(competitionImpact(round(player('you', null)), 'you', []).detail, /At least two/);
   assert.equal(competitionImpact(won, 'you', [{ id: 'older:you:win', run: 'run', at: 0, factor: 1.3, reason: 'win', amount: 300 }]).amount, 0);
+});
+test('community placement scales across the field and shares tied outcomes', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(rank => communityPlacementPercent(rank, 1, 5)), [30, 15, 0, -5, -10]);
+  assert.equal(communityPlacementPercent(1, 2, 4), 20);
+  assert.equal(communityPlacementPercent(1, 4, 4), 0);
+  assert.equal(communityPlacementPercent(1, 1, 1), 0);
 });
 const round = (...players: Player[]): Community => ({
   id: 'round', name: 'Round', code: 'CODE', creator: 'you', duration: 1,

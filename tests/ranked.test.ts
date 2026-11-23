@@ -218,6 +218,7 @@ test('ties, no submissions, leaving, demotion and finalization retries use confi
     assert.equal(f.service.ranked.rating(a), 85);
     assert.equal(f.service.snapshot(a).personalValue, null);
     assert.equal(ratingChange(0, [0, 0]), 0);
+    assert.deepEqual([2, 1, 0].map(score => ratingChange(score, [0, 1, 2].filter(other => other !== score))), [30, 0, -30]);
     for (const league of LEAGUES) assert.equal(leagueFor(league.minimum).name, league.name);
   } finally { f.service.db.close(); }
 });

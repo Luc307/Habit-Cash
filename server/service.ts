@@ -4,14 +4,14 @@ import { promisify } from 'node:util';
 import { normalizeUsername, validUsername } from '../src/domain/username';
 import { validProfilePicture } from '../src/domain/profile-picture';
 import { activeRun, dateAt, emptyState, replay, RULES, startRun, touch, validDate, validPercent, type State } from '../src/domain/model';
-import { rawCompetitiveState, sampleCoursePoints } from '../src/domain/competitive';
+import { communityPlacementPercent, rawCompetitiveState, sampleCoursePoints } from '../src/domain/competitive';
 import { parseBackup } from '../src/data/validate';
 import type { Community, CompetitiveSnapshot, CourseEffect, CourseEvent, Player } from '../src/domain/competitive';
 import { RankedService } from './ranked';
 
 type Account = { id: string; name: string; username: string; salt: string; password: string; course: string };
 type Personal = { state: State; linkedRun: string | null; initialized: boolean; blocked: string[]; effects: CourseEffect[] };
-type Member = { user: string; joined: number; left: number | null; course: State | null; run: string | null; rank: number | null; baseline?: number; testName?: string };
+type Member = { user: string; joined: number; left: number | null; course: State | null; run: string | null; rank: number | null; placementPercent?: number; baseline?: number; testName?: string };
 type Round = Omit<Community, 'players'> & { members: Member[] };
 export class ApiError extends Error { constructor(message: string, public status = 400) { super(message); } }
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -148,13 +148,12 @@ export class CompetitiveService {
     const round = this.current(user), member = round?.members.find(m => m.user === user);
     if (round?.status === 'active' && member?.left === null && member.course && member.run === origin.id) { apply(member.course); this.saveRound(round); }
   }
-  effect(user: string, round: Round, reason: 'win' | 'leave', at: number) {
+  effect(user: string, round: Round, reason: 'placement' | 'leave', at: number, factor: number) {
     if (round.testing) return;
     const personal = this.personal(user); touch(personal.state, at, false);
     const run = activeRun(personal.state);
     const id = `${round.id}:${user}:${reason}`;
     if (personal.effects.some(e => e.id === id)) return;
-    const factor = reason === 'win' ? 1.3 : .9;
     const effect: CourseEffect = { id, run: run?.id ?? personal.linkedRun ?? '', at, factor, reason, amount: run ? courseValue(personal.state, at) * (factor - 1) : 0 };
     personal.effects.push(effect);
     if (run) { (run.effects ??= []).push(effect); touch(personal.state, at, false); }
@@ -170,9 +169,15 @@ export class CompetitiveService {
       if (round.endsAt! > now) continue;
       const ranked = round.members.filter(m => m.left === null).map(m => ({ member: m, ratio: courseValue(m.course!, round.endsAt!) / m.baseline! })).sort((a, b) => b.ratio - a.ratio);
       if (ranked.length >= 2) ranked.forEach((entry) => { entry.member.rank = ranked.findIndex(p => p.ratio === entry.ratio) + 1; });
+      for (const { member } of ranked) {
+        if (member.rank === null) continue;
+        const tied = ranked.filter(entry => entry.member.rank === member.rank).length;
+        const percent = communityPlacementPercent(member.rank, tied, ranked.length);
+        member.placementPercent = percent;
+        if (percent) this.effect(member.user, round, 'placement', round.endsAt!, (100 + percent) / 100);
+      }
       round.status = 'finished'; this.saveRound(round);
       this.db.prepare('UPDATE memberships SET open=0 WHERE community=?').run(round.id);
-      for (const entry of ranked) if (entry.member.rank === 1) this.effect(entry.member.user, round, 'win', round.endsAt!);
     }
   }
   view(round: Round, now: number): Community {
@@ -185,7 +190,7 @@ export class CompetitiveService {
       const value = course ? courseValue(course, until) : 0;
       const raw = course && round.startsAt !== null ? [{ at: round.startsAt, value: baseline }, ...points(course, until).filter(p => p.at >= round.startsAt!)] : [];
       const sampled = sampleCoursePoints(raw);
-      return { id: member.user, rating: this.ranked.rating(member.user), styleIndex, name: profile?.name ?? (round.testing ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.left !== null && round.startsAt !== null ? member.rank ?? round.members.filter(other => other.left === null || other.left > member.left!).length + 1 : member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
+      return { id: member.user, rating: this.ranked.rating(member.user), styleIndex, name: profile?.name ?? (round.testing ? member.testName : undefined) ?? 'Deleted account', ...(profile?.title ? { title: profile.title } : {}), ...(validProfilePicture(profile?.profilePicture) ? { profilePicture: profile.profilePicture } : {}), left: member.left !== null, placementPercent: member.placementPercent, value, index: value / baseline * 100, progress: (value / baseline - 1) * 100, rank: member.left !== null && round.startsAt !== null ? member.rank ?? round.members.filter(other => other.left === null || other.left > member.left!).length + 1 : member.rank, points: sampled.map(p => ({ ...p, index: p.value / baseline * 100 })) };
     }).sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
     if (round.status === 'active') players.forEach(p => { if (!p.left) p.rank = players.filter(v => !v.left && v.progress > p.progress).length + 1; });
     const { members: _, ...details } = round; return { ...details, players };
@@ -253,7 +258,7 @@ export class CompetitiveService {
         if (round.status === 'active') member.rank = round.members.filter(other => other.left === null).length;
         member.left = now;
         if (round.status === 'lobby' && round.creator === user) { round.status = 'cancelled'; this.db.prepare('UPDATE memberships SET open=0 WHERE community=?').run(round.id); }
-        else { this.db.prepare('UPDATE memberships SET open=0 WHERE user=? AND community=?').run(user, round.id); if (round.status === 'active') this.effect(user, round, 'leave', now); }
+        else { this.db.prepare('UPDATE memberships SET open=0 WHERE user=? AND community=?').run(user, round.id); if (round.status === 'active') this.effect(user, round, 'leave', now, .9); }
       }
       this.saveRound(round);
       if (round.status === 'active' && round.members.filter(m => m.left === null).length < 2) this.finalize();
