@@ -457,8 +457,7 @@ export function attributes(state: State, today: string) {
   return counts;
 }
 export const money = (value: number) => value > 0 && value < 0.01 ? '< $ 0.01' : `$ ${value.toFixed(2)}`;
-export function chartPoints(state: State, run: Run, now: number, days: number) {
-  const result = replay(state, now)[run.id];
+export function chartPoints(state: State, run: Run, now: number, days: number, result = replay(state, now)[run.id]) {
   const end = result.ended ?? Math.max(now, run.start), start = Math.max(run.start, end - days * 86400000);
   if (run.rules.version === 1) {
     const times = new Set([start, end]);

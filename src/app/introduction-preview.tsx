@@ -9,7 +9,7 @@ export default function IntroductionPreview() {
 function PreviewControls() {
   const { replay } = useFirstUseTour();
   const { styles } = useTheme();
-  return <Screen title="Introduction preview" showAccount={false}>
+  return <Screen title="Introduction preview">
     <Copy>Preview the first-use introduction. Choices here are temporary.</Copy>
     <Button onPress={replay}>Replay introduction</Button>
     <Link href="/" style={styles.text}>Back to app</Link>

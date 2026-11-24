@@ -9,7 +9,8 @@ import { initializeTracking, type State } from '../domain/model';
 import { earnedGoals, equipStockGoals } from '../domain/goals';
 import { claimProgressCelebration, type ProgressCelebration } from '../domain/progress-celebration';
 
-type Store = { celebration: ProgressCelebration | null; dismissCelebration: () => void; state: State | null; now: number; busy: boolean; error: string; act: (change: (state: State, now: number) => void | State) => Promise<boolean>; update: (change: (state: State) => void) => Promise<boolean>; accountUpdate: (change: (state: State) => void | State) => Promise<boolean>; retry: () => void; clearError: () => void };
+type Change = (state: State, now: number) => void | State;
+type Store = { celebration: ProgressCelebration | null; dismissCelebration: () => void; state: State | null; now: number; busy: boolean; error: string; act: (change: Change, onSaved?: () => void) => Promise<boolean>; update: (change: (state: State) => void) => Promise<boolean>; accountUpdate: (change: (state: State) => void | State) => Promise<boolean>; retry: () => void; clearError: () => void };
 const Context = createContext<Store>(null!);
 export const useStore = () => useContext(Context);
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -18,7 +19,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const dismissCelebration = useCallback(() => setCelebrations(scenes => scenes.slice(1)), []);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const pending = useRef<(() => Promise<boolean>) | null>(null), queue = useRef(Promise.resolve());
-  const act = useCallback((change: (state: State, now: number) => void | State, observe = false, capture = true, trackCloud = true, showGoalScene = true): Promise<boolean> => {
+  const act = useCallback((change: Change, observe = false, capture = true, trackCloud = true, showGoalScene = true, onSaved?: () => void): Promise<boolean> => {
     const operation = async () => {
       if (!observe) setBusy(true);
       const events: AnalyticsName[] = [];
@@ -72,12 +73,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         for (const event of events) recordAnalytics(event);
         if (earned.length) setCelebrations(scenes => [...scenes, ...earned]);
         setState(next); setNow(Math.max(next.lastSeen, Date.now()));
-        if (!observe) { setError(''); pending.current = null; } return true;
+        if (!observe) { setError(''); pending.current = null; }
       } catch (e) { if (!observe) recordAnalytics(actionRejected ? 'action_rejected' : 'local_save_failed'); if (!observe || !pending.current) { setError(e instanceof Error ? e.message : 'Save failed. Retry to save your action.'); pending.current = operation; } return false; }
       finally { if (!observe) setBusy(false); }
+      onSaved?.();
+      return true;
     };
-    const result = queue.current.then(operation); queue.current = result.then(() => {}); return result;
+    const result = queue.current.then(operation); queue.current = result.then(() => {}, () => {}); return result;
   }, []);
+  const save = useCallback((change: Change, onSaved?: () => void) => act(change, false, true, true, true, onSaved), [act]);
   const accountUpdate = useCallback((change: (state: State) => void | State) => act(change, true, false, false), [act]);
   const update = useCallback((change: (state: State) => void) => act(change, true, false), [act]);
   useEffect(() => {
@@ -87,5 +91,5 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const subscription = AppState.addEventListener('change', value => { if (value === 'active') void act(() => {}, true); });
     return () => { clearInterval(timer); subscription.remove(); };
   }, [act]);
-  return <Context.Provider value={{ celebration: celebrations[0] ?? null, dismissCelebration, state, now: Math.max(now, state?.lastSeen ?? 0), busy, error, act, update, accountUpdate, retry: () => { void pending.current?.(); }, clearError: () => setError('') }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ celebration: celebrations[0] ?? null, dismissCelebration, state, now: Math.max(now, state?.lastSeen ?? 0), busy, error, act: save, update, accountUpdate, retry: () => { void pending.current?.(); }, clearError: () => setError('') }}>{children}</Context.Provider>;
 }

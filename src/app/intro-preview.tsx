@@ -9,7 +9,7 @@ export default function IntroPreview() {
   const { styles } = useTheme();
 
   return <SessionIntro key={replay} ready preview>
-    <Screen title="Intro preview" showAccount={false}>
+    <Screen title="Intro preview">
       <Text style={styles.text}>Preview the long opening animation. Appearance follows your device settings. On desktop, press 7 to toggle light and dark mode.</Text>
       <View style={{ gap: 16 }}>
         <Button onPress={() => setReplay(value => value + 1)}>Replay long intro</Button>

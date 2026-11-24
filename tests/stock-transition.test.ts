@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stockFrame, stockTransition } from '../src/domain/stock-transition';
+import { compactStockHistory, stockFrame, stockTransition } from '../src/domain/stock-transition';
 
 test('bonus, penalty, and interrupted transitions blend values and scale without overshooting', () => {
   const initial = stockFrame([{ at: 0, value: 100 }, { at: 1000, value: 100 }], 100);
@@ -26,4 +26,27 @@ test('existing completion jumps retain both values while a later reward animates
   assert.equal(frame.points[1].value, 100);
   assert.equal(frame.points[2].value, 120);
   assert.equal(frame.points.at(-1)!.value, 124.5);
+});
+
+test('missing samples snap safely until there is a real series to interpolate', () => {
+  const empty = stockFrame([], 100);
+  const series = stockFrame([{ at: 10, value: 105 }], 105);
+  assert.equal(stockTransition(empty, series, .3), series);
+  assert.equal(stockTransition(series, empty, .3), empty);
+});
+
+test('the compact All chart retains endpoints and old extremes while bounding draw cost', () => {
+  const history = Array.from({ length: 100000 }, (_, at) => ({ at, value: 100 + at % 3 }));
+  history[5].value = 40;
+  history[8].value = 300;
+  const beforeReward = { at: 100000, value: 99 };
+  const afterReward = { at: 100000, value: 120 };
+  history.push(beforeReward, afterReward);
+  const compact = compactStockHistory(history);
+  assert.ok(compact.length <= 4 * 192);
+  assert.equal(compact[0], history[0]);
+  assert.ok(compact.includes(history[5]));
+  assert.ok(compact.includes(history[8]));
+  assert.deepEqual(compact.slice(-2), [beforeReward, afterReward]);
+  assert.ok(compact.every((point, index) => !index || point.at >= compact[index - 1].at));
 });

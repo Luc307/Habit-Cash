@@ -98,7 +98,7 @@ export default function PersonalStockGoal() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { state } = useStore();
   const goal = state && id ? personalGoals(state).find(item => item.id === id) : undefined;
-  return <Screen title={id ? 'Edit goal' : 'Set a goal'} back backFallback="/goals" showAccount={false}>
+  return <Screen title={id ? 'Edit goal' : 'Set a goal'} back backFallback="/goals">
     {state && (id && !goal ? <Copy>This goal no longer exists.</Copy> : <GoalEditor key={id ?? 'new'} state={state} goal={goal} />)}
   </Screen>;
 }

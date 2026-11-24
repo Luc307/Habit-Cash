@@ -86,7 +86,7 @@ const checkStyles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });
 
-export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { item: Item; categoryId?: string; date?: string; onComplete?: () => Promise<boolean>; dueBadge?: 'Overdue' | null }) {
+export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat = false }: { item: Item; categoryId?: string; date?: string; onComplete?: () => Promise<boolean>; dueBadge?: 'Overdue' | null; flat?: boolean }) {
   const { state, now, busy, act } = useStore();
   const { colors, styles, isDark } = useTheme();
   const feedback = useFeedback();
@@ -160,22 +160,28 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge }: { i
     ]).start();
   };
 
-  return <Animated.View ref={card} style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }, !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.cardScale }] }]}>
+  return <Animated.View ref={card} style={[
+    flat ? { paddingVertical: 5, minHeight: 60, borderTopWidth: 1, borderTopColor: colors.divider } : [styles.tile, { padding: 12, minHeight: 76 }],
+    { flexDirection: 'row', alignItems: 'center', gap: flat ? 3 : 10 },
+    !flat && !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.cardScale }] },
+  ]}>
     {!reduced && !relapse && <Animated.View ref={accent} pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, {
-      borderRadius: 16, borderWidth: 2, borderColor: colors.goal, backgroundColor: `${colors.goalGlow}38`, opacity: web ? 0 : reward,
+      borderRadius: flat ? 8 : 16, borderWidth: flat ? 0 : 2, borderColor: colors.goal, backgroundColor: `${colors.goalGlow}38`, opacity: web ? 0 : reward,
     }]} />}
-    <CategoryIcon categoryId={categoryId ?? version.category} />
+    {!flat && <CategoryIcon categoryId={categoryId ?? version.category} />}
     <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityHint={dueBadge ?? undefined} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({
-      flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10,
-      backgroundColor: isDark ? 'rgba(136,172,255,0.04)' : 'rgba(24,39,65,0.025)',
+      flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: flat ? 0 : 8, paddingVertical: 4, borderRadius: 10,
+      backgroundColor: flat ? 'transparent' : isDark ? 'rgba(136,172,255,0.04)' : 'rgba(24,39,65,0.025)',
       flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? .65 : 1,
     })}>
-      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flexShrink: 1, minWidth: 0, gap: 4 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: flat ? 'column' : 'row', alignItems: flat ? 'stretch' : 'center', gap: flat ? 1 : 12 }}>
+        <View style={{ flexShrink: 1, minWidth: 0, gap: flat ? 1 : 4 }}>
           <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{item.title}</Text>
-          <Text style={styles.small}>{kind === 'quit' ? `Quit · ${cleanDays} clean days · +${version.reward ?? 5}% after ${version.quitDays ?? 7} clean days` : kind === 'habit' ? 'Habit' : 'Task'}</Text>
+          <Text style={styles.small}>{kind === 'quit' ? `Quit · ${cleanDays} clean days · +${version.reward ?? 5}% after ${version.quitDays ?? 7} clean days` : kind === 'habit' ? 'Habit' : 'Task'}
+            {flat && dueBadge && <Text style={{ color: colors.highlight, fontWeight: '700' }}>{'  ·  '}{dueBadge}</Text>}
+          </Text>
         </View>
-        {dueBadge && <Text style={[styles.small, { maxWidth: '60%', flexShrink: 0, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', color: colors.background, backgroundColor: colors.highlight, fontWeight: '700' }]}>{dueBadge}</Text>}
+        {!flat && dueBadge && <Text style={[styles.small, { maxWidth: '60%', flexShrink: 0, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', color: colors.background, backgroundColor: colors.highlight, fontWeight: '700' }]}>{dueBadge}</Text>}
       </View>
     <Animated.Text ref={amountLabel} accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={[{ color: relapse ? colors.danger : ink, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }, !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.rewardScale }] }]}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Animated.Text>
     </Pressable>

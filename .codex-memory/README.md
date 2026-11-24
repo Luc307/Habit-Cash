@@ -4,7 +4,7 @@ Read this at the start of a chat. Check Git status and recent commits before edi
 
 | Task | Start here |
 | --- | --- |
-| Screens and visuals | `src/app/` for Expo Router, `src/components/` for UI, and `DESIGN.md` for design decisions. |
+| Screens and visuals | `src/app/` for Expo Router, `src/components/` for UI, and `DESIGN.md` for current design. The [approved redesign brief](../docs/HABIT-CASH-REDESIGN-PROMPT.md) links the selected Tick and header artwork. |
 | Tracking and scoring | `PRODUCT.md`, `src/domain/`, and the matching tests. Preserve legacy saves, fixed completion rewards, and migration markers. Planning days use the saved time zone. Ranked deadlines use Berlin time. |
 | Accounts and sync | `src/data/` for client storage, sync, and API calls. `server/` for the Node/SQLite API. Use account sync or backup export when moving app data between devices. |
 | Production | `docs/ORACLE-RECOVERY.md` for Oracle deploys and recovery. Verify the live manifest and health endpoints after a web/API deployment. `docs/SECURITY-PRIVACY.md` covers moderation and data handling. |
@@ -24,7 +24,7 @@ Compete opens an ongoing match or Community round directly after the account acc
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 
-Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's list with red badges beside the name and type, vertically centered within the card. Inline errors use red above the affected field or action.
+Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's flat list and show Overdue beside the type. Inline errors use red above the affected field or action.
 
 Optional product analytics is off by default. First-use onboarding offers optional usage sharing on a separate final page after the practice check-in. Account shows data sharing, sounds, haptics and supported browser alerts inline. Use Account > Safety and privacy for backups, sync recovery, reporting, blocking, sign-out and data deletion.
 
@@ -32,17 +32,17 @@ The Oracle API enforces per-network and per-account route limits in memory. Quot
 
 The full daily intro also plays after at least four hours away. Public Account routes consume pending intro checks so returning to the app does not replay an opening.
 
-On web, 5 previews the full four-hour opening and 6 previews the original short opening. Both previews leave saved intro state alone. The first-use introduction has its own preview page.
+On web, 5 previews the full four-hour opening and 6 previews the short Tick opening. Both previews leave saved intro state alone. The first-use introduction has its own preview page.
 
 Daily, short preview, and first-use intros fade to a brief blank screen before the app enters. Startup and foreground returns without an intro hold a blank screen for 200 ms, then stagger sections into view using CSS on web and native-driven timing on mobile. The handoff adds no intro storage write. Reduced motion reveals the app directly when there is no intro.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
 
-Perfect day lasts 2.9 seconds with its original entrance pace. Quit has a separate chain-release animation and shows only Quit complete plus the saved objective name. Shift+Q previews an existing Quit name or Smoking as sample text.
+Perfect day lasts 2.9 seconds with its original entrance pace. Tick braces during the Quit chain release. The scene shows Quit complete, the saved objective name, and the earned reward. Shift+Q previews an existing Quit name or Smoking as sample text.
 
-Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the card and reward amount. Perfect day waits for the card reward.
+Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the reward. On Home, Tick hops to the chart after a saved gain when both anchors are visible. The price and chart settle together over 400 ms. Perfect day and stock milestones wait for the check-in cue.
 
-Quit scenes display the earned reward percentage. Shift+Q uses the configured Quit reward or 5% for the sample objective.
+Shift+Q uses the configured Quit reward or 5% for the sample objective.
 
 The day-14 survey ends with an optional text field. The owner dashboard shows submissions under Day 14 responses.
 
@@ -54,4 +54,6 @@ Objective rewards use browser animations for transform and opacity on web and th
 
 Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. The stock detail screen opened from Home shows the next milestone and reward status below the chart. Account shows the equipped title.
 
-The five tabs are Home, Plan, Progress, Goals and Compete. The compact stock chart credits the latest positive check-in and opens the stock detail screen. Goals supports multiple personal goals. Each keeps weekly check-ins, stock contributions and an optional manual numeric target with a custom unit. Older euro goals keep their amounts and use €. Personal goals sync privately. The API preserves the multi-goal list when an older client omits it.
+Home, Plan, Progress, Goals and Compete use icon-only navigation with accessible names and an unread badge on Compete. The existing Expo Router navigator uses GlassSurface for available native Liquid Glass and platform fallbacks. The Home chart shows All history for the displayed run, credits the latest positive check-in, and opens stock detail. Goals supports multiple personal goals. Each keeps weekly check-ins, stock contributions and an optional manual numeric target with a custom unit. Older euro goals keep their amounts and use €. Personal goals sync privately. The API preserves the multi-goal list when an older client omits it.
+
+Review the redesigned header, navigation, and Tick on physical devices. Check iOS Liquid Glass and VoiceOver, Android keyboard and safe areas, and travel cancellation when the app backgrounds.

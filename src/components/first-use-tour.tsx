@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEven
 import { Animated, AppState, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { decorativeSvgProps } from './decorative-svg-props';
+import { AnimatedSvgPath, decorativeSvgProps } from './decorative-svg-props';
 import { analyticsAvailable, isPlaytest, recordAnalytics, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
 import { useStore } from '../data/store';
 import { RULES } from '../domain/model';
@@ -13,14 +13,15 @@ import { useFeedback } from './feedback';
 import { OpeningVisible } from './session-intro';
 import { TourContext } from './tour-context';
 import { FirstUseCutscene } from './first-use-cutscene';
+import { coolBlue, nightInk, Tick } from './tick';
 
-const navy = '#101A2D', ink = '#F8F0E1', muted = '#B5C5E3', blue = '#ADC4FF', mint = '#8EF5C2', coral = '#FF9A92';
+const navy = nightInk, ink = '#F8F0E1', muted = '#B5C5E3', blue = coolBlue, mint = '#8EF5C2', coral = '#FF9A92';
 const days = [{ id: 1, label: 'Monday' }, { id: 2, label: 'Tuesday' }, { id: 3, label: 'Wednesday' }, { id: 4, label: 'Thursday' }, { id: 5, label: 'Friday' }, { id: 6, label: 'Saturday' }, { id: 0, label: 'Sunday' }];
 const rewards = [{ value: 5, label: 'Easy' }, { value: 12, label: 'Medium' }, { value: 20, label: 'Hard' }];
 const titles = ['Make it yours.', 'Find your rhythm.', 'Pick your reward.', 'Try a check-in.'];
 const accents = [blue, coral, mint, mint];
-const rise = 'M0 112H87C143 112 146 94 181 84S218 65 251 50S285 29 314 22L345 14';
-const AnimatedPath = Animated.createAnimatedComponent(Path);
+const practicePoints = [[0, 112], [87, 112], [181, 84], [251, 55], [345, 32]];
+const rise = practicePoints.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('');
 
 function ColorWash({ id, color, strength = .22 }: { id: string; color: string; strength?: number }) {
   return <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
@@ -126,6 +127,7 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
   const [demo, setDemo] = useState<ReturnType<typeof createIntroDemo> | null>(null);
   const [price, setPrice] = useState(RULES.initial);
   const [checked, setChecked] = useState(false);
+  const [plotWidth, setPlotWidth] = useState(0);
   const [saving, setSaving] = useState(false);
   const analytics = useAnalyticsPreference();
   const [sharing, setSharing] = useState<boolean | null>(null);
@@ -262,7 +264,7 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
             <Svg width="100%" height="100%" viewBox="0 0 360 148" preserveAspectRatio="xMidYMid slice">
               <Defs><LinearGradient id="ribbon" x1="0%" y1="90%" x2="100%" y2="0%"><Stop offset="0" stopColor="#647DFF" /><Stop offset=".57" stopColor="#A3BDFF" /><Stop offset="1" stopColor={coral} /></LinearGradient></Defs>
               <Path d="M-18 140C60 140 47 104 113 106S168 126 220 69S302 86 378 8" fill="none" stroke="#202F58" strokeWidth="44" />
-              <AnimatedPath d="M-18 140C60 140 47 104 113 106S168 126 220 69S302 86 378 8" fill="none" stroke="url(#ribbon)" strokeWidth="12" strokeLinecap="round" strokeDasharray={[480, 480]} strokeDashoffset={entrance.interpolate({ inputRange: [0, 1], outputRange: [480, 0] })} />
+              <AnimatedSvgPath d="M-18 140C60 140 47 104 113 106S168 126 220 69S302 86 378 8" fill="none" stroke="url(#ribbon)" strokeWidth="12" strokeLinecap="round" strokeDasharray={[480, 480]} strokeDashoffset={entrance.interpolate({ inputRange: [0, 1], outputRange: [480, 0] })} />
               <Circle cx="113" cy="106" r="11" fill={blue} />
               <Circle cx="220" cy="69" r="11" fill={mint} />
             </Svg>
@@ -309,19 +311,27 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
                 <Text style={styles.price} aria-hidden>{`$${price.toFixed(2)}`}</Text>
                 <Text accessibilityLiveRegion="polite" accessibilityLabel={checked ? `Fictional stock: $${demo.after.toFixed(2)}, up ${reward} percent` : `Fictional stock: $${demo.before.toFixed(2)}`} style={styles.change}>{checked ? `+${reward}% fictional stock` : 'Fictional stock'}</Text>
               </View>
+              <View onLayout={event => setPlotWidth(event.nativeEvent.layout.width)}>
               <Svg width="100%" height={118} viewBox="0 0 360 124" preserveAspectRatio="none" {...decorativeSvgProps}>
                 <Defs><LinearGradient id="area" x1="0%" x2="0%" y1="0%" y2="100%"><Stop offset="0" stopColor={mint} stopOpacity=".32" /><Stop offset="1" stopColor={mint} stopOpacity="0" /></LinearGradient></Defs>
                 <Path d="M0 112H360" stroke="#3B506C" strokeWidth="2" strokeDasharray="4 6" />
                 <Path d="M0 112H87" stroke={mint} strokeWidth="3" />
                 {checked && <>
-                  <AnimatedPath d={rise + 'V124H0Z'} fill="url(#area)" opacity={growth} />
-                  <AnimatedPath d="M345 14m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0" fill={mint} opacity={growth.interpolate({ inputRange: [0, .8, 1], outputRange: [0, 0, .22] })} />
-                  <AnimatedPath d="M345 14m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" fill={mint} opacity={growth.interpolate({ inputRange: [0, .8, 1], outputRange: [0, 0, 1] })} />
-                  <AnimatedPath d={rise} fill="none" stroke={mint} strokeWidth="3" strokeLinecap="round" strokeDasharray={[420, 420]} strokeDashoffset={growth.interpolate({ inputRange: [0, 1], outputRange: [420, 0] })} />
+                  <AnimatedSvgPath d={rise + 'V124H0Z'} fill="url(#area)" opacity={growth} />
+                  <AnimatedSvgPath d="M345 32m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" fill={coolBlue} opacity={growth.interpolate({ inputRange: [0, .8, 1], outputRange: [0, 0, 1] })} />
+                  <AnimatedSvgPath d={rise} fill="none" stroke={coolBlue} strokeWidth="3" strokeLinecap="round" strokeDasharray={[361, 361]} strokeDashoffset={growth.interpolate({ inputRange: [0, 1], outputRange: [361, 0] })} />
                 </>}
               </Svg>
+              {plotWidth > 0 && <Animated.View pointerEvents="none" aria-hidden style={{
+                position: 'absolute', top: -26, left: -13,
+                transform: [
+                  { translateX: checked ? growth.interpolate({ inputRange: [0, .24, .51, .72, 1], outputRange: practicePoints.map(([x]) => Math.max(13, x * plotWidth / 360)) }) : 13 },
+                  { translateY: checked ? growth.interpolate({ inputRange: [0, .24, .51, .72, 1], outputRange: practicePoints.map(([, y]) => y * 118 / 124) }) : 112 * 118 / 124 },
+                ],
+              }}><Tick size={27} pose={checked ? 'plant' : 'curious'} /></Animated.View>}
+              </View>
             </View>
-            <Pressable accessibilityRole="checkbox" accessibilityLabel={`Test check-in for ${habit.title}`} accessibilityHint={`Stock rises from ${demo.before} to ${demo.after} fictional dollars`} accessibilityState={{ checked }} onPress={() => { if (!checked) { feedback('success'); setChecked(true); } }} style={({ pressed }) => [styles.objective, { opacity: pressed ? .8 : 1 }]}>
+            <Pressable accessibilityRole="checkbox" accessibilityLabel={`Test check-in for ${habit.title}`} accessibilityHint={`Stock rises from ${demo.before} to ${demo.after} fictional dollars`} aria-checked={checked} accessibilityState={{ checked }} onPress={() => { if (!checked) { feedback('success'); setChecked(true); } }} style={({ pressed }) => [styles.objective, { opacity: pressed ? .8 : 1 }]}>
               <View style={styles.objectiveIcon}><Icon name="Habits" color={blue} /></View>
               <View style={{ flex: 1 }}><Text style={styles.objectiveTitle}>{habit.title}</Text><Text style={styles.copy}>Habit · +{reward}%</Text></View>
               <Animated.View style={[styles.checkbox, checked && { backgroundColor: mint, transform: [{ scale: reduced ? 1 : growth.interpolate({ inputRange: [0, .55, 1], outputRange: [.88, 1.13, 1] }) }] }]}>{checked && <Icon name="Check" color={navy} />}</Animated.View>

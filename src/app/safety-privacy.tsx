@@ -38,7 +38,7 @@ function SignOut() {
 }
 
 export default function SafetyPrivacy() {
-  return <DocumentTheme><Screen title="Safety and privacy" back backFallback="/account" showAccount={false} plain>
+  return <DocumentTheme><Screen title="Safety and privacy" back backFallback="/account">
     <Section title="Privacy" first>
       <DocumentLink href="/privacy">Privacy policy</DocumentLink>
     </Section>

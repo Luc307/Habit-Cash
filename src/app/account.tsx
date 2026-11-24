@@ -70,7 +70,7 @@ export default function Account() {
     finally { setProcessingPhoto(false); }
   };
   if (deletionMode && account.signedIn) return <Redirect href="/delete-account" />;
-  return <Screen title="Account" back fill showAccount={false}>
+  return <Screen title="Account" back fill>
     {!account.ready && <ActivityIndicator color={colors.mint} />}
     {notice ? <View accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View> : null}
     {account.signedIn ? <>

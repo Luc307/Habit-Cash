@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { isPlaytest, playtestSurvey, rememberPlaytestSource, setAnalyticsConsent, useAnalyticsPreference } from '../data/analytics';
 import { playtestQuestionKeys, playtestQuestions, playtestThoughtsLimit } from '../domain/playtest';
-import { Link, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
+import { Button, Screen } from './ui';
 
 export function Playtest() {
   const pathname = usePathname();
@@ -73,7 +74,9 @@ function PlaytestExperience({ preview = false }: { preview?: boolean } = {}) {
   const question = playtestQuestions[playtestQuestionKeys[surveyStep - 1]];
   const title = isThoughtsStep ? 'Any other thoughts?' : question?.prompt ?? 'The closing bell';
   return <>
-    {preview && <main><Link href="/">Back to playtest</Link><button onClick={() => { setSurveyClosed(false); setSurveyStep(0); setAnswers({}); setThoughts(''); setThanks(false); }}>Preview day-14 survey</button></main>}
+    {preview && <Screen title="Playtest preview" back><Button onPress={() => {
+      setSurveyClosed(false); setSurveyStep(0); setAnswers({}); setThoughts(''); setThanks(false);
+    }}>Preview day-14 survey</Button></Screen>}
     <style>{`
       .habit-playtest { width:min(32rem,calc(100% - 3rem));max-height:90dvh;border:1px solid #446653;border-radius:1.15rem;
         background:#14251e;color:#effaf2;padding:clamp(1rem,5vw,2rem);font:1rem/1.5 system-ui,sans-serif;box-sizing:border-box }

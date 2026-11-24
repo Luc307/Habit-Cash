@@ -23,6 +23,7 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
   const { state, now, busy, act } = useStore();
   const saving = useRef(false);
   const scroll = useRef<ScrollView>(null);
+  const workspaceTop = useRef(0);
   const scheduleTop = useRef(0);
   const initial = item?.versions.at(-1);
   const [title, setTitle] = useState(item?.title ?? '');
@@ -96,7 +97,7 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     if (saving.current) return;
     setAttempted(true);
     if (nameError || daysError || durationError) {
-      scroll.current?.scrollTo({ y: nameError ? 0 : scheduleTop.current });
+      scroll.current?.scrollTo({ y: nameError ? 0 : workspaceTop.current + scheduleTop.current });
       return;
     }
     saving.current = true;
@@ -110,7 +111,8 @@ export function ObjectiveEditor({ item }: { item?: Item }) {
     saving.current = false;
     if (saved) leave();
   };
-  return <Screen back title={item ? 'Edit' : 'Create'} scrollRef={scroll}>
+  return <Screen back title={item ? 'Edit' : 'Create'} scrollRef={scroll}
+    onWorkspaceLayout={event => { workspaceTop.current = event.nativeEvent.layout.y; }}>
     {name}<Divider />{categoryField}<Divider />{type}
     <View onLayout={event => { scheduleTop.current = event.nativeEvent.layout.y; }}>{schedule}</View>
     <Divider />{stock}

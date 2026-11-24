@@ -14,7 +14,7 @@ const darkColors = {
 export type ThemeColors = typeof darkColors;
 const lightColors: ThemeColors = {
   controlSurface: '#FFFBF3', controlBorder: '#AA9F8E', controlShadow: '0 2px 5px #18274114',
-  background: '#F7F1E6', surface: '#FFFBF3', text: '#182741', secondary: '#51617B',
+  background: '#FCF5EE', surface: '#FFFBF3', text: '#182741', secondary: '#51617B',
   divider: '#DED8CE', grid: '#E7E1D8', accent: '#234FBD', mint: '#234FBD',
   highlight: '#B22B3D', danger: '#77511B', dangerSurface: '#F3E8D1', empty: '#EAE6DE',
   goal: '#765F39', goalGlow: '#C8BBA3',
@@ -34,7 +34,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     control,
     screen: { flex: 1, backgroundColor: colors.background },
-    content: { width: '100%', maxWidth: 624, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 84, paddingBottom: 132, gap: 30 },
+    content: { width: '100%', maxWidth: 624, alignSelf: 'center', paddingHorizontal: 24 },
     title: { color: colors.text, fontWeight: '800', fontSize: 54, letterSpacing: -2.2 },
     heading: { color: colors.text, fontWeight: '700', fontSize: 28, letterSpacing: -.8, marginTop: 8 },
     subheading: { color: colors.text, fontWeight: '700', fontSize: 21, letterSpacing: -.35 },

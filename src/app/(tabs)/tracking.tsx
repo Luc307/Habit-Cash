@@ -15,12 +15,15 @@ export default function Tracking() {
   const today = dateAt(now, state.zone, boundaryFor(state)), habits = state.items.filter(i => i.kind !== 'task' && !i.deleted && !i.versions.at(-1)!.archived);
   const dayStreak = activityStreak(state, today);
   return <Screen title="Progress">
-    <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 12 }}>
-      <Text style={{ fontSize: 56, lineHeight: 78, color: colors.text, fontWeight: '900' }}>{dayStreak}</Text>
-      <View style={{ minWidth: 82, height: 82, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? colors.selected : colors.text, borderRadius: 24 }}><Text style={{ fontSize: 56, lineHeight: 74, textShadowColor: '#050B16', textShadowOffset: { width: 4, height: 7 }, textShadowRadius: 16 }}>🔥</Text></View>
+    <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 3 }}>
+      <View style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? colors.selected : '#FFE2D6', borderRadius: 15 }}><Text aria-hidden style={{ fontSize: 24 }}>🔥</Text></View>
+      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
+        <Text style={{ fontSize: 30, color: colors.text, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{dayStreak}</Text>
+        <Text style={styles.text}>{dayStreak === 1 ? 'day active in a row' : 'days active in a row'}</Text>
+      </View>
     </View>
-    <Divider /><Heading>Attributes</Heading><View><Radar counts={attributes(state, today)} /></View>
-    <Divider /><View style={{ gap: 26 }}><Text accessibilityRole="header" style={[styles.heading, { color: colors.highlight, fontSize: 34 }]}>Daily progress</Text>
+    <Divider tight /><View style={{ gap: 2 }}><Heading>Attributes</Heading><Radar counts={attributes(state, today)} /></View>
+    <Divider tight /><View style={{ gap: 20 }}><Heading>Daily progress</Heading>
     {habits.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Icon name="Check" size={13} color={colors.secondary} /><Copy small>Completed</Copy></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[styles.small, { color: colors.secondary }]}>–</Text><Copy small>Missed</Copy></View>
@@ -76,7 +79,7 @@ export default function Tracking() {
       </View>;
     })}
     </View>
-    <Divider />
+    <Divider tight />
     <StockChart />
   </Screen>;
 }

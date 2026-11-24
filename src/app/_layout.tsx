@@ -18,6 +18,7 @@ import { AppStack } from '../components/app-stack';
 import { FirstUseTourProvider } from '../components/first-use-tour';
 import { shouldShowIntroOnRoute } from '../domain/first-use-intro';
 import { Playtest } from '../components/playtest';
+import { nightInk } from '../components/tick';
 
 function SaveFeedback({ error }: { error: string }) {
   const feedback = useFeedback();
@@ -47,12 +48,12 @@ function AppExperience() {
     }
   }, [isDark, colors.background]);
   return <FeedbackProvider sounds={state?.preferences.sounds} haptics={state?.preferences.haptics}>
-    <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+    <StatusBar barStyle="light-content" backgroundColor={nightInk} />
     <SaveFeedback error={error} />
     <Playtest />
     {introPreview
       ? <AppStack />
-      : <SessionIntro ready={ready} enabled={showIntro}><FirstUseTourProvider enabled={showIntro && !competitionEntry && (!isPlaytest || ready)}><AppStack /><ProgressCelebration /></FirstUseTourProvider></SessionIntro>}
+      : <SessionIntro ready={ready} enabled={showIntro}><FirstUseTourProvider enabled={showIntro && !competitionEntry && (!isPlaytest || ready)}><ProgressCelebration><AppStack /></ProgressCelebration></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }
 

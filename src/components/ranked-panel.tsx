@@ -204,7 +204,7 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
       }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
     </CompetitionTab>}
-    {match && <Screen title="Compete" back={back} showAccount={!back}>
+    {match && <Screen title="Compete" back={back}>
       {switcher}
       {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
       <Text accessibilityRole="header" style={styles.subheading}>{testSnapshot ? 'Ranked test match' : 'Ranked match'}</Text>

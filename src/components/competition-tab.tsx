@@ -21,7 +21,7 @@ export function useDeveloperShortcut(open: () => void, enabled = true) {
 
 export function CompetitionTab({ title, switcher, emblem, summary, children, back = false }: { title: string; switcher: ReactNode; emblem: ReactNode; summary?: string; children: ReactNode; back?: boolean }) {
   const { height } = useWindowDimensions();
-  return <Screen title={title} fill back={back} showAccount={!back}>
+  return <Screen title={title} fill back={back}>
     {switcher}
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: height < 480 ? 8 : 14 }}>
       {emblem}

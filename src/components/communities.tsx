@@ -45,7 +45,7 @@ export function Communities({ switcher, back }: { switcher: ReactNode; back?: bo
   </View>;
 
   return <>
-    {community ? <Screen title="Compete" back={back} showAccount={!back}>
+    {community ? <Screen title="Compete" back={back}>
       {switcher}
       {results}
       {account.offline && <Copy small>Offline. Showing saved community.</Copy>}

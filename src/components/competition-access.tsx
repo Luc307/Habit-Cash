@@ -37,7 +37,7 @@ function CompetitionRules({ back }: { back?: boolean }) {
     finally { setSaving(false); }
   };
 
-  return <Screen title={back ? 'Content rules' : undefined} back={back} showAccount={false}>
+  return <Screen title={back ? 'Content rules' : 'Compete'} back={back}>
     <View style={{ gap: 16 }}>
       {!back && <Text accessibilityRole="header" style={[styles.title, { fontSize: 38, letterSpacing: -1.2 }]}>Content rules</Text>}
       <Copy>Agree before joining Ranked or Community.</Copy>

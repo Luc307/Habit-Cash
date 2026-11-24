@@ -8,3 +8,8 @@
     transform: translateY(0);
   }
 }
+
+[role="tab"]:focus-visible {
+  outline: 2px solid #5689EA;
+  outline-offset: -3px;
+}
