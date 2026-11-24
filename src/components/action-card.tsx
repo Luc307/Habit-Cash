@@ -138,7 +138,7 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat 
     }
     if (!earned || reduced || attempt.current !== current) return;
     if (web) {
-      const duration = 600;
+      const duration = flat ? 940 : 600;
       const peak = 180 / duration;
       const ease = 'cubic-bezier(.37,0,.63,1)';
       const move = (view: View | Text | null, transform: string) => playWebMotion(view, [
@@ -147,7 +147,7 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat 
         { transform: 'translateY(0px) scale(1)' },
       ], duration);
       webReward.current = [
-        move(card.current, 'translateY(-3px) scale(1.015)'),
+        flat ? undefined : move(card.current, 'translateY(-3px) scale(1.015)'),
         move(amountLabel.current, 'translateY(-2px) scale(1.13)'),
         playWebMotion(accent.current, [{ opacity: 0, easing: ease }, { opacity: 1, offset: peak, easing: ease }, { opacity: 0 }], duration),
       ];
@@ -156,17 +156,18 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat 
     const animation = { useNativeDriver: true, isInteraction: false, easing: Easing.inOut(Easing.sin) };
     Animated.sequence([
       Animated.timing(reward, { ...animation, toValue: 1, duration: 180 }),
-      Animated.timing(reward, { ...animation, toValue: 0, duration: 420 }),
+      Animated.timing(reward, { ...animation, toValue: 0, duration: flat ? 760 : 420 }),
     ]).start();
   };
 
   return <Animated.View ref={card} style={[
-    flat ? { paddingVertical: 5, minHeight: 60, borderTopWidth: 1, borderTopColor: colors.divider } : [styles.tile, { padding: 12, minHeight: 76 }],
+    flat ? { paddingVertical: 10, minHeight: 70, borderBottomWidth: 1, borderBottomColor: colors.divider } : [styles.tile, { padding: 12, minHeight: 76 }],
     { flexDirection: 'row', alignItems: 'center', gap: flat ? 3 : 10 },
     !flat && !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.cardScale }] },
   ]}>
     {!reduced && !relapse && <Animated.View ref={accent} pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, {
-      borderRadius: flat ? 8 : 16, borderWidth: flat ? 0 : 2, borderColor: colors.goal, backgroundColor: `${colors.goalGlow}38`, opacity: web ? 0 : reward,
+      borderRadius: flat ? 9 : 16, borderWidth: flat ? 0 : 2, borderColor: colors.goal,
+      backgroundColor: flat ? isDark ? '#673A35' : '#FFE2D6' : `${colors.goalGlow}38`, opacity: web ? 0 : reward,
     }]} />}
     {!flat && <CategoryIcon categoryId={categoryId ?? version.category} />}
     <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityHint={dueBadge ?? undefined} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({
@@ -183,7 +184,7 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat 
         </View>
         {!flat && dueBadge && <Text style={[styles.small, { maxWidth: '60%', flexShrink: 0, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', color: colors.background, backgroundColor: colors.highlight, fontWeight: '700' }]}>{dueBadge}</Text>}
       </View>
-    <Animated.Text ref={amountLabel} accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={[{ color: relapse ? colors.danger : ink, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }, !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.rewardScale }] }]}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Animated.Text>
+    <Animated.Text ref={amountLabel} accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={[{ color: relapse ? colors.danger : flat ? colors.secondary : ink, fontSize: flat ? 14 : 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }, !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.rewardScale }] }]}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Animated.Text>
     </Pressable>
     <Pressable accessibilityRole="checkbox" accessibilityLabel={`${relapse ? checked ? 'Undo relapse for' : 'Record relapse for' : checked ? 'Undo completion of' : 'Complete'} ${item.title}`} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle} style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: locked ? .45 : pressed ? .82 : 1 })}>
       <ObjectiveCheck key={selectedDate} checked={checked} ink={ink} paper={colors.background} />

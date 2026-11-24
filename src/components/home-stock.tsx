@@ -2,7 +2,6 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { money } from '../domain/model';
 import { stockFrame, stockTransition } from '../domain/stock-transition';
-import type { StockGain } from '../domain/personal-stock-goal';
 import { Chart, type Point } from './charts';
 import type { useHomeTick } from './home-tick';
 import { useReducedMotion } from './motion';
@@ -12,9 +11,9 @@ import { Icon } from './ui';
 export type CheckInCue = { item: string; date: string; positive: boolean };
 
 export function HomeStock({
-  points, value, zone, gain, cue, companion, active, onOpen,
+  points, value, zone, nextGoal, cue, companion, active, onOpen,
 }: {
-  points: Point[]; value: number; zone: string; gain?: StockGain; cue: CheckInCue | null;
+  points: Point[]; value: number; zone: string; nextGoal?: { title: string; value: number }; cue: CheckInCue | null;
   companion: ReturnType<typeof useHomeTick>; active: boolean; onOpen: () => void;
 }) {
   const reduced = useReducedMotion();
@@ -22,6 +21,8 @@ export function HomeStock({
   const { width } = useWindowDimensions();
   const [frame, setFrame] = useState(() => stockFrame(points, value));
   const [landing, setLanding] = useState(false);
+  const [gainStart, setGainStart] = useState<number>();
+  const [gainFade] = useState(() => new Animated.Value(0));
   const current = useRef(frame);
   const signature = useMemo(() => JSON.stringify({ points, value }), [points, value]);
   const committed = useRef(frame);
@@ -48,22 +49,29 @@ export function HomeStock({
     const progress = new Animated.Value(0);
     const from = current.current;
     const listener = progress.addListener(({ value: amount }) => publish(stockTransition(from, target, amount)));
-    const animation = Animated.timing(progress, {
-      toValue: 1, duration: 400, easing: Easing.out(Easing.cubic), useNativeDriver: false, isInteraction: false,
-    });
+    let animation: Animated.CompositeAnimation | undefined;
 
     setLanding(false);
     const play = async () => {
       const traveled = !!saved?.positive && delta > 0 && await hop(endpoint.current, saved.item);
       if (disposed) return;
+      if (traveled) {
+        setGainStart(target.value - delta);
+        gainFade.setValue(0);
+        Animated.timing(gainFade, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: false, isInteraction: false }).start();
+      }
+      animation = Animated.timing(progress, {
+        toValue: 1, duration: traveled ? 680 : 400, easing: Easing.inOut(Easing.cubic), useNativeDriver: false, isInteraction: false,
+      });
       animation.start(({ finished }) => {
         if (!finished || disposed) return;
         publish(target);
         if (traveled) {
           setLanding(true);
           returnTimer = setTimeout(async () => {
+            Animated.timing(gainFade, { toValue: 0, duration: 260, useNativeDriver: false, isInteraction: false }).start();
             if (!disposed && !(await hop(endpoint.current)) && !disposed) cancel();
-          }, 60);
+          }, 780);
         }
       });
     };
@@ -72,25 +80,39 @@ export function HomeStock({
       disposed = true;
       clearTimeout(returnTimer);
       progress.removeListener(listener);
-      animation.stop();
+      animation?.stop();
+      gainFade.stopAnimation();
+      gainFade.setValue(0);
       cancel();
     };
-  }, [signature, cue, active, reduced, hop, cancel, react]);
+  }, [signature, cue, active, reduced, hop, cancel, react, gainFade]);
 
-  const gainLabel = gain ? `Last gain · ${gain.title} · +${money(gain.gain).replace('$ ', '$')}` : '';
   const price = money(frame.value).replace('$ ', '$');
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. All history. ${gainLabel ? `${gainLabel}. ` : ''}Open stock chart`}
-    onPress={onOpen} style={({ pressed }) => ({ opacity: pressed ? .8 : 1, paddingBottom: 2 })}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Text testID="home-stock-value" adjustsFontSizeToFit numberOfLines={1}
-        style={{ flex: 1, color: '#FFF9F1', fontSize: width < 360 ? 47 : 55, fontWeight: '800', letterSpacing: -1.6, fontVariant: ['tabular-nums'] }}>{price}</Text>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 44 }}>
-        <Text style={{ color: coolBlue, fontSize: 13, fontWeight: '700' }}>All</Text>
-        <Icon name="Chevron" color={coolBlue} size={18} />
+  const remaining = nextGoal ? money(Math.max(0, nextGoal.value - frame.value)).replace('$ ', '$') : '';
+  const goal = nextGoal ? `Next goal · ${nextGoal.title}` : 'All stock goals complete';
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. ${goal}. ${nextGoal ? `${money(Math.max(0, nextGoal.value - value))} to go. ` : ''}Open stock chart`}
+    onPress={onOpen} style={({ pressed }) => ({ opacity: pressed ? .84 : 1, paddingTop: 18, paddingBottom: 11 })}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Text testID="home-stock-value" accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1}
+        style={{ flex: 1, color: '#FFF9F1', fontSize: width < 360 ? 53 : 66, fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'] }}>{price}</Text>
+      <View style={{ width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+        <Icon name="Chevron" color={coolBlue} size={22} />
       </View>
     </View>
-    <Chart accent={coolBlue} points={frame.points} scale={frame} zone={zone} compact hero endpointRef={endpoint}
-      tickPose={companion.onChart ? landing ? 'plant' : 'climb' : undefined} />
-    {gainLabel ? <Text accessibilityLiveRegion="polite" style={{ color: coolBlue, fontSize: 13, lineHeight: 19, paddingBottom: 2 }}>{gainLabel}</Text> : null}
+    <View style={{ marginTop: 16 }}>
+      <Chart accent={coolBlue} points={frame.points} scale={frame} zone={zone} compact hero endpointRef={endpoint}
+        tickPose={companion.onChart ? landing ? 'plant' : 'climb' : undefined} gainStart={companion.onChart ? gainStart : undefined} />
+      {gainStart !== undefined && active && !reduced && (companion.onChart || companion.returning) && <Animated.View pointerEvents="none" aria-hidden
+        style={{
+          position: 'absolute', top: -21, left: 0, opacity: gainFade,
+          transform: [{ translateY: gainFade.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
+        }}>
+        <Text style={{ color: '#FFB89E', fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }}>+${Math.max(0, frame.value - gainStart).toFixed(2)}</Text>
+      </Animated.View>}
+    </View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, paddingTop: 10 }}>
+      <Text style={{ flexGrow: 1, flexShrink: 1, color: coolBlue, fontSize: 13, lineHeight: 20 }}>{goal}</Text>
+      {nextGoal && <Text style={{ color: '#FFB89E', fontSize: 13, fontWeight: '700', lineHeight: 20, fontVariant: ['tabular-nums'] }}>{remaining} to go</Text>}
+    </View>
   </Pressable>;
 }

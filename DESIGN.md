@@ -6,6 +6,7 @@ colors:
   cream: "#FCF5EE"
   cool-blue: "#D7EFFF"
   persimmon: "#FF5C34"
+  stock-gain-text: "#FFB89E"
   header-text: "#FFF9F1"
   header-control: "#233054"
   header-control-border: "#6F809E"
@@ -45,7 +46,7 @@ spacing:
 
 ## Overview
 
-A sweeping curve joins a Night Ink header to an opaque reading surface. The wordmark and Tick sit at the upper left, Account sits at the upper right, and the page title sits inside the header. Home uses the deeper header for the live stock chart. The [approved redesign brief](docs/HABIT-CASH-REDESIGN-PROMPT.md) links the selected layout and character artwork.
+A sweeping curve joins a Night Ink header to an opaque reading surface. The wordmark and Tick sit at the upper left, Account sits at the upper right, and the page title sits inside the header. On Home, the live price serves as the heading, above the stock chart. The [approved redesign brief](docs/HABIT-CASH-REDESIGN-PROMPT.md) links the selected layout and character artwork.
 
 ## Colors
 
@@ -55,13 +56,13 @@ Appearance follows the device. When the device appearance is unavailable, local 
 
 ## Typography
 
-Use the system typeface. The 17-point wordmark and 28–40-point page titles use weight 800. Home uses responsive 47–55-point tabular numerals. Main headings are 28/700 and subheadings are 21/700. Action titles use 16/600 and signed reward values use tabular figures. Chart axes use 12-point Arial.
+Use the system typeface. The 17-point wordmark and 34–40-point page titles use weight 800. Home uses responsive 53–66-point tabular numerals. Main headings are 28/700 and subheadings are 21/700. Action titles use 16/600 and signed reward values use tabular figures. Chart axes use 12-point Arial.
 
 ## Layout
 
 Header content and the workspace share a centered 624-point maximum width. Use 18-point gutters below 360 points and 26-point gutters at wider sizes. The header background and seam extend to the viewport edges. Back and Account have 44-point targets and sit below the safe area. Secondary screens keep their back action in the header.
 
-Home uses a 124-point chart. Full detail charts use 58% of measured width, bounded to 196–246 points. The date arrows sit beside the 23-point Today title or selected date. Rows start at 60 points and grow for long names or enlarged text. Keep the name and type at left, the signed percentage at right, and the separate 48-point checkbox at the end.
+Home uses a 141-point chart. Full detail charts use 58% of measured width, bounded to 196–246 points. The date arrows sit beside the 25-point Today title or selected date. Rows start at 70 points and grow for long names or enlarged text. Keep the name and type at left, the signed percentage at right, and the separate 48-point checkbox at the end.
 
 ## Elevation & Depth
 
@@ -69,7 +70,7 @@ Glass belongs on floating navigation, date controls, and applicable buttons. Sup
 
 ## Shapes
 
-Use the same asymmetric seam for the shared header and opening scenes. Fields, tiles, and ordinary buttons use a 16-point radius. The navigation surface uses a 32-point radius and a soft shadow. Date controls use a 24-point radius. Back and Account are circular. Fine separators divide the flat Home list.
+Use the same asymmetric seam for the shared header and opening scenes. Fields, tiles, and ordinary buttons use a 16-point radius. The navigation surface uses a 32-point radius and a soft shadow. Date arrows sit directly on the workspace with 44-point targets. Back and Account are circular. Fine separators divide the flat Home list.
 
 Tick's orange outline has a peaked back, a nose, two feet, and a small pale-blue chest check. The 24-point header icon, chart marker, and scene poses share that outline.
 
@@ -83,11 +84,11 @@ Shared buttons are at least 52 points high, compact buttons 44, and fields 56. C
 
 ### Home and Progress
 
-Home shows the full history of the displayed run in a compact All view. The plot preserves the oldest and newest points and the extremes within each time bucket. The live value retains its accessible label, credits the latest positive check-in, and opens stock detail. Stock detail keeps the range, scale, inspection, and milestone controls. Progress shows stock below daily progress. Full charts default to 7D and also offer 1D, 30D, and 90D. The chart can expand its scale by up to 12% for a nearby goal. Axis labels round to whole numbers and inspection retains precision.
+Home shows the full history of the displayed run in a compact chart with a light horizontal grid. The plot preserves the oldest and newest points and the extremes within each time bucket. The live value retains its accessible label. A single arrow leads to stock detail. The next goal and amount to go sit below the chart. Stock detail keeps the range, scale, inspection, and milestone controls. Progress gives the activity streak its own space and uses a 58-point count. The stock chart sits below daily progress. Full charts default to 7D and also offer 1D, 30D, and 90D. The chart can expand its scale by up to 12% for a nearby goal. Axis labels round to whole numbers and inspection retains precision.
 
 Overdue tasks lead Today's list and show Overdue beside the type. Other objectives group by Task, Habit, and Quit, with descending percentages within each kind. Habit rows show their reward including the unlocked boost. Home's missed-day message appears for five seconds.
 
-The saved checkbox and the accessible confirmation come first. When the row and chart are visible, Tick leaves his wordmark perch, hops past the row to the endpoint, follows the actual 400 ms stock transition, then returns. The price and chart share the same interpolation. Tick's overlay passes touches through. Scroll, date and route changes, resize, backgrounding, or a newer stock transition can stop the hop. Reduced motion shows the saved result directly. Undo, relapse, and material price dips use a brief steadying pose. Tick rests at the wordmark on Account and Compete. Idle movement pauses when the screen is inactive or reduced motion is enabled.
+The saved checkbox and the accessible confirmation come first. When the row and chart are visible, Tick leaves his wordmark perch, pauses above the checked row, then climbs to the chart endpoint. The price, gain, chart, and remaining goal amount settle together over 680 ms. A persimmon line marks the rise from the prior price. Tick holds the landing briefly before returning. Tick's overlay passes touches through. Scroll, date and route changes, resize, backgrounding, or a newer stock transition can stop the hop. Reduced motion shows the saved result directly. Undo, relapse, and material price dips use a brief steadying pose. Tick rests at the wordmark on Account and Compete. Idle movement pauses when the screen is inactive or reduced motion is enabled.
 
 Daily progress uses a seven-column grid up to 252 points wide with the first date determining weekday order. Blue checks mark completed days, a dash marks missed days, and a flag marks the finish date.
 

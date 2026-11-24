@@ -40,7 +40,7 @@ Progress celebrations use src/domain/progress-celebration.ts and the device-only
 
 Perfect day lasts 2.9 seconds with its original entrance pace. Tick braces during the Quit chain release. The scene shows Quit complete, the saved objective name, and the earned reward. Shift+Q previews an existing Quit name or Smoking as sample text.
 
-Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the reward. On Home, Tick hops to the chart after a saved gain when both anchors are visible. The price and chart settle together over 400 ms. Perfect day and stock milestones wait for the check-in cue.
+Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the reward. On Home, Tick pauses above the saved row before climbing to the chart when both anchors are visible. The price, gain, chart, and goal distance settle together over 680 ms. Perfect day and stock milestones wait for the check-in cue.
 
 Shift+Q uses the configured Quit reward or 5% for the sample objective.
 
@@ -54,6 +54,6 @@ Objective rewards use browser animations for transform and opacity on web and th
 
 Stock goals automatically equip the highest newly earned title and permanent habit boost. A new stock goal plays its own celebration after the check-in animation. Existing goals equip quietly. The stock detail screen opened from Home shows the next milestone and reward status below the chart. Account shows the equipped title.
 
-Home, Plan, Progress, Goals and Compete use icon-only navigation with accessible names and an unread badge on Compete. The existing Expo Router navigator uses GlassSurface for available native Liquid Glass and platform fallbacks. The Home chart shows All history for the displayed run, credits the latest positive check-in, and opens stock detail. Goals supports multiple personal goals. Each keeps weekly check-ins, stock contributions and an optional manual numeric target with a custom unit. Older euro goals keep their amounts and use €. Personal goals sync privately. The API preserves the multi-goal list when an older client omits it.
+Home, Plan, Progress, Goals and Compete use icon-only navigation with accessible names and an unread badge on Compete. The existing Expo Router navigator uses GlassSurface for available native Liquid Glass and platform fallbacks. Home leads with the live stock price, plots the displayed run's full history, and shows the next milestone and amount to go. The arrow opens stock detail. Goals supports multiple personal goals. Each keeps weekly check-ins, stock contributions and an optional manual numeric target with a custom unit. Older euro goals keep their amounts and use €. Personal goals sync privately. The API preserves the multi-goal list when an older client omits it.
 
 Review the redesigned header, navigation, and Tick on physical devices. Check iOS Liquid Glass and VoiceOver, Android keyboard and safe areas, and travel cancellation when the app backgrounds.

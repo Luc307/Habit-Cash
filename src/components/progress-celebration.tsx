@@ -36,12 +36,12 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready || !earned || earned.kind === 'quit' || reduced || settled === earned) return;
-    const timer = setTimeout(() => setSettled(earned), checkInSettleMs);
+    const timer = setTimeout(() => setSettled(earned), path === '/' ? 2110 : checkInSettleMs);
     const subscription = AppState.addEventListener('change', value => {
       if (value !== 'active') dismissEarned();
     });
     return () => { clearTimeout(timer); subscription.remove(); };
-  }, [ready, earned, reduced, settled, dismissEarned]);
+  }, [ready, earned, reduced, settled, dismissEarned, path]);
   useEffect(() => {
     if (Platform.OS !== 'web' || !ready || celebration) return;
     const onKey = (event: KeyboardEvent) => {

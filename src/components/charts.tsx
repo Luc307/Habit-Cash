@@ -6,11 +6,11 @@ import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, includ
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
 import { goalDash, goalStrokeLayers } from './theme';
-import { coolBlue, TickShapes, type TickPose } from './tick';
+import { coolBlue, persimmon, TickShapes, type TickPose } from './tick';
 
 export type Point = { at: number; value: number };
 function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport, scale?: { min: number; max: number }, compact = false, boundsOnly = false) {
-  const height = compact ? 124 : Math.min(246, Math.max(196, width * .58)), right = width - 10, top = compact ? 24 : 14, bottom = height - (compact ? 30 : 38);
+  const height = compact ? 141 : Math.min(246, Math.max(196, width * .58)), right = width - 10, top = compact ? 34 : 14, bottom = height - (compact ? 30 : 38);
   const values = points.map(p => p.value);
   const { min, max } = scale ?? viewport ?? chartScale(values, zero);
   const ticks = [min, (min + max) / 2, max];
@@ -25,11 +25,11 @@ function chartGeometry(points: Point[], width: number, zero: boolean, viewport?:
 }
 
 export function Chart(props: ComponentProps<typeof ChartPlot>) { return props.points.length ? <ChartPlot {...props} /> : <Copy>No run data yet.</Copy>; }
-function ChartPlot({ points, history = points, explorable = false, resetTime = 0, resetScale = 0, onViewportMatchChange, zero = false, zone = 'UTC', nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale, compact = false, hero = false, endpointRef, tickPose }: { points: Point[]; history?: Point[]; explorable?: boolean; resetTime?: number; resetScale?: number; onViewportMatchChange?: (matches: { time: boolean; scale: boolean }) => void; zero?: boolean; zone?: string; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number }; compact?: boolean; hero?: boolean; endpointRef?: Ref<View>; tickPose?: TickPose }) {
+function ChartPlot({ points, history = points, explorable = false, resetTime = 0, resetScale = 0, onViewportMatchChange, zero = false, zone = 'UTC', nowLabel = false, selectable = false, zoomable = false, goals = [], goalLabels = true, accent: suppliedAccent, scale, compact = false, hero = false, endpointRef, tickPose, gainStart }: { points: Point[]; history?: Point[]; explorable?: boolean; resetTime?: number; resetScale?: number; onViewportMatchChange?: (matches: { time: boolean; scale: boolean }) => void; zero?: boolean; zone?: string; nowLabel?: boolean; selectable?: boolean; zoomable?: boolean; goals?: { value: number; title: string }[]; goalLabels?: boolean; accent?: string; scale?: { min: number; max: number }; compact?: boolean; hero?: boolean; endpointRef?: Ref<View>; tickPose?: TickPose; gainStart?: number }) {
   const { colors, styles } = useTheme();
   const accent = suppliedAccent ?? colors.accent;
-  const grid = hero ? '#536481' : colors.grid, axis = hero ? '#657694' : colors.divider;
-  const caption = hero ? '#C2D2ED' : colors.secondary;
+  const grid = hero ? '#435474' : colors.grid, axis = hero ? '#435474' : colors.divider;
+  const caption = hero ? '#A9BDD9' : colors.secondary;
   const [width, setWidth] = useState(320), [selection, setSelection] = useState<Point | null>(null);
   const [resets, setResets] = useState({ time: resetTime, scale: resetScale });
   const [camera, setCamera] = useState<ChartViewport | null>(null);
@@ -95,7 +95,9 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const path = smoothChartPath(vertices);
   const point = selectable && selection && chartCurvePoint(vertices, g.left + (selection.at - g.start) / (g.end - g.start) * (g.right - g.left));
   const tip = point || vertices.at(-1)!;
-  const tickX = tip.x - 12, tickY = tip.y - 24;
+  const tickX = tip.x - 18, tickY = tip.y - 34;
+  const gainY = gainStart === undefined ? undefined
+    : Math.max(g.top, Math.min(g.bottom, g.bottom - (gainStart - g.min) / (g.max - g.min) * (g.bottom - g.top)));
   const selectAt = (x: number, _y: number) => {
     const nearest = chartCurvePoint(vertices, x);
     setSelection({ at: nearest.at, value: nearest.value });
@@ -147,10 +149,10 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
       onResponderMove={e => { if (navigating) pinch(e); else if (selectable) selectAt(e.nativeEvent.pageX - origin.current.x, e.nativeEvent.pageY - origin.current.y); }}
       onResponderRelease={() => { gesture.current = null; }} onResponderTerminate={() => { gesture.current = null; setSelection(null); }}>
       <Svg width="100%" height={g.height} viewBox={`0 0 ${width} ${g.height}`} fontFamily="Arial">
-        <Defs><LinearGradient id={`${plotId}area`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={accent} stopOpacity=".25" /><Stop offset="1" stopColor={accent} stopOpacity=".01" /></LinearGradient><RadialGradient id={`${plotId}glow`}><Stop offset="0" stopColor={accent} stopOpacity=".7" /><Stop offset="1" stopColor={accent} stopOpacity="0" /></RadialGradient><ClipPath id={plotId}><Rect x={g.left} y={g.top} width={g.right - g.left} height={g.bottom - g.top} /></ClipPath></Defs>
-        {g.ticks.map((tick, i) => { const y = g.bottom - i / 2 * (g.bottom - g.top); return <ViewSvg key={i}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={grid} strokeDasharray="3 4" /><SvgText x={g.left - 8} y={y + 4} fill={caption} fontSize={12} textAnchor="end">{chartTickLabel(tick)}</SvgText></ViewSvg>; })}
-        {[0, 1, 2, 3, 4].map(i => <Line key={`grid-${i}`} x1={g.left + (g.right - g.left) * i / 4} x2={g.left + (g.right - g.left) * i / 4} y1={g.top} y2={g.bottom} stroke={grid} strokeDasharray="3 4" />)}
-        <Line x1={g.left} x2={g.left} y1={g.top} y2={g.bottom} stroke={axis} /><Line x1={g.left} x2={g.right} y1={g.bottom} y2={g.bottom} stroke={axis} />
+        <Defs><LinearGradient id={`${plotId}area`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={accent} stopOpacity={hero ? .11 : .25} /><Stop offset="1" stopColor={accent} stopOpacity=".01" /></LinearGradient><RadialGradient id={`${plotId}glow`}><Stop offset="0" stopColor={accent} stopOpacity=".7" /><Stop offset="1" stopColor={accent} stopOpacity="0" /></RadialGradient><ClipPath id={plotId}><Rect x={g.left} y={g.top} width={g.right - g.left} height={g.bottom - g.top} /></ClipPath></Defs>
+        {g.ticks.map((tick, i) => { const y = g.bottom - i / 2 * (g.bottom - g.top); return <ViewSvg key={i}><Line x1={g.left} x2={g.right} y1={y} y2={y} stroke={grid} strokeDasharray={hero ? undefined : '3 4'} /><SvgText x={g.left - 8} y={y + 4} fill={caption} fontSize={hero ? 11 : 12} textAnchor="end">{chartTickLabel(tick)}</SvgText></ViewSvg>; })}
+        {!hero && [0, 1, 2, 3, 4].map(i => <Line key={`grid-${i}`} x1={g.left + (g.right - g.left) * i / 4} x2={g.left + (g.right - g.left) * i / 4} y1={g.top} y2={g.bottom} stroke={grid} strokeDasharray="3 4" />)}
+        {!hero && <Line x1={g.left} x2={g.left} y1={g.top} y2={g.bottom} stroke={axis} />}<Line x1={g.left} x2={g.right} y1={g.bottom} y2={g.bottom} stroke={axis} />
         <ViewSvg clipPath={`url(#${plotId})`}>
           {goals.filter(goal => goal.value >= g.min && goal.value <= g.max).map(goal => {
             const y = g.bottom - (goal.value - g.min) / (g.max - g.min) * (g.bottom - g.top);
@@ -161,16 +163,21 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
             </ViewSvg>;
           })}
           <Path d={`${path} L${vertices.at(-1)!.x} ${g.bottom} L${vertices[0].x} ${g.bottom} Z`} fill={`url(#${plotId}area)`} />
-          <Circle cx={tip.x} cy={tip.y} r={hero ? 16 : 30} fill={`url(#${plotId}glow)`} />
-          <Path d={path} fill="none" stroke={accent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          {!hero && <Circle cx={tip.x} cy={tip.y} r={30} fill={`url(#${plotId}glow)`} />}
+          <Path d={path} fill="none" stroke={accent} strokeWidth={hero ? 2 : 3} strokeLinecap="round" strokeLinejoin="round" />
+          {gainY !== undefined && <ViewSvg>
+            <Line x1={tip.x - 25} y1={gainY} x2={tip.x} y2={gainY} stroke={persimmon} strokeOpacity={.65} strokeDasharray="3 4" />
+            <Line x1={tip.x} y1={gainY} x2={tip.x} y2={tip.y} stroke={persimmon} strokeWidth={4} strokeLinecap="round" />
+          </ViewSvg>}
           {point && <Line x1={point.x} x2={point.x} y1={g.top} y2={g.bottom} stroke={accent} strokeDasharray="3 4" />}
-          <Circle cx={tip.x} cy={tip.y} r={12} fill={accent} fillOpacity={.12} /><Circle cx={tip.x} cy={tip.y} r={hero ? 3 : 5} fill={accent} stroke={coolBlue} strokeWidth={hero ? 1 : 2} />
+          {!hero && <Circle cx={tip.x} cy={tip.y} r={12} fill={accent} fillOpacity={.12} />}
+          <Circle cx={tip.x} cy={tip.y} r={tickPose ? 5 : hero ? 3 : 5} fill={tickPose ? persimmon : accent} stroke={coolBlue} strokeWidth={hero ? 0 : 2} />
         </ViewSvg>
-        {tickPose && <ViewSvg transform={`translate(${tickX} ${tickY + 4}) scale(.55)`}><TickShapes pose={tickPose} small={tickPose === 'climb'} /></ViewSvg>}
+        {tickPose && <ViewSvg transform={`translate(${tickX} ${tickY + 4}) scale(.82)`}><TickShapes pose={tickPose} /></ViewSvg>}
         {ticks.map(tick => { const x = g.start === g.end ? (g.left + g.right) / 2 : g.left + (tick.at - g.start) / (g.end - g.start) * (g.right - g.left); if (nowLabel && Math.abs(x - nowX) < 64) return null; return <SvgText key={tick.at} x={x} y={g.height - 12} textAnchor={x < g.left + 20 ? 'start' : x > g.right - 20 ? 'end' : 'middle'} fill={caption} fontSize={12}>{tick.label}</SvgText>; })}
         {nowLabel && nowX >= g.left && nowX <= g.right && <SvgText x={Math.min(g.right, nowX)} y={g.height - 12} fill={accent} fontSize={12} fontWeight="500" letterSpacing={0} textAnchor="end">N:OW</SvgText>}
       </Svg>
-      {endpointRef && <View ref={endpointRef} collapsable={false} pointerEvents="none" aria-hidden style={{ position: 'absolute', left: tickX, top: tickY, width: 24, height: 24 }} />}
+      {endpointRef && <View ref={endpointRef} collapsable={false} pointerEvents="none" aria-hidden style={{ position: 'absolute', left: tickX, top: tickY, width: 36, height: 36 }} />}
       {selectable && point && <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: g.top + 6, left: Math.max(4, Math.min(width - Math.min(205, width - 16) - 4, point.x + 12 + 205 <= width ? point.x + 12 : point.x - Math.min(205, width - 16) - 12)), width: Math.min(205, width - 16), padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.background }}><Text style={[styles.buttonText, { fontSize: 15 }]}>{money(point.value)}</Text><Text style={styles.small}>{new Date(point.at).toLocaleString(undefined, { timeZone: zone })}</Text></View>}
     </View>
     {zoomable && <View style={styles.row}><Button label="Zoom in" onPress={() => setCamera(zoomViewport(view, 1.6, bounds, points.at(-1)))}>+</Button><Button label="Zoom out" onPress={() => setCamera(zoomViewport(view, 1 / 1.6, bounds, points.at(-1)))}>−</Button><Button onPress={() => setCamera(null)}>Reset</Button><Button onPress={() => setCamera(bounds)}>All goals</Button></View>}

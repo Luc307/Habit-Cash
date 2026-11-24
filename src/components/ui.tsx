@@ -78,11 +78,12 @@ type ScreenProps = {
   tickPose?: TickPose;
   onScroll?: () => void;
   onWorkspaceLayout?: (event: LayoutChangeEvent) => void;
+  workspaceSpacing?: number;
 };
 
 export function Screen({
   children, title, back = false, backFallback = '/', fill = false, showAccount = true, scrollEnabled = true,
-  scrollRef, hero, overlay, viewportRef, perchRef, tickHidden, tickPose, onScroll, onWorkspaceLayout,
+  scrollRef, hero, overlay, viewportRef, perchRef, tickHidden, tickPose, onScroll, onWorkspaceLayout, workspaceSpacing,
 }: ScreenProps) {
   const { colors, styles } = useTheme();
   const { bottom } = useSafeAreaInsets();
@@ -140,7 +141,8 @@ export function Screen({
               </Pressable>}
             </View>
             {title && <Text accessibilityRole="header" style={[styles.title, {
-              color: '#FFF9F1', fontSize: hero ? 28 : width < 360 ? 34 : 40, letterSpacing: hero ? -.6 : -1.15,
+              color: '#FFF9F1', fontSize: width < 360 ? 34 : 40, letterSpacing: -1.15,
+              marginTop: workspaceSpacing ? 10 : 0, marginBottom: workspaceSpacing ? 8 : 0,
             }]}>{title}</Text>}
             {hero}
           </Animated.View>
@@ -149,8 +151,8 @@ export function Screen({
           <Path d={bubbleSeam} fill={nightInk} />
         </Svg>
         <View onLayout={onWorkspaceLayout} style={[styles.content, {
-          flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: hero ? 4 : 12,
-          gap: hero ? 10 : !scrollEnabled ? 16 : 24,
+          flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: workspaceSpacing ?? (hero ? 20 : 12),
+          gap: workspaceSpacing ?? (hero ? 14 : !scrollEnabled ? 16 : 24),
           paddingBottom: back ? Math.max(bottom, 18) + 18 : Math.max(bottom, 12) + 86,
         }]}>
           {error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{error}</Copy><View style={styles.row}><Button onPress={retry}>Retry</Button><Button quiet onPress={clearError}>Dismiss</Button></View></View> : null}

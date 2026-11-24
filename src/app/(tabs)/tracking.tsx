@@ -9,20 +9,20 @@ const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sho
 const progressDate = (date: string) => dateLabel.format(new Date(`${date}T12:00:00Z`));
 
 export default function Tracking() {
-  const { colors, styles, isDark } = useTheme();
+  const { colors, styles } = useTheme();
   const { state, now } = useStore();
-  if (!state) return <Screen title="Progress" />;
+  if (!state) return <Screen title="Progress" workspaceSpacing={30} />;
   const today = dateAt(now, state.zone, boundaryFor(state)), habits = state.items.filter(i => i.kind !== 'task' && !i.deleted && !i.versions.at(-1)!.archived);
   const dayStreak = activityStreak(state, today);
-  return <Screen title="Progress">
-    <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 3 }}>
-      <View style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? colors.selected : '#FFE2D6', borderRadius: 15 }}><Text aria-hidden style={{ fontSize: 24 }}>🔥</Text></View>
-      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
-        <Text style={{ fontSize: 30, color: colors.text, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{dayStreak}</Text>
-        <Text style={styles.text}>{dayStreak === 1 ? 'day active in a row' : 'days active in a row'}</Text>
+  return <Screen title="Progress" workspaceSpacing={30}>
+    <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 13 }}>
+      <Text style={{ fontSize: 58, color: colors.text, fontWeight: '800', letterSpacing: -1.8, fontVariant: ['tabular-nums'] }}>{dayStreak}</Text>
+      <View style={{ flex: 1, gap: 7 }}>
+        <Text aria-hidden style={{ fontSize: 17 }}>🔥</Text>
+        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '600' }}>{dayStreak === 1 ? 'Day active in a row' : 'Days active in a row'}</Text>
       </View>
     </View>
-    <Divider tight /><View style={{ gap: 2 }}><Heading>Attributes</Heading><Radar counts={attributes(state, today)} /></View>
+    <Divider tight /><View style={{ gap: 10 }}><Heading>Attributes</Heading><Radar counts={attributes(state, today)} /></View>
     <Divider tight /><View style={{ gap: 20 }}><Heading>Daily progress</Heading>
     {habits.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Icon name="Check" size={13} color={colors.secondary} /><Copy small>Completed</Copy></View>
