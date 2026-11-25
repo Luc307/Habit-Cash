@@ -97,7 +97,7 @@ Daily progress uses a seven-column grid up to 252 points wide with the first dat
 
 Plan keeps category filters, creation, and the category icon on standard objective cards. The task date picker uses an inline calendar with weeks beginning on Monday. It retains month controls, Today, and No date.
 
-Goals lets users switch between personal goals. Each goal shows its Monday–Sunday check-in strip, linked habits, and stock contributions. Optional numeric targets use the inline amount editor. The stock detail page shows the next stock milestone and its rewards below the chart.
+Goals gives the primary personal goal a full-width overview with its amount target or weekly check-in count. Other goals sit in a vertical list below. Each goal opens a detail screen with the Monday–Sunday check-in strip, linked habits, stock contributions, the optional amount editor, and the primary-goal action. The stock detail page shows the next stock milestone and its rewards below the chart.
 
 Account uses divided settings rows with switches. Safety and privacy groups policy links, backups and sync, community safety, account actions, and help. Policy links use underlined text.
 

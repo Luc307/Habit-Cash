@@ -14,7 +14,7 @@ export function accountData(state: State): State {
   return data;
 }
 export function competitionPlanning(state: State): State {
-  const { personalGoal: _, personalGoals: __, ...data } = accountData(state);
+  const { personalGoal: _, personalGoals: __, primaryPersonalGoalId: ___, ...data } = accountData(state);
   return data;
 }
 

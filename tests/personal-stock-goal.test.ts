@@ -4,7 +4,7 @@ import { parseBackup } from '../src/data/validate';
 import { accountData, accountFingerprint, competitionPlanning } from '../src/domain/account';
 import { localRunOffer } from '../src/domain/competitive';
 import { complete, emptyState, replay, saveItem, startRun, undo } from '../src/domain/model';
-import { deletePersonalGoal, latestStockGain, personalGoals, personalGoalWeek, parseGoalAmount, savePersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
+import { deletePersonalGoal, latestStockGain, personalGoals, personalGoalWeek, parseGoalAmount, primaryPersonalGoal, savePersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
 
 const MONDAY = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 86_400_000;
@@ -121,4 +121,23 @@ test('goal week attributes only linked habits and only gains from the displayed 
   assert.equal(personalGoalWeek(state, goal.habits, '2026-11-17', 'another-run', gains).stockGain, 0);
   undo(state, tuesday.id, MONDAY + DAY + 1);
   assert.equal(personalGoalWeek(state, goal.habits, '2026-11-17', run.id, gains).stockGain, 12);
+});
+
+test('a chosen primary goal survives new goals, backups and sync, then falls back when deleted', () => {
+  const state = setup();
+  const first = savePersonalGoal(state, 'First goal', []);
+  const second = savePersonalGoal(state, 'Second goal', []);
+  assert.equal(primaryPersonalGoal(state)?.id, second.id);
+  const before = accountFingerprint(state);
+  setPrimaryPersonalGoal(state, first.id);
+  const third = savePersonalGoal(state, 'Third goal', []);
+  assert.notEqual(accountFingerprint(state), before);
+  const restored = parseBackup(JSON.stringify(accountData(state)));
+  assert.equal(primaryPersonalGoal(restored)?.id, first.id);
+  assert.deepEqual(personalGoals(restored).map(goal => goal.id), [third.id, second.id, first.id]);
+  assert.equal(competitionPlanning(restored).primaryPersonalGoalId, undefined);
+  assert.throws(() => setPrimaryPersonalGoal(restored, 'missing'), /no longer exists/);
+  deletePersonalGoal(restored, first.id);
+  assert.equal(restored.primaryPersonalGoalId, undefined);
+  assert.equal(primaryPersonalGoal(restored)?.id, third.id);
 });

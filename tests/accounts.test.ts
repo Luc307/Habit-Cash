@@ -278,11 +278,19 @@ test('older account uploads preserve multiple goals and explicit deletion syncs'
       { id: 'running', title: 'Run 50 km', habits: [], progress: { target: 5000, current: 725, unit: 'km' } },
       { id: 'reading', title: 'Read 20 books', habits: [], progress: { target: 2000, current: 100, unit: 'books' } },
     ];
-    accounts.save(user, { revision: 0, state: { ...device, personalGoals: goals } });
+    accounts.save(user, { revision: 0, state: { ...device, personalGoals: goals, primaryPersonalGoalId: 'reading' } });
     const fromOldDevice = accounts.save(user, { revision: 1, state: { ...device, personalGoal: { title: 'Older draft', habits: [] } } });
     assert.deepEqual(fromOldDevice.state?.personalGoals, goals);
     assert.equal(fromOldDevice.state?.personalGoal, undefined);
-    assert.deepEqual(accounts.save(user, { revision: 2, state: { ...device, personalGoals: [] } }).state?.personalGoals, []);
-    assert.deepEqual(accounts.save(user, { revision: 3, state: device }).state?.personalGoals, []);
+    assert.equal(fromOldDevice.state?.primaryPersonalGoalId, 'reading');
+    const fromDeviceWithGoalList = accounts.save(user, { revision: 2, state: { ...device, personalGoals: goals } });
+    assert.equal(fromDeviceWithGoalList.state?.primaryPersonalGoalId, 'reading');
+    const restoreAutomatic = accounts.save(user, { revision: 3, state: { ...device, personalGoals: goals, primaryPersonalGoalId: null } });
+    assert.equal(restoreAutomatic.state?.primaryPersonalGoalId, undefined);
+    accounts.save(user, { revision: 4, state: { ...device, personalGoals: goals, primaryPersonalGoalId: 'reading' } });
+    const afterDeletion = accounts.save(user, { revision: 5, state: { ...device, personalGoals: [] } });
+    assert.deepEqual(afterDeletion.state?.personalGoals, []);
+    assert.equal(afterDeletion.state?.primaryPersonalGoalId, undefined);
+    assert.deepEqual(accounts.save(user, { revision: 6, state: device }).state?.personalGoals, []);
   } finally { service.db.close(); }
 });

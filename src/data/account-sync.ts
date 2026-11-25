@@ -23,7 +23,8 @@ export async function syncAccount(user: string, token: string | null, current: (
     try {
       const { personalGoal: _, ...state } = accountData(local);
       result = await request<AccountData>('/account-data', token, {
-        revision: remote.revision, state: { ...state, personalGoals: personalGoals(local) },
+        revision: remote.revision,
+        state: { ...state, personalGoals: personalGoals(local), primaryPersonalGoalId: local.primaryPersonalGoalId ?? null },
       });
     } catch (error) {
       if (!(error instanceof NetworkError) || error.status !== 409) throw error;

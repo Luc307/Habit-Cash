@@ -39,6 +39,13 @@ export class AccountService {
       }));
       delete state.personalGoal;
     }
+    const previousPrimary = current.state?.primaryPersonalGoalId;
+    const uploaded = input.state;
+    // New clients send null for automatic selection. Old clients omit the field.
+    if (uploaded && typeof uploaded === 'object' && !('primaryPersonalGoalId' in uploaded)
+      && previousPrimary && state.personalGoals?.some(goal => goal.id === previousPrimary)) {
+      state.primaryPersonalGoalId = previousPrimary;
+    }
     if (state.profilePicture) state.profilePicture = prepareJpeg(state.profilePicture, 200000, 512);
     if (current.state?.dayBoundaryFrom !== undefined && state.dayBoundaryFrom !== current.state.dayBoundaryFrom) throw new ApiError('Update the app on this device before syncing daily plans.', 409);
     if (current.state?.midnightFrom !== undefined && state.midnightFrom !== current.state.midnightFrom) throw new ApiError('Update the app on this device before syncing daily plans.', 409);

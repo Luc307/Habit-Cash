@@ -44,6 +44,17 @@ export function personalGoals(state: State): PersonalGoal[] {
   }];
 }
 
+export function primaryPersonalGoal(state: State, goals = personalGoals(state)): PersonalGoal | undefined {
+  return goals.find(goal => goal.id === state.primaryPersonalGoalId) ?? goals[0];
+}
+
+export function setPrimaryPersonalGoal(state: State, goalId: string) {
+  const goals = personalGoals(state);
+  if (!goals.some(goal => goal.id === goalId)) throw Error('This goal no longer exists.');
+  writeGoals(state, goals);
+  state.primaryPersonalGoalId = goalId;
+}
+
 function sameProgress(left?: GoalProgress, right?: GoalProgress) {
   return left?.target === right?.target && left?.current === right?.current && left?.unit === right?.unit;
 }
@@ -78,6 +89,7 @@ export function savePersonalGoal(state: State, name: string, habits: string[], p
 
 export function deletePersonalGoal(state: State, goalId: string) {
   writeGoals(state, personalGoals(state).filter(goal => goal.id !== goalId));
+  if (state.primaryPersonalGoalId === goalId) delete state.primaryPersonalGoalId;
 }
 
 export function updatePersonalGoalAmount(state: State, goalId: string, current: number, expected?: GoalProgress) {

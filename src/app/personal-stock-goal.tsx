@@ -54,7 +54,7 @@ function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
     if (!goal || busy || saving.current) return;
     saving.current = true;
     try {
-      if (await act(next => deletePersonalGoal(next, goal.id))) leave();
+      if (await act(next => deletePersonalGoal(next, goal.id))) router.dismissTo('/goals');
     } finally { saving.current = false; }
   }
 
