@@ -6,7 +6,6 @@ import { motionDuration, motionEasing, useReducedMotion } from './motion';
 const interpolatePage: StackCardStyleInterpolator = ({ current }) => ({
   cardStyle: {
     opacity: current.progress,
-    transform: [{ translateX: current.progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
   },
 });
 

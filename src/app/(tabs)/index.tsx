@@ -1,12 +1,10 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { router, useIsFocused } from 'expo-router';
-import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, Text, View, type ScrollView } from 'react-native';
 import { Button, Copy, Icon, Screen, useTheme } from '../../components/ui';
 import { ActionCard } from '../../components/action-card';
 import { HomeStock, type CheckInCue } from '../../components/home-stock';
-import { useHomeTick } from '../../components/home-tick';
-import { useAppForeground } from '../../components/tick';
-import { useReducedMotion } from '../../components/motion';
+import { useAppForeground } from '../../components/motion';
 import { MissedHabitReturnDay, OpeningVisible } from '../../components/session-intro';
 import { CelebrationVisible } from '../../components/opening-context';
 import { useFeedback } from '../../components/feedback';
@@ -36,8 +34,14 @@ export default function Home() {
     canConfirm.current = active;
     return () => { canConfirm.current = false; };
   }, [active]);
-  const reduced = useReducedMotion();
-  const companion = useHomeTick(active && !reduced, date);
+  const scrollRef = useRef<ScrollView>(null);
+  useLayoutEffect(() => {
+    if (opening && focused) {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      const reset = requestAnimationFrame(() => setSelectedDate(null));
+      return () => cancelAnimationFrame(reset);
+    }
+  }, [focused, opening]);
   const last = state ? activeRun(state) ?? state.runs.at(-1) : undefined;
   const results = useMemo(() => state ? replay(state, now) : null, [state, now]);
   const result = last ? results?.[last.id] : undefined;
@@ -84,11 +88,9 @@ export default function Home() {
     return saved && !quit && !undoing;
   };
   if (!last || !result) return <Screen />;
-  return <Screen viewportRef={companion.viewport} perchRef={companion.perch} tickHidden={companion.hidden}
-    tickPose={showReturnNotice && companion.pose === 'curious' ? 'steady' : companion.pose}
-    overlay={companion.overlay} onScroll={companion.cancel}
+  return <Screen scrollRef={scrollRef}
     hero={<HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={nextGoal}
-      active={active} cue={cue?.date === date ? cue : null} companion={companion} onOpen={() => router.push('/stock')} />}>
+      active={active} cue={cue?.date === date ? cue : null} onOpen={() => router.push('/stock')} />}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.heading, { flex: 1, marginTop: 0, fontSize: 25 }]}>{date === today ? 'Today' : date}</Text>
       <View style={{ flexDirection: 'row' }}>
@@ -105,14 +107,10 @@ export default function Home() {
     {date !== today && <Button quiet style={{ alignSelf: 'flex-start', paddingHorizontal: 20 }} onPress={() => setSelectedDate(null)}>Back to today</Button>}
     {date < today && !canEditCompletionDate(date, today) && <Copy small>Only today and yesterday can be edited.</Copy>}
     {showReturnNotice && <View accessibilityLiveRegion="polite"><Copy>Yesterday’s done. Do one habit today.</Copy></View>}
-    <View>
+    <View style={{ gap: 5 }}>
       {Platform.OS !== 'ios' && <View accessibilityLiveRegion="polite" aria-live="polite" pointerEvents="none" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}><Text>{announcement}</Text></View>}
-      {rows.map(({ item, badge }) => <View key={item.id} collapsable={false} ref={view => {
-        if (view) companion.rows.current.set(item.id, view);
-        else companion.rows.current.delete(item.id);
-      }}>
-        <ActionCard flat item={item} date={date} dueBadge={badge} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => check(item.id)} />
-      </View>)}
+      {rows.map(({ item, badge }) =>
+        <ActionCard key={item.id} flat item={item} date={date} dueBadge={badge} categoryId={plan.entries.find(e => e.item === item.id)?.category} onComplete={() => check(item.id)} />)}
       {!rows.length && <Copy>No objectives for this day.</Copy>}
     </View>
   </Screen>;

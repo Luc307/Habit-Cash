@@ -9,9 +9,10 @@ import { useFeedback } from './feedback';
 
 import { useTheme } from './theme';
 import { GlassSurface } from './glass-surface';
-import { usePageEntrance, useReducedMotion } from './motion';
-import { CelebrationVisible, OpeningVisible } from './opening-context';
-import { bubbleSeam, coolBlue, nightInk, TickPerch, type TickPose } from './tick';
+import { useAppForeground, usePageEntrance, useReducedMotion } from './motion';
+import { HomeWaveLayout, OpeningVisible } from './opening-context';
+import { coolBlue, nightInk } from './app-palette';
+import { homeWaveHeight, WaveSeam } from './wave-seam';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export { colors, styles, useTheme } from './theme';
@@ -72,25 +73,21 @@ type ScreenProps = {
   scrollRef?: Ref<ScrollView>;
   hero?: ReactNode;
   overlay?: ReactNode;
-  viewportRef?: Ref<View>;
-  perchRef?: Ref<View>;
-  tickHidden?: boolean;
-  tickPose?: TickPose;
-  onScroll?: () => void;
   onWorkspaceLayout?: (event: LayoutChangeEvent) => void;
   workspaceSpacing?: number;
 };
 
 export function Screen({
   children, title, back = false, backFallback = '/', fill = false, showAccount = true, scrollEnabled = true,
-  scrollRef, hero, overlay, viewportRef, perchRef, tickHidden, tickPose, onScroll, onWorkspaceLayout, workspaceSpacing,
+  scrollRef, hero, overlay, onWorkspaceLayout, workspaceSpacing,
 }: ScreenProps) {
   const { colors, styles } = useTheme();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, top } = useSafeAreaInsets();
   const { state, error, busy, retry, clearError } = useStore();
   const focused = useIsFocused();
   const opening = useContext(OpeningVisible);
-  const celebrating = useContext(CelebrationVisible);
+  const reportHomeWave = useContext(HomeWaveLayout);
+  const foreground = useAppForeground();
   const account = useCompetitive();
   const accountPage = usePathname() === '/account';
   const needsAttention = account.conflict || (!!state?.cloud && (!account.signedIn || account.offline || !!account.error));
@@ -117,12 +114,13 @@ export function Screen({
   };
 
   return <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: nightInk }]}>
-    <View ref={viewportRef} collapsable={false} style={styles.screen}>
+    <View style={styles.screen}>
       <Animated.ScrollView ref={scrollRef} style={{ flex: 1, minHeight: 0 }} scrollEnabled={scrollEnabled}
-        onScroll={onScroll} scrollEventThrottle={16} nestedScrollEnabled showsVerticalScrollIndicator={false}
+        nestedScrollEnabled showsVerticalScrollIndicator={false}
         automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={fill && { flexGrow: 1 }}>
-        <View style={{ backgroundColor: nightInk }}>
-          <Animated.View style={[styles.content, { paddingHorizontal: gutter, paddingTop: 8, paddingBottom: hero ? 0 : 5, gap: 7 }, arrival(0)]}>
+        <View style={{ backgroundColor: nightInk }}
+          onLayout={hero && reportHomeWave ? event => reportHomeWave(top + event.nativeEvent.layout.height) : undefined}>
+          <Animated.View style={[styles.content, { paddingHorizontal: gutter, paddingTop: 14, paddingBottom: hero ? 5 : 12, gap: 11 }, arrival(0)]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 }}>
               {back && <Pressable accessibilityRole="button" accessibilityLabel="Go back"
                 onPress={() => router.canGoBack() ? router.back() : router.replace(backFallback)}
@@ -130,7 +128,6 @@ export function Screen({
                 <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" color={coolBlue} size={20} /></View>
               </Pressable>}
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <TickPerch active={focused && !opening && !celebrating} anchor={perchRef} hidden={tickHidden || celebrating} pose={tickPose} />
                 <Text style={{ color: '#FFF9F1', fontSize: 17, fontWeight: '800', flexShrink: 1 }}>Habit Cash</Text>
               </View>
               {showAccount && <Pressable accessibilityRole="button" accessibilityLabel={accountPage ? 'Account' : needsAttention ? 'Account needs your attention' : 'Open your account'}
@@ -142,18 +139,16 @@ export function Screen({
             </View>
             {title && <Text accessibilityRole="header" style={[styles.title, {
               color: '#FFF9F1', fontSize: width < 360 ? 34 : 40, letterSpacing: -1.15,
-              marginTop: workspaceSpacing ? 10 : 0, marginBottom: workspaceSpacing ? 8 : 0,
+              marginTop: 8, marginBottom: 4,
             }]}>{title}</Text>}
             {hero}
           </Animated.View>
         </View>
-        <Svg pointerEvents="none" aria-hidden width="100%" height={hero ? 32 : 28} viewBox="0 0 390 44" preserveAspectRatio="none">
-          <Path d={bubbleSeam} fill={nightInk} />
-        </Svg>
+        <WaveSeam height={hero ? homeWaveHeight : 32} active={focused && foreground && !opening} />
         <View onLayout={onWorkspaceLayout} style={[styles.content, {
-          flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: workspaceSpacing ?? (hero ? 20 : 12),
-          gap: workspaceSpacing ?? (hero ? 14 : !scrollEnabled ? 16 : 24),
-          paddingBottom: back ? Math.max(bottom, 18) + 18 : Math.max(bottom, 12) + 86,
+          flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: workspaceSpacing ?? (hero ? 28 : 22),
+          gap: workspaceSpacing ?? (hero ? 22 : 28),
+          paddingBottom: back ? Math.max(bottom, 18) + 24 : Math.max(bottom, 12) + 96,
         }]}>
           {error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{error}</Copy><View style={styles.row}><Button onPress={retry}>Retry</Button><Button quiet onPress={clearError}>Dismiss</Button></View></View> : null}
           {!state ? <View style={{ gap: 15 }}><ActivityIndicator color={colors.mint} /><Copy>Opening your data…</Copy></View> : sections}

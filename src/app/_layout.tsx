@@ -18,7 +18,7 @@ import { AppStack } from '../components/app-stack';
 import { FirstUseTourProvider } from '../components/first-use-tour';
 import { shouldShowIntroOnRoute } from '../domain/first-use-intro';
 import { Playtest } from '../components/playtest';
-import { nightInk } from '../components/tick';
+import { nightInk } from '../components/app-palette';
 
 function SaveFeedback({ error }: { error: string }) {
   const feedback = useFeedback();

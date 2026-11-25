@@ -10,9 +10,9 @@ export default function IntroPreview() {
 
   return <SessionIntro key={replay} ready preview>
     <Screen title="Intro preview">
-      <Text style={styles.text}>Preview the long opening animation. Appearance follows your device settings. On desktop, press 7 to toggle light and dark mode.</Text>
+      <Text style={styles.text}>Preview the return opening. Appearance follows your device settings. On desktop, press 7 to toggle light and dark mode.</Text>
       <View style={{ gap: 16 }}>
-        <Button onPress={() => setReplay(value => value + 1)}>Replay long intro</Button>
+        <Button onPress={() => setReplay(value => value + 1)}>Replay return opening</Button>
         <Link href="/" style={styles.text}>Back to app</Link>
       </View>
     </Screen>

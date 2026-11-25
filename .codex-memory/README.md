@@ -4,7 +4,7 @@ Read this at the start of a chat. Check Git status and recent commits before edi
 
 | Task | Start here |
 | --- | --- |
-| Screens and visuals | `src/app/` for Expo Router, `src/components/` for UI, and `DESIGN.md` for current design. The [approved redesign brief](../docs/HABIT-CASH-REDESIGN-PROMPT.md) links the selected Tick and header artwork. |
+| Screens and visuals | `src/app/` for Expo Router, `src/components/` for UI, and `DESIGN.md` for the current design. |
 | Tracking and scoring | `PRODUCT.md`, `src/domain/`, and the matching tests. Preserve legacy saves, fixed completion rewards, and migration markers. Planning days use the saved time zone. Ranked deadlines use Berlin time. |
 | Accounts and sync | `src/data/` for client storage, sync, and API calls. `server/` for the Node/SQLite API. Use account sync or backup export when moving app data between devices. |
 | Production | `docs/ORACLE-RECOVERY.md` for Oracle deploys and recovery. Verify the live manifest and health endpoints after a web/API deployment. `docs/SECURITY-PRIVACY.md` covers moderation and data handling. |
@@ -30,17 +30,17 @@ Optional product analytics is off by default. First-use onboarding offers option
 
 The Oracle API enforces per-network and per-account route limits in memory. Quotas reset on API restart. See docs/ORACLE-RECOVERY.md for thresholds and Caddy's trusted proxy setup.
 
-The full daily intro also plays after at least four hours away. Public Account routes consume pending intro checks so returning to the app does not replay an opening.
+After first-use onboarding, a return after more than three minutes away plays “Safe Yourself!” and opens Home. Shorter absences keep the current route. Public web routes bypass the return opening.
 
-On web, 5 previews the full four-hour opening and 6 previews the short Tick opening. Both previews leave saved intro state alone. The first-use introduction has its own preview page.
+On web, 5 previews the return opening without changing saved intro state. The first-use introduction has its own preview route.
 
-Daily, short preview, and first-use intros fade to a brief blank screen before the app enters. Startup and foreground returns without an intro hold a blank screen for 200 ms, then stagger sections into view using CSS on web and native-driven timing on mobile. The handoff adds no intro storage write. Reduced motion reveals the app directly when there is no intro.
+The return opening lifts both waves before Home enters with staggered rising sections. Routine page transitions are brief. Reduced motion uses a fade for the opening and a static divider.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
 
-Perfect day lasts 2.9 seconds with its original entrance pace. Tick braces during the Quit chain release. The scene shows Quit complete, the saved objective name, and the earned reward. Shift+Q previews an existing Quit name or Smoking as sample text.
+Perfect day lasts 2.9 seconds. Quit shows the releasing links, saved objective name and earned reward. Shift+Q previews an existing Quit name or Smoking as sample text.
 
-Objective checkmarks follow the saved state. Successful local habit and task completions also pulse the reward. On Home, Tick pauses above the saved row before climbing to the chart when both anchors are visible. The price, gain, chart, and goal distance settle together over 680 ms. Perfect day and stock milestones wait for the check-in cue.
+Objective checkmarks follow saved state. Successful habit and task completions pulse the reward. Home animates the chart, price and goal distance together. Perfect day and stock milestones wait for the check-in cue.
 
 Shift+Q uses the configured Quit reward or 5% for the sample objective.
 
@@ -56,4 +56,4 @@ Stock goals automatically equip the highest newly earned title and permanent hab
 
 Home, Plan, Progress, Goals and Compete use icon-only navigation with accessible names and an unread badge on Compete. The existing Expo Router navigator uses GlassSurface for available native Liquid Glass and platform fallbacks. Home leads with the live stock price, plots the displayed run's full history, and shows the next milestone and amount to go. The arrow opens stock detail. Goals supports multiple personal goals. Each keeps weekly check-ins, stock contributions and an optional manual numeric target with a custom unit. Older euro goals keep their amounts and use €. Personal goals sync privately. The API preserves the multi-goal list when an older client omits it.
 
-Review the redesigned header, navigation, and Tick on physical devices. Check iOS Liquid Glass and VoiceOver, Android keyboard and safe areas, and travel cancellation when the app backgrounds.
+Review the moving divider, Home handoff, Liquid Glass, VoiceOver, keyboard and safe areas on physical devices.

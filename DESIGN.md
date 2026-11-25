@@ -46,11 +46,13 @@ spacing:
 
 ## Overview
 
-A sweeping curve joins a Night Ink header to an opaque reading surface. The wordmark and Tick sit at the upper left, Account sits at the upper right, and the page title sits inside the header. On Home, the live price serves as the heading, above the stock chart. The [approved redesign brief](docs/HABIT-CASH-REDESIGN-PROMPT.md) links the selected layout and character artwork.
+A wave travels from left to right between the Night Ink header and the opaque reading surface. The wordmark sits at the upper left and Account at the upper right. Home leads with the live stock price above the stock chart.
 
 ## Colors
 
-Cream is the light workspace color. Dark appearance uses a navy workspace and cream text. Both appearances use Night Ink for the header, Cool Blue for its chart and Tick's chest check, and Persimmon for Tick. Cobalt and pale blue identify actions. Gold identifies stock milestones. Warnings and losses use amber with clear labels. Overdue text uses the theme highlight. Category tiles keep muted tints in views that show category icons.
+Cream is the light workspace color. Dark appearance uses a navy workspace and cream text. Both appearances use Night Ink for the header, Cool Blue for its chart, and Persimmon to mark stock gains. Cobalt and pale blue identify actions. Gold identifies stock milestones. Warnings and losses use amber with clear labels. Overdue text uses the theme highlight. Category tiles keep muted tints in views that show category icons.
+
+The return opening uses a lighter blue (#5879A3) between the Night Ink waves and a pure white title (#FFFFFF).
 
 Appearance follows the device. When the device appearance is unavailable, local time selects light from 07:00 to 18:59. The status bar uses light content above the Night Ink header. Safety and privacy and account deletion use white reading surfaces with near-black text.
 
@@ -72,7 +74,6 @@ Glass belongs on floating navigation, date controls, and applicable buttons. Sup
 
 Use the same asymmetric seam for the shared header and opening scenes. Fields, tiles, and ordinary buttons use a 16-point radius. The navigation surface uses a 32-point radius and a soft shadow. Date arrows sit directly on the workspace with 44-point targets. Back and Account are circular. Fine separators divide the flat Home list.
 
-Tick's orange outline has a peaked back, a nose, two feet, and a small pale-blue chest check. The 24-point header icon, chart marker, and scene poses share that outline.
 
 ## Components
 
@@ -88,7 +89,7 @@ Home shows the full history of the displayed run in a compact chart with a light
 
 Overdue tasks lead Today's list and show Overdue beside the type. Other objectives group by Task, Habit, and Quit, with descending percentages within each kind. Habit rows show their reward including the unlocked boost. Home's missed-day message appears for five seconds.
 
-The saved checkbox and the accessible confirmation come first. When the row and chart are visible, Tick leaves his wordmark perch, pauses above the checked row, then climbs to the chart endpoint. The price, gain, chart, and remaining goal amount settle together over 680 ms. A persimmon line marks the rise from the prior price. Tick holds the landing briefly before returning. Tick's overlay passes touches through. Scroll, date and route changes, resize, backgrounding, or a newer stock transition can stop the hop. Reduced motion shows the saved result directly. Undo, relapse, and material price dips use a brief steadying pose. Tick rests at the wordmark on Account and Compete. Idle movement pauses when the screen is inactive or reduced motion is enabled.
+The saved checkbox and accessible confirmation come first. After a successful check-in, the price, gain, chart, and remaining goal amount settle together over 680 ms. A persimmon line marks the rise from the prior price. Reduced motion shows the saved result directly.
 
 Daily progress uses a seven-column grid up to 252 points wide with the first date determining weekday order. Blue checks mark completed days, a dash marks missed days, and a flag marks the finish date.
 
@@ -108,8 +109,8 @@ Ranked keeps the league emblem and rating in a progress ring. The league overvie
 
 ### Scenes and previews
 
-The first-use scene shows a check landing and Tick taking his first step beside the rising line. The practice check-in moves Tick with fictional stock. The daily and short openings use a plotted line on Night Ink and exit through the same curved join as the app header. The existing skip and resume rules apply.
+The first-use scene shows a check landing beside a rising chart. The practice check-in updates fictional stock. The return opening starts with dark waves at the top and bottom around a blue middle. The white “Safe Yourself!” title and waves rise before the Home sections enter in sequence. Routine page entrances use a short fade and rise. Reduced motion uses fades for the return opening and static page transitions.
 
-Perfect day shows Tick's planted pose. The stock milestone scene uses a climbing pose and displays the earned title and reward. Quit keeps the releasing links, objective name, and earned percentage. Personal progress scenes wait while Account or competition is open. Reduced motion keeps the poses still.
+Perfect day shows a checkmark. The stock milestone scene displays the earned title and reward. Quit keeps the releasing links, objective name, and earned percentage. Personal progress scenes wait while Account or competition is open.
 
-Use `/intro-preview` for the full opening and `/introduction-preview` for first use. On web, keys 5 and 6 preview the full and short openings. Shift+C previews Perfect day and Shift+Q previews Quit. These previews leave saved check-ins and awards alone.
+Use `/intro-preview` for the return opening and `/introduction-preview` for first use. On web, 5 previews the return opening. Shift+C previews Perfect day and Shift+Q previews Quit. These previews leave saved check-ins and awards alone.

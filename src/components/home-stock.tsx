@@ -3,32 +3,27 @@ import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from 're
 import { money } from '../domain/model';
 import { stockFrame, stockTransition } from '../domain/stock-transition';
 import { Chart, type Point } from './charts';
-import type { useHomeTick } from './home-tick';
 import { useReducedMotion } from './motion';
-import { coolBlue } from './tick';
+import { coolBlue } from './app-palette';
 import { Icon } from './ui';
 
 export type CheckInCue = { item: string; date: string; positive: boolean };
 
 export function HomeStock({
-  points, value, zone, nextGoal, cue, companion, active, onOpen,
+  points, value, zone, nextGoal, cue, active, onOpen,
 }: {
   points: Point[]; value: number; zone: string; nextGoal?: { title: string; value: number }; cue: CheckInCue | null;
-  companion: ReturnType<typeof useHomeTick>; active: boolean; onOpen: () => void;
+  active: boolean; onOpen: () => void;
 }) {
   const reduced = useReducedMotion();
-  const endpoint = useRef<View>(null);
   const { width } = useWindowDimensions();
-  const [frame, setFrame] = useState(() => stockFrame(points, value));
-  const [landing, setLanding] = useState(false);
-  const [gainStart, setGainStart] = useState<number>();
+  const [{ frame, gainStart }, setDisplay] = useState(() => ({ frame: stockFrame(points, value), gainStart: undefined as number | undefined }));
   const [gainFade] = useState(() => new Animated.Value(0));
   const current = useRef(frame);
   const signature = useMemo(() => JSON.stringify({ points, value }), [points, value]);
   const committed = useRef(frame);
   const previous = useRef(signature);
   const consumed = useRef<CheckInCue | null>(null);
-  const { cancel, hop, react } = companion;
 
   useLayoutEffect(() => {
     const changed = previous.current !== signature;
@@ -39,53 +34,37 @@ export function HomeStock({
     committed.current = target;
     const saved = cue !== consumed.current ? cue : null;
     if (saved) consumed.current = saved;
-    const publish = (next: typeof frame) => { current.current = next; setFrame(next); };
+    const publish = (next: typeof frame, gainStart?: number) => {
+      current.current = next;
+      setDisplay({ frame: next, gainStart });
+    };
     if (reduced || !active) { publish(target); return; }
-    if (saved ? !saved.positive || delta < 0 : delta <= -.5) react('steady');
     if (current.current === target) return;
 
-    let disposed = false;
-    let returnTimer: ReturnType<typeof setTimeout> | undefined;
+    const highlight = !!saved?.positive && delta > 0;
+    const gainFrom = highlight ? target.value - delta : undefined;
     const progress = new Animated.Value(0);
     const from = current.current;
-    const listener = progress.addListener(({ value: amount }) => publish(stockTransition(from, target, amount)));
-    let animation: Animated.CompositeAnimation | undefined;
+    const listener = progress.addListener(({ value: amount }) => publish(stockTransition(from, target, amount), gainFrom));
+    const stock = Animated.timing(progress, {
+      toValue: 1, duration: highlight ? 680 : 400, easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: false, isInteraction: false,
+    });
+    stock.start(({ finished }) => { if (finished) publish(target, gainFrom); });
 
-    setLanding(false);
-    const play = async () => {
-      const traveled = !!saved?.positive && delta > 0 && await hop(endpoint.current, saved.item);
-      if (disposed) return;
-      if (traveled) {
-        setGainStart(target.value - delta);
-        gainFade.setValue(0);
-        Animated.timing(gainFade, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: false, isInteraction: false }).start();
-      }
-      animation = Animated.timing(progress, {
-        toValue: 1, duration: traveled ? 680 : 400, easing: Easing.inOut(Easing.cubic), useNativeDriver: false, isInteraction: false,
-      });
-      animation.start(({ finished }) => {
-        if (!finished || disposed) return;
-        publish(target);
-        if (traveled) {
-          setLanding(true);
-          returnTimer = setTimeout(async () => {
-            Animated.timing(gainFade, { toValue: 0, duration: 260, useNativeDriver: false, isInteraction: false }).start();
-            if (!disposed && !(await hop(endpoint.current)) && !disposed) cancel();
-          }, 780);
-        }
-      });
-    };
-    void play();
+    const gain = highlight ? Animated.sequence([
+      Animated.timing(gainFade, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: false, isInteraction: false }),
+      Animated.delay(760),
+      Animated.timing(gainFade, { toValue: 0, duration: 260, useNativeDriver: false, isInteraction: false }),
+    ]) : undefined;
+    gain?.start(({ finished }) => { if (finished) publish(target); });
     return () => {
-      disposed = true;
-      clearTimeout(returnTimer);
       progress.removeListener(listener);
-      animation?.stop();
-      gainFade.stopAnimation();
+      stock.stop();
+      gain?.stop();
       gainFade.setValue(0);
-      cancel();
     };
-  }, [signature, cue, active, reduced, hop, cancel, react, gainFade]);
+  }, [signature, cue, active, reduced, gainFade]);
 
   const price = money(frame.value).replace('$ ', '$');
   const remaining = nextGoal ? money(Math.max(0, nextGoal.value - frame.value)).replace('$ ', '$') : '';
@@ -100,9 +79,8 @@ export function HomeStock({
       </View>
     </View>
     <View style={{ marginTop: 16 }}>
-      <Chart accent={coolBlue} points={frame.points} scale={frame} zone={zone} compact hero endpointRef={endpoint}
-        tickPose={companion.onChart ? landing ? 'plant' : 'climb' : undefined} gainStart={companion.onChart ? gainStart : undefined} />
-      {gainStart !== undefined && active && !reduced && (companion.onChart || companion.returning) && <Animated.View pointerEvents="none" aria-hidden
+      <Chart accent={coolBlue} points={frame.points} scale={frame} zone={zone} compact hero gainStart={active && !reduced ? gainStart : undefined} />
+      {gainStart !== undefined && active && !reduced && <Animated.View pointerEvents="none" aria-hidden
         style={{
           position: 'absolute', top: -21, left: 0, opacity: gainFade,
           transform: [{ translateY: gainFade.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],

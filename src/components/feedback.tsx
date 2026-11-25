@@ -3,13 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-type Cue = 'tap' | 'success' | 'error' | 'fall' | 'impact' | 'arrival' | 'stopIntro';
+type Cue = 'tap' | 'success' | 'error';
 const audioSources = {
   success: require('../../assets/sounds/success.wav'),
   error: require('../../assets/sounds/error.wav'),
-  fall: require('../../assets/sounds/fall.wav'),
-  impact: require('../../assets/sounds/impact.wav'),
-  arrival: require('../../assets/sounds/arrival.wav'),
 };
 const Context = createContext<(cue: Cue) => void>(() => {});
 export const useFeedback = () => useContext(Context);
@@ -35,7 +32,6 @@ export function FeedbackProvider({ children, sounds = true, haptics = true }: { 
     return () => subscription.remove();
   }, [sounds]);
   const feedback = useCallback((cue: Cue) => {
-    if (cue === 'stopIntro') { players.current.fall?.pause(); players.current.impact?.pause(); return; }
     if (AppState.currentState && AppState.currentState !== 'active') return;
     const canPlay = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && navigator.userActivation?.hasBeenActive);
     if (sounds && cue !== 'tap' && canPlay) {
@@ -43,18 +39,17 @@ export function FeedbackProvider({ children, sounds = true, haptics = true }: { 
       // A failed/blocked audio device must never interrupt a user action.
       try {
         if (player?.isLoaded) {
-          player.volume = cue === 'arrival' ? .22 : .6;
+          player.volume = .6;
           void player.seekTo(0).then(() => {
             if (players.current[cue] === player && (!AppState.currentState || AppState.currentState === 'active')) player.play();
           }).catch(() => {});
         }
       } catch { /* Audio is optional, including browser autoplay restrictions. */ }
     }
-    if (!haptics || cue === 'fall' || cue === 'arrival') return;
+    if (!haptics) return;
     const vibration = Platform.OS === 'android'
-      ? Haptics.performAndroidHapticsAsync(cue === 'tap' ? Haptics.AndroidHaptics.Context_Click : cue === 'error' || cue === 'impact' ? Haptics.AndroidHaptics.Reject : Haptics.AndroidHaptics.Confirm)
-      : cue === 'impact' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
-        : cue === 'tap' ? Haptics.selectionAsync()
+      ? Haptics.performAndroidHapticsAsync(cue === 'tap' ? Haptics.AndroidHaptics.Context_Click : cue === 'error' ? Haptics.AndroidHaptics.Reject : Haptics.AndroidHaptics.Confirm)
+      : cue === 'tap' ? Haptics.selectionAsync()
           : Haptics.notificationAsync(cue === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
     void vibration.catch(() => {});
   }, [sounds, haptics]);

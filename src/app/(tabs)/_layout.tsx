@@ -27,7 +27,7 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
   const [keyboard, setKeyboard] = useState(false);
   const feedback = useFeedback();
   const { state: stored } = useStore();
-  const arrival = usePageEntrance(!!stored, false, 1, 138);
+  const arrival = usePageEntrance(!!stored, 1, 170);
   // Match the static web markup until local data loads and the viewport is available.
   const width = Platform.OS === 'web' && !stored ? 320 : viewportWidth;
   const account = useCompetitive();
