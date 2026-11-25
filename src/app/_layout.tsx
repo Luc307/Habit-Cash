@@ -18,6 +18,7 @@ import { AppStack } from '../components/app-stack';
 import { FirstUseTourProvider } from '../components/first-use-tour';
 import { shouldShowIntroOnRoute } from '../domain/first-use-intro';
 import { Playtest } from '../components/playtest';
+import { WaveCanvas } from '../components/wave-seam';
 import { nightInk } from '../components/app-palette';
 
 function SaveFeedback({ error }: { error: string }) {
@@ -52,7 +53,7 @@ function AppExperience() {
     <SaveFeedback error={error} />
     <Playtest />
     {introPreview
-      ? <AppStack />
+      ? pathname === '/intro-preview' ? <AppStack /> : <WaveCanvas><AppStack /></WaveCanvas>
       : <SessionIntro ready={ready} enabled={showIntro}><FirstUseTourProvider enabled={showIntro && !competitionEntry && (!isPlaytest || ready)}><ProgressCelebration><AppStack /></ProgressCelebration></FirstUseTourProvider></SessionIntro>}
   </FeedbackProvider>;
 }

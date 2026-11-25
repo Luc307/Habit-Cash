@@ -11,6 +11,8 @@ export const motionDuration = 220;
 export const motionEasing = Easing.out(Easing.cubic);
 
 const openingDuration = 570;
+const pageLift = 390;
+const pageStagger = 28;
 const openingStagger = 56;
 const openingEasing = Easing.bezier(.16, 1, .3, 1);
 
@@ -60,9 +62,9 @@ export function usePageEntrance(ready: boolean, count = 6, openingDelay = 0) {
     if (reduced || Platform.OS === 'web') return;
     groups.forEach(progress => progress.setValue(0));
     const animations = groups.map((progress, index) => Animated.timing(progress, {
-      toValue: 1, duration: staged ? openingDuration : motionDuration,
-      delay: staged ? openingDelay + index * openingStagger : 0,
-      easing: staged ? openingEasing : motionEasing,
+      toValue: 1, duration: staged ? openingDuration : pageLift,
+      delay: staged ? openingDelay + index * openingStagger : index ? 88 + index * pageStagger : 0,
+      easing: openingEasing,
       useNativeDriver: true, isInteraction: false,
     }));
     const animation = Animated.parallel(animations);
@@ -82,14 +84,14 @@ export function usePageEntrance(ready: boolean, count = 6, openingDelay = 0) {
       const style: Pick<ViewStyle, 'opacity'> & { animation: string } = {
         animation: fromOpening
           ? `habit-cash-opening ${openingDuration}ms cubic-bezier(.16,1,.3,1) ${openingDelay + group * openingStagger}ms backwards`
-          : `habit-cash-page ${motionDuration}ms cubic-bezier(.22,.61,.36,1) backwards`,
+          : `habit-cash-page ${pageLift}ms cubic-bezier(.16,1,.3,1) ${group ? 88 + group * pageStagger : 0}ms backwards`,
       };
       return style;
     }
     const progress = groups[group];
     return {
-      opacity: progress,
-      transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [fromOpening ? 52 : 7, 0] }) }],
+      ...(Platform.OS !== 'ios' && { opacity: progress }),
+      transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [fromOpening ? 52 : index ? 32 : 11, 0] }) }],
     };
   };
 }

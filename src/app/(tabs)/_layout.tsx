@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePageEntrance } from '../../components/motion';
 import { useFeedback } from '../../components/feedback';
 import { Icon, useTheme } from '../../components/ui';
-import { GlassSurface } from '../../components/glass-surface';
+import { glassInk, glassWhite, GlassSurface } from '../../components/glass-surface';
 import { SwipePager, type TabController } from '../../components/swipe-pager';
 import { useStore } from '../../data/store';
 import { useCompetitive } from '../../data/competitive';
@@ -21,7 +21,7 @@ const tabs = [
 ] as const;
 
 function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { scrollX: Animated.Value; tabIndex: number }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
@@ -45,14 +45,14 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
     return () => { show.remove(); hide.remove(); };
   }, []);
   if (keyboard) return null;
-  return <Animated.View accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 32, boxShadow: isDark ? '0 8px 28px #00000055' : '0 8px 28px #1827411A' }, arrival(0)]}>
+  return <Animated.View accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 32, boxShadow: '0 8px 28px #00000026' }, arrival(0)]}>
     <GlassSurface interactive style={{ borderRadius: 32, padding: 6, flexDirection: 'row', gap: 2 }}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, borderRadius: 25, borderCurve: 'continuous', backgroundColor: isDark ? '#613B39' : '#FFE2D6', transform: [{ translateX: position }] }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, borderRadius: 25, borderCurve: 'continuous', backgroundColor: isDark ? '#FFFFFF26' : '#00000013', borderWidth: 1, borderColor: isDark ? '#FFFFFF35' : '#FFFFFFC0', transform: [{ translateX: position }] }} />
       {tabs.map(({ name, title, icon }) => {
         const route = state.routes.find(route => route.name === name);
         if (!route) return null;
         const selected = route.key === state.routes[state.index]?.key;
-        const tint = selected ? isDark ? '#FFB79F' : '#942E16' : colors.secondary;
+        const tint = isDark ? glassWhite : glassInk;
         const resultsReady = route.name === 'compete' ? ranked.unreadResultIds.length + Number(communityReady) : 0;
         const matchReady = route.name === 'compete' && !!ranked.unreadMatchId;
         const unread = resultsReady + Number(matchReady);
@@ -65,9 +65,9 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
             if (!selected) navigation.navigate(route.name, route.name === 'compete' ? undefined : route.params);
           }}
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 25, justifyContent: 'center', alignItems: 'center', opacity: pressed ? .75 : 1 })}>
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 25, justifyContent: 'center', alignItems: 'center', opacity: pressed ? .76 : 1, transform: [{ scale: pressed ? .94 : 1 }] })}>
           <Icon name={icon} color={tint} size={23} />
-          {unread > 0 && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, minWidth: 18, paddingHorizontal: 3, height: 18, borderRadius: 9, backgroundColor: colors.selected, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: colors.accent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text></View>}
+          {unread > 0 && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, minWidth: 18, paddingHorizontal: 3, height: 18, borderRadius: 9, backgroundColor: isDark ? glassWhite : glassInk, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: isDark ? glassInk : glassWhite, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text></View>}
         </Pressable>;
       })}
     </GlassSurface>
@@ -82,8 +82,7 @@ export default function TabLayout() {
   const { width } = useWindowDimensions();
   const tabIndex = Math.max(0, tabs.findIndex(tab => tab.name === state.routes[state.index]?.name));
   const [scrollX] = useState(() => new Animated.Value(tabIndex * width));
-  const { colors } = useTheme();
-  return <NavigationContent><View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: colors.background }}>
+  return <NavigationContent><View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: 'transparent' }}>
     <SwipePager tabIndex={tabIndex} width={width} scrollX={scrollX} />
     <GlassTabs {...controller} scrollX={scrollX} tabIndex={tabIndex} />
   </View></NavigationContent>;

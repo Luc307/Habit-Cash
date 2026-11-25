@@ -60,10 +60,9 @@ export default function Tracking() {
                 return <View key={row.date} accessible
                   accessibilityLabel={`${row.date}${current ? ': Today' : ''}${target ? ': Finish date' : ''}: ${status}`}
                   style={{
-                    flex: 1, aspectRatio: 1, borderRadius: 6, alignItems: 'center', justifyContent: 'center', gap: 1,
-                    backgroundColor: completed ? colors.selected : missed ? colors.surface : colors.empty,
-                    borderWidth: 1,
-                    borderColor: current ? colors.text : completed || target ? colors.mint : colors.divider,
+                    flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 1,
+                    borderBottomWidth: 1,
+                    borderBottomColor: current ? colors.text : colors.divider,
                   }}>
                   {target ? <>
                     <Icon name="Finish" size={11} color={colors.text} />

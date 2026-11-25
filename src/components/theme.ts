@@ -28,8 +28,8 @@ export const goalStrokeLayers = [
 ] as const;
 function createStyles(colors: ThemeColors) {
   const control = {
-    backgroundColor: colors.controlSurface, borderWidth: 1, borderColor: colors.controlBorder,
-    borderRadius: 16, borderCurve: 'continuous' as const, boxShadow: colors.controlShadow,
+    backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: '#FFFFFF75',
+    borderRadius: 999, borderCurve: 'continuous' as const, boxShadow: '0 2px 7px #00000020',
   };
   return StyleSheet.create({
     control,
@@ -41,15 +41,15 @@ function createStyles(colors: ThemeColors) {
     text: { color: colors.text, fontSize: 16, lineHeight: 25 },
     small: { color: colors.secondary, fontSize: 13, lineHeight: 20 },
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
-    tile: { padding: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, borderRadius: 16, gap: 12 },
-    input: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.divider, borderWidth: 1, padding: 16, fontSize: 17, minHeight: 56, borderRadius: 16 },
+    tile: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider, gap: 12 },
+    input: { color: colors.text, borderBottomColor: colors.divider, borderBottomWidth: 1, paddingVertical: 12, fontSize: 17, minHeight: 48 },
     button: { ...control, minHeight: 52, paddingHorizontal: 18, paddingVertical: 14, justifyContent: 'center', overflow: 'hidden' },
     buttonText: { color: colors.text, fontSize: 15, fontWeight: '600' },
     divider: { height: 1, backgroundColor: colors.divider, marginVertical: 10 },
   });
 }
-const darkTheme = { colors: darkColors, styles: createStyles(darkColors), isDark: true };
-const lightTheme = { colors: lightColors, styles: createStyles(lightColors), isDark: false };
+const darkTheme = { colors: darkColors, styles: createStyles(darkColors), isDark: true, isDocument: false };
+const lightTheme = { colors: lightColors, styles: createStyles(lightColors), isDark: false, isDocument: false };
 const documentColors: ThemeColors = {
   controlSurface: '#FFFFFF', controlBorder: '#A3A3A3', controlShadow: 'none',
   background: '#FFFFFF', surface: '#FFFFFF', text: '#171717', secondary: '#525252',
@@ -57,7 +57,7 @@ const documentColors: ThemeColors = {
   highlight: '#171717', danger: '#171717', dangerSurface: '#F5F5F5',
   goal: '#171717', goalGlow: '#D4D4D4', empty: '#F5F5F5', glass: '#FFFFFF', selected: '#E5E5E5',
 };
-const documentTheme = { colors: documentColors, styles: createStyles(documentColors), isDark: false };
+const documentTheme = { colors: documentColors, styles: createStyles(documentColors), isDark: false, isDocument: true };
 // Static exports keep generated share cards independent of the app appearance.
 export const { colors, styles } = darkTheme;
 const ThemeContext = createContext(darkTheme);

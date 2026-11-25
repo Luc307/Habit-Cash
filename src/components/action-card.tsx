@@ -172,7 +172,7 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat 
     {!flat && <CategoryIcon categoryId={categoryId ?? version.category} />}
     <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} accessibilityHint={dueBadge ?? undefined} accessibilityState={{ disabled: selectedDate !== today }} disabled={selectedDate !== today} onPress={() => { feedback('tap'); router.push({ pathname: '/editor', params: { id: item.id } }); }} style={({ pressed }) => ({
       flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: flat ? 0 : 8, paddingVertical: 4, borderRadius: 10,
-      backgroundColor: flat ? 'transparent' : isDark ? 'rgba(136,172,255,0.04)' : 'rgba(24,39,65,0.025)',
+      backgroundColor: 'transparent',
       flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? .65 : 1,
     })}>
       <View style={{ flex: 1, minWidth: 0, flexDirection: flat ? 'column' : 'row', alignItems: flat ? 'stretch' : 'center', gap: flat ? 1 : 12 }}>

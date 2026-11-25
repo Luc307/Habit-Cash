@@ -30,7 +30,7 @@ export function CompetitiveDevTools({ onSignIn }: { onSignIn: () => void }) {
       </>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flex: 1 }}>{!!(pending || rejected) && <Copy small>{pending} pending · {rejected} rejected</Copy>}</View>
-        <Button quiet label="Refresh and sync" disabled={disabled} style={{ minHeight: 44, paddingVertical: 8 }} textColor={colors.secondary} onPress={() => { void account.refresh(); }}><Text style={{ fontSize: 13, fontWeight: '400' }}>Sync now</Text></Button>
+        <Button quiet label="Refresh and sync" disabled={disabled} style={{ minHeight: 44, paddingVertical: 8 }} onPress={() => { void account.refresh(); }}><Text style={{ fontSize: 13, fontWeight: '400' }}>Sync now</Text></Button>
       </View>
       </>}
   </View>;

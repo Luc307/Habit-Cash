@@ -46,13 +46,13 @@ spacing:
 
 ## Overview
 
-A wave travels from left to right between the Night Ink header and the opaque reading surface. The wordmark sits at the upper left and Account at the upper right. Home leads with the live stock price above the stock chart.
+A single canvas joins the Night Ink header to the reading surface. Its wave travels left to right without resetting during navigation. The boundary follows the height of the active header and the scroll position. Returning to Home expands the dark chart area. Leaving Home brings the wave to the new header height while the next page rises. The wordmark sits at the upper left and Account at the upper right. Home leads with the live stock price above the stock chart.
 
 ## Colors
 
 Cream is the light workspace color. Dark appearance uses a navy workspace and cream text. Both appearances use Night Ink for the header, Cool Blue for its chart, and Persimmon to mark stock gains. Cobalt and pale blue identify actions. Gold identifies stock milestones. Warnings and losses use amber with clear labels. Overdue text uses the theme highlight. Category tiles keep muted tints in views that show category icons.
 
-The return opening uses a lighter blue (#5879A3) between the Night Ink waves and a pure white title (#FFFFFF).
+The return opening uses the same workspace and Night Ink as the app. The white title (#FFFFFF) uses a Night Ink edge for contrast on cream.
 
 Appearance follows the device. When the device appearance is unavailable, local time selects light from 07:00 to 18:59. The status bar uses light content above the Night Ink header. Safety and privacy and account deletion use white reading surfaces with near-black text.
 
@@ -68,11 +68,11 @@ Home uses a 141-point chart. Full detail charts use 58% of measured width, bound
 
 ## Elevation & Depth
 
-Glass belongs on floating navigation, date controls, and applicable buttons. Supported iOS uses native Liquid Glass through `GlassSurface`. Web and older iOS use blur. Android and Reduce Transparency use opaque surfaces. The navigation lens follows selection with a damped spring and uses a warm tint. Reduced motion settles selection immediately.
+The canvas is the background layer. Text, charts, and tables use the foreground directly, with aligned columns and thin dividers between groups. Interactive controls sit above the content. Use a shared neutral glass capsule, a subtle edge, a press response, and a neutral selection lens in both themes. Supported iOS uses the native clear Liquid Glass effect. The web uses a lightly translucent fallback. Android and Reduce Transparency use opaque neutral surfaces. Reduced motion settles selection immediately. The character layer is reserved.
 
 ## Shapes
 
-Use the same asymmetric seam for the shared header and opening scenes. Fields, tiles, and ordinary buttons use a 16-point radius. The navigation surface uses a 32-point radius and a soft shadow. Date arrows sit directly on the workspace with 44-point targets. Back and Account are circular. Fine separators divide the flat Home list.
+The divider is shared by the opening and the app. Fields use an underline and an inline label or error. Confirmations reveal text and actions within the current section. Buttons use capsules. Icon controls use circles with 44-point targets. Navigation uses one floating capsule and a sliding selection lens. Fine separators divide the flat Home list.
 
 
 ## Components
@@ -109,7 +109,7 @@ Ranked keeps the league emblem and rating in a progress ring. The league overvie
 
 ### Scenes and previews
 
-The first-use scene shows a check landing beside a rising chart. The practice check-in updates fictional stock. The return opening starts with dark waves at the top and bottom around a blue middle. The white “Safe Yourself!” title and waves rise before the Home sections enter in sequence. Routine page entrances use a short fade and rise. Reduced motion uses fades for the return opening and static page transitions.
+The first-use scene shows a check landing beside a rising chart. The practice check-in updates fictional stock. The return opening starts with moving dark waves at the top and bottom around the workspace. The two edges share a phase. The lower edge retreats while the upper edge settles into the Home boundary. The white “Safe Yourself!” title lifts out before the Home sections rise. Page entrances use a staggered rise while the background settles. Reduced motion fades the title and keeps the wave still.
 
 Perfect day shows a checkmark. The stock milestone scene displays the earned title and reward. Quit keeps the releasing links, objective name, and earned percentage. Personal progress scenes wait while Account or competition is open.
 

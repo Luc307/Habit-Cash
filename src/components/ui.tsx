@@ -1,5 +1,5 @@
 import { router, useIsFocused, usePathname, type Href } from 'expo-router';
-import { Children, isValidElement, useContext, useEffect, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { Children, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { ActivityIndicator, Animated, Image, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type ScrollView, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -8,18 +8,17 @@ import { useCompetitive } from '../data/competitive';
 import { useFeedback } from './feedback';
 
 import { useTheme } from './theme';
-import { GlassSurface } from './glass-surface';
-import { useAppForeground, usePageEntrance, useReducedMotion } from './motion';
-import { HomeWaveLayout, OpeningVisible } from './opening-context';
-import { coolBlue, nightInk } from './app-palette';
-import { homeWaveHeight, WaveSeam } from './wave-seam';
+import { glassInk, glassWhite, GlassSurface } from './glass-surface';
+import { usePageEntrance, useReducedMotion } from './motion';
+import { nightInk } from './app-palette';
+import { WaveLayout, waveHeight } from './wave-seam';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export { colors, styles, useTheme } from './theme';
 export function Copy({ children, small = false }: { children: ReactNode; small?: boolean }) { const { styles } = useTheme(); return <Text style={small ? styles.small : styles.text}>{children}</Text>; }
 export function Heading({ children }: { children: ReactNode }) { const { styles } = useTheme(); return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Divider({ tight = false }: { tight?: boolean }) { const { styles } = useTheme(); return <View style={[styles.divider, tight && { marginVertical: 0 }]} />; }
-export function Button({ children, onPress, selected, disabled, quiet = false, label, style, textColor }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; label?: string; style?: ViewStyle; textColor?: string }) { const { colors, styles, isDark } = useTheme();
+export function Button({ children, onPress, selected, disabled, quiet = false, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; label?: string; style?: ViewStyle }) { const { styles, isDark } = useTheme();
   const feedback = useFeedback();
   const reduced = useReducedMotion();
   const [pressed, setPressed] = useState(false);
@@ -37,29 +36,34 @@ export function Button({ children, onPress, selected, disabled, quiet = false, l
       overshootClamping: down, useNativeDriver: Platform.OS !== 'web',
     }).start();
   };
-  const glass = !quiet && !style?.backgroundColor && !(selected && !isDark);
-  return <AnimatedPressable accessibilityRole="button" accessibilityLabel={label} aria-pressed={selected} accessibilityState={{ disabled: !!disabled, ...(selected !== undefined ? { selected } : {}) }} disabled={disabled}
+  return <AnimatedPressable accessibilityRole="button" accessibilityLabel={label} aria-pressed={selected}
+    accessibilityState={{ disabled: !!disabled, ...(selected !== undefined ? { selected } : {}) }} disabled={disabled}
     onPressIn={() => press(true)} onPressOut={() => press(false)} onPress={() => { feedback('tap'); onPress(); }}
-    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12 }, style,
-      {
-        backgroundColor: style?.backgroundColor ?? (selected ? colors.selected : glass ? 'transparent' : colors.controlSurface),
-        borderWidth: 1,
-        borderColor: colors.controlBorder,
-        boxShadow: pressed ? isDark ? '0 1px 2px #00000026' : '0 1px 2px #1827410D' : colors.controlShadow,
-        opacity: disabled ? .45 : 1,
-      },
-      { transform: [
-        { scale: pressure.interpolate({ inputRange: [0, 1], outputRange: [1, .98] }) },
-        { translateY: pressure.interpolate({ inputRange: [0, 1], outputRange: [0, !isDark && !quiet ? 1 : 0] }) },
-      ] },
-    ]}>
-    {glass && <View pointerEvents="none" style={StyleSheet.absoluteFill}><GlassSurface interactive selected={selected} style={{ flex: 1, borderRadius: 15, borderWidth: 0 }} /></View>}
-    <Text style={[styles.buttonText, { zIndex: 1, opacity: pressed ? .75 : 1 }, selected && { color: isDark ? colors.mint : colors.text }, textColor ? { color: textColor } : undefined]}>{children}</Text>
+    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12 }, style, {
+      backgroundColor: 'transparent', borderWidth: 0, boxShadow: 'none', borderRadius: 999, overflow: 'visible',
+      opacity: disabled ? .45 : 1,
+      transform: [{ scale: pressure.interpolate({ inputRange: [0, 1], outputRange: [1, .965] }) }],
+    }]}>
+    <GlassSurface interactive selected={selected || pressed} style={StyleSheet.absoluteFill} />
+    <Text style={[styles.buttonText, { color: isDark ? glassWhite : glassInk, textAlign: 'center' }, selected && { fontWeight: '800' }]}>{children}</Text>
   </AnimatedPressable>;
 }
 export function FieldError({ children }: { children?: string }) {
   const { colors, styles } = useTheme();
-  return children ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.text, { color: colors.highlight, fontWeight: '700', borderLeftWidth: 3, borderLeftColor: colors.highlight, paddingLeft: 10 }]}>{children}</Text> : null;
+  return children ? <InlineMessage text={children} style={[styles.small, { color: colors.highlight }]} /> : null;
+}
+
+function InlineMessage({ text, style }: { text: string; style: TextStyle[] }) {
+  const reduced = useReducedMotion();
+  const [opacity] = useState(() => new Animated.Value(reduced ? 1 : 0));
+  useEffect(() => {
+    const reveal = Animated.timing(opacity, {
+      toValue: 1, duration: reduced ? 0 : 170, useNativeDriver: Platform.OS !== 'web', isInteraction: false,
+    });
+    reveal.start();
+    return () => reveal.stop();
+  }, [opacity, reduced]);
+  return <Animated.Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[...style, { opacity }]}>{text}</Animated.Text>;
 }
 export function Field({ label, labelStyle, error, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle; error?: string }) { const { colors, styles } = useTheme(); return <View style={{ gap: 8 }}><Text style={[styles.text, labelStyle]}>{label}</Text><FieldError>{error}</FieldError><TextInput accessibilityLabel={label} aria-invalid={!!error || undefined} placeholderTextColor={colors.secondary} selectionColor={colors.mint} style={styles.input} {...props} /></View>; }
 type ScreenProps = {
@@ -81,13 +85,16 @@ export function Screen({
   children, title, back = false, backFallback = '/', fill = false, showAccount = true, scrollEnabled = true,
   scrollRef, hero, overlay, onWorkspaceLayout, workspaceSpacing,
 }: ScreenProps) {
-  const { colors, styles } = useTheme();
+  const { colors, styles, isDocument } = useTheme();
   const { bottom, top } = useSafeAreaInsets();
   const { state, error, busy, retry, clearError } = useStore();
   const focused = useIsFocused();
-  const opening = useContext(OpeningVisible);
-  const reportHomeWave = useContext(HomeWaveLayout);
-  const foreground = useAppForeground();
+  const reportWave = useContext(WaveLayout);
+  const headerHeight = useRef(0);
+  const offset = useRef(0);
+  useLayoutEffect(() => {
+    if (focused && headerHeight.current > 0) reportWave?.(top + headerHeight.current - offset.current, true);
+  }, [focused, reportWave, top]);
   const account = useCompetitive();
   const accountPage = usePathname() === '/account';
   const needsAttention = account.conflict || (!!state?.cloud && (!account.signedIn || account.offline || !!account.error));
@@ -106,26 +113,37 @@ export function Screen({
     if (isValidElement(child) && [Button, Copy, Heading, Empty].some(type => type === child.type)) {
       return <Animated.View key={child.key} style={arrival(stage++)}>{child}</Animated.View>;
     }
+    if (isValidElement(child) && !fill) {
+      return <Animated.View key={child.key} style={arrival(stage++)}>{child}</Animated.View>;
+    }
     return child;
   });
   const control: ViewStyle = {
     width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 22, borderWidth: 1, borderColor: '#6F809E', backgroundColor: '#233054',
+    borderRadius: 22,
   };
 
-  return <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: nightInk }]}>
-    <View style={styles.screen}>
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: reportWave ? 'transparent' : nightInk }}>
+    <View style={{ flex: 1 }}>
       <Animated.ScrollView ref={scrollRef} style={{ flex: 1, minHeight: 0 }} scrollEnabled={scrollEnabled}
+        scrollEventThrottle={16} onScroll={event => {
+          offset.current = Math.max(0, event.nativeEvent.contentOffset.y);
+          if (focused && headerHeight.current > 0) reportWave?.(top + headerHeight.current - offset.current, false);
+        }}
         nestedScrollEnabled showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={fill && { flexGrow: 1 }}>
-        <View style={{ backgroundColor: nightInk }}
-          onLayout={hero && reportHomeWave ? event => reportHomeWave(top + event.nativeEvent.layout.height) : undefined}>
+        automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={(fill || isDocument) && { flexGrow: 1 }}>
+        <View style={{ backgroundColor: reportWave ? 'transparent' : nightInk }}
+          onLayout={({ nativeEvent: { layout } }) => {
+            headerHeight.current = layout.height;
+            if (focused && layout.height > 0) reportWave?.(top + layout.height - offset.current, true);
+          }}>
           <Animated.View style={[styles.content, { paddingHorizontal: gutter, paddingTop: 14, paddingBottom: hero ? 5 : 12, gap: 11 }, arrival(0)]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 }}>
               {back && <Pressable accessibilityRole="button" accessibilityLabel="Go back"
                 onPress={() => router.canGoBack() ? router.back() : router.replace(backFallback)}
                 style={({ pressed }) => [control, { opacity: pressed ? .7 : 1 }]}>
-                <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" color={coolBlue} size={20} /></View>
+                <GlassSurface interactive onDark style={StyleSheet.absoluteFill} />
+                <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" color={glassWhite} size={20} /></View>
               </Pressable>}
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <Text style={{ color: '#FFF9F1', fontSize: 17, fontWeight: '800', flexShrink: 1 }}>Habit Cash</Text>
@@ -133,8 +151,9 @@ export function Screen({
               {showAccount && <Pressable accessibilityRole="button" accessibilityLabel={accountPage ? 'Account' : needsAttention ? 'Account needs your attention' : 'Open your account'}
                 accessibilityState={accountPage ? { selected: true } : undefined}
                 onPress={() => router.navigate('/account')} style={({ pressed }) => [control, { opacity: pressed ? .7 : 1 }]}>
-                {profile ? <Image source={{ uri: profile }} style={{ width: 42, height: 42, borderRadius: 21 }} /> : <Icon name="Account" color={coolBlue} />}
-                {needsAttention && <View pointerEvents="none" style={{ position: 'absolute', right: -2, top: -2, width: 17, height: 17, borderRadius: 9, backgroundColor: coolBlue, borderWidth: 2, borderColor: nightInk, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: nightInk, fontSize: 10, fontWeight: '800' }}>!</Text></View>}
+                <GlassSurface interactive onDark style={StyleSheet.absoluteFill} />
+                {profile ? <Image source={{ uri: profile }} style={{ width: 42, height: 42, borderRadius: 21 }} /> : <Icon name="Account" color={glassWhite} />}
+                {needsAttention && <View pointerEvents="none" style={{ position: 'absolute', right: -2, top: -2, width: 17, height: 17, borderRadius: 9, backgroundColor: glassWhite, borderWidth: 2, borderColor: nightInk, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: nightInk, fontSize: 10, fontWeight: '800' }}>!</Text></View>}
               </Pressable>}
             </View>
             {title && <Text accessibilityRole="header" style={[styles.title, {
@@ -144,7 +163,8 @@ export function Screen({
             {hero}
           </Animated.View>
         </View>
-        <WaveSeam height={hero ? homeWaveHeight : 32} active={focused && foreground && !opening} />
+        <View pointerEvents="none" style={{ height: waveHeight }} />
+        <View style={{ flexGrow: fill || isDocument ? 1 : undefined, backgroundColor: !reportWave || isDocument ? colors.background : undefined }}>
         <View onLayout={onWorkspaceLayout} style={[styles.content, {
           flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: workspaceSpacing ?? (hero ? 28 : 22),
           gap: workspaceSpacing ?? (hero ? 22 : 28),
@@ -154,14 +174,27 @@ export function Screen({
           {!state ? <View style={{ gap: 15 }}><ActivityIndicator color={colors.mint} /><Copy>Opening your data…</Copy></View> : sections}
           {busy && <Text accessibilityLiveRegion="polite" style={styles.small}>Saving…</Text>}
         </View>
+        </View>
       </Animated.ScrollView>
       {overlay}
     </View>
   </SafeAreaView>;
 }
 export function Empty({ title, children }: { title: string; children: ReactNode }) { const { styles } = useTheme(); return <View style={{ gap: 10, paddingVertical: 22 }}><Text style={styles.subheading}>{title}</Text><Copy>{children}</Copy></View>; }
-export function Confirm({ title, children, action, onCancel, onConfirm }: { title: string; children: ReactNode; action: string; onCancel: () => void; onConfirm: () => void }) { const { colors, styles } = useTheme();
-  return <View accessibilityViewIsModal style={[styles.tile, { borderColor: colors.mint }]}><Heading>{title}</Heading><Copy>{children}</Copy><Button onPress={onConfirm}>{action}</Button><Button quiet onPress={onCancel}>Cancel</Button></View>;
+export function Confirm({ title, children, action, onCancel, onConfirm }: { title: string; children: ReactNode; action: string; onCancel: () => void; onConfirm: () => void }) {
+  const { styles } = useTheme();
+  const reduced = useReducedMotion();
+  const [reveal] = useState(() => new Animated.Value(reduced ? 1 : 0));
+  useEffect(() => {
+    if (reduced) { reveal.setValue(1); return; }
+    const animation = Animated.timing(reveal, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web', isInteraction: false });
+    animation.start();
+    return () => animation.stop();
+  }, [reduced, reveal]);
+  return <View style={{ gap: 10 }}>
+    <Animated.View style={{ opacity: reveal, gap: 6 }}><Heading>{title}</Heading><Copy>{children}</Copy></Animated.View>
+    <View style={styles.row}><Button onPress={onConfirm}>{action}</Button><Button quiet onPress={onCancel}>Cancel</Button></View>
+  </View>;
 }
 export function Icon({ name, color: suppliedColor, size = 22 }: { name: string; color?: string; size?: number }) { const { colors } = useTheme(); const color = suppliedColor ?? colors.text;
   const paths: Record<string, string> = { Close: 'M6 6L18 18M18 6L6 18', Image: 'M3 3H21V21H3ZM3 16L9 10L15 16L18 13L21 16M17 7H17.01', Camera: 'M3 7H7L9 4H15L17 7H21V21H3ZM16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13', Flag: 'M5 22V3M5 4C9 1 13 7 19 3V14C13 18 9 11 5 15', Lock: 'M7 10V7A5 5 0 0 1 17 7V10M5 10H19V21H5ZM12 14V17', Sun: 'M12 3V1M12 23V21M3 12H1M23 12H21M5.6 5.6L4.2 4.2M19.8 19.8L18.4 18.4M5.6 18.4L4.2 19.8M19.8 4.2L18.4 5.6M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12', Moon: 'M21 13A9 9 0 1 1 11 3A7 7 0 0 0 21 13', Finish: 'M5 22V3M5 4C9 1 13 7 19 3V14C13 18 9 11 5 15', Edit: 'M16 3L21 8M4 20L9 19L21 7L17 3L5 15ZM4 20L5 15L9 19', Account: 'M20 21V19C20 15 16 14 12 14C8 14 4 15 4 19V21M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7', Check: 'M5 12L10 17L20 7', Biceps: 'M7 14L5 9L7 3H12L13 6L10 7L9 10C12 8 15 9 16 12C19 11 21 13 21 16C21 20 15 22 10 21L3 18L2 13L5 11', Lamp: 'M9 18H15M10 22H14M8 14C3 9 6 2 12 2C18 2 21 9 16 14L15 17H9ZM12 12V17', Book: 'M12 5C9 3 5 3 2 4V20C6 19 9 19 12 21C15 19 18 19 22 20V4C18 3 15 3 12 5ZM12 5V21', Shield: 'M12 2L21 6V12C21 17 17 20 12 22C7 20 3 17 3 12V6Z', Chevron: 'M9 5L16 12L9 19', Plan: 'M4 6H20V21H4ZM4 10H20M8 3V8M16 3V8', Goals: 'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 12H12.02', Home: 'M3 10L12 3L21 10V21H15V14H9V21H3Z', Habits: 'M3 3H9V9H3ZM15 3H21V9H15ZM3 15H9V21H3ZM15 15H21V21H15Z', Tracking: 'M3 3V21H22M6 16L11 11L15 13L21 5', Community: 'M4 20V18C4 14 14 14 14 18V20M18 20V18C18 15 21 15 22 18V20M13 7A4 4 0 1 1 5 7A4 4 0 0 1 13 7M21 9A3 3 0 1 1 15 9A3 3 0 0 1 21 9', Competitive: 'M7 3H17V12L12 16L7 12ZM7 5H3V10L7 12M17 5H21V10L17 12M12 16V21M8 21H16' };

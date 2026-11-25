@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useTheme } from './theme';
 
@@ -13,15 +12,23 @@ function subscribeTransparency(listener: () => void) {
 }
 const browserTransparency = () => Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia(reducedTransparencyQuery).matches;
 const defaultTransparency = () => false;
-
 const supportsGlass = Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+const lens: ViewStyle & { backdropFilter: string } = { backdropFilter: 'blur(6px) saturate(1.12)' };
 
-export function GlassSurface({ children, style, interactive = false, selected = false }: { children?: ReactNode; style?: StyleProp<ViewStyle>; interactive?: boolean; selected?: boolean }) {
-  const { colors, isDark } = useTheme();
+export const glassInk = '#17212C';
+export const glassWhite = '#FFFFFF';
+export const glassRim = 'rgba(255,255,255,0.5)';
+
+export function GlassSurface({ children, style, interactive = false, selected = false, onDark = false }: {
+  children?: ReactNode; style?: StyleProp<ViewStyle>; interactive?: boolean; selected?: boolean; onDark?: boolean;
+}) {
+  const { isDark } = useTheme();
   const [nativeReduced, setReduced] = useState(Platform.OS === 'ios');
   const webReduced = useSyncExternalStore(subscribeTransparency, browserTransparency, defaultTransparency);
   const reduced = Platform.OS === 'web' ? webReduced : nativeReduced;
-  const radius = StyleSheet.flatten(style)?.borderRadius ?? 28;
+  const radius = StyleSheet.flatten(style)?.borderRadius ?? 999;
+  const dark = onDark || isDark;
+  const native = !reduced && supportsGlass;
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
@@ -34,18 +41,20 @@ export function GlassSurface({ children, style, interactive = false, selected = 
     return () => { active = false; subscription.remove(); };
   }, []);
 
-  const native = !reduced && supportsGlass;
-  const blur = !reduced && !native && !selected && Platform.OS !== 'android';
-  const scheme = isDark ? 'dark' : 'light';
-  return <View style={[{
-    borderRadius: radius, borderCurve: 'continuous', borderWidth: 1,
-    borderColor: colors.controlBorder, overflow: 'hidden',
-    backgroundColor: native ? 'transparent' : selected ? colors.selected : blur ? isDark ? 'rgba(16,26,45,0.46)' : 'rgba(255,251,243,0.38)' : colors.surface,
-  }, style]}>
-    {native && <GlassView pointerEvents="none" isInteractive={interactive} colorScheme={scheme}
-      tintColor={selected ? colors.selected : undefined}
-      style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'continuous' }]} />}
-    {blur && <BlurView pointerEvents="none" tint={scheme} intensity={65} style={StyleSheet.absoluteFill} />}
+  const opaque = reduced || Platform.OS === 'android';
+  return <View style={[{ borderRadius: radius, borderCurve: 'continuous' }, style]}>
+    {native ? <GlassView glassEffectStyle="clear" isInteractive={interactive} colorScheme={dark ? 'dark' : 'light'}
+      style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'continuous' }]} />
+      : <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+        borderRadius: radius, borderCurve: 'continuous', borderWidth: 1, borderColor: glassRim,
+        borderBottomColor: 'rgba(120,120,120,0.3)',
+        backgroundColor: opaque ? dark ? '#303030' : '#F5F5F5' : 'rgba(255,255,255,0.15)',
+        boxShadow: 'inset 0 1px 1px #FFFFFF52, 0 2px 8px #00000020',
+      }, Platform.OS === 'web' && !reduced && lens]} />}
+    {selected && <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+      borderRadius: radius, backgroundColor: dark ? '#FFFFFF23' : '#10101013',
+      borderWidth: 1, borderColor: dark ? '#FFFFFF38' : '#00000018',
+    }]} />}
     {children}
   </View>;
 }

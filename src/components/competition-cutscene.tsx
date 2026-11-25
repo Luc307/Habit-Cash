@@ -119,7 +119,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(1500)]}>{children}</Animated.View>
       </ScrollView>
       <View style={[scene.footer, { backgroundColor: colors.background }]}>
-        <Button disabled={leaving} onPress={finish} style={{ backgroundColor: colors.accent, alignItems: 'center' }} textColor={colors.background}>Exit</Button>
+        <Button disabled={leaving} onPress={finish} style={{ backgroundColor: colors.accent, alignItems: 'center' }}>Exit</Button>
       </View>
     </SafeAreaView>
   </Animated.View>;

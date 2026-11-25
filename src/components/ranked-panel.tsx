@@ -199,7 +199,7 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
       </View> : null}
-      <Button disabled={disabled || !!testSnapshot} textColor={colors.background} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!snapshot.queue && { minHeight: 78 }) }} onPress={() => {
+      <Button disabled={disabled || !!testSnapshot} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!snapshot.queue && { minHeight: 78 }) }} onPress={() => {
         if (!snapshot.queue) void ranked.enableNotifications();
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
       }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
@@ -288,7 +288,7 @@ function EvidenceComposer({ title, photo, busy, disabled, error, code, onClose, 
               <Image accessibilityLabel="Your evidence preview" source={{ uri: photo }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 12, backgroundColor: colors.background }} />
               <Text style={[styles.small, { textAlign: 'center' }]}>Tap photo to change</Text>
             </Pressable>
-            <Button disabled={disabled} style={{ backgroundColor: colors.accent, alignItems: 'center' }} textColor={colors.background} onPress={onUpload}>{busy ? 'Uploading…' : 'Upload evidence'}</Button>
+            <Button disabled={disabled} style={{ backgroundColor: colors.accent, alignItems: 'center' }} onPress={onUpload}>{busy ? 'Uploading…' : 'Upload evidence'}</Button>
           </> : <View style={{ flexDirection: 'row', gap: 12 }}>
             {[{ camera: true, name: 'Camera', label: 'Take photo' }, { camera: false, name: 'Image', label: 'Photo library' }].map(option => <Pressable key={option.name} accessibilityRole="button" accessibilityLabel={option.label} disabled={disabled} onPress={() => onCapture(option.camera)} style={({ pressed }) => [styles.control, { flex: 1, minHeight: 100, borderRadius: 16, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 10, opacity: disabled ? .4 : pressed ? .65 : 1 }]}><Icon name={option.name} color={colors.accent} size={26} /><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
           </View>}

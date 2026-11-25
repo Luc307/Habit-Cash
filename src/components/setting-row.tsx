@@ -17,7 +17,6 @@ export function SettingRow({ label, description, children }: { label: string; de
 }
 
 export function SettingSwitch(props: ComponentProps<typeof Switch>) {
-  const { colors, isDark } = useTheme();
-  return <Switch {...props} trackColor={{ false: colors.controlBorder, true: colors.accent }}
-    ios_backgroundColor={colors.controlBorder} thumbColor={props.value && isDark ? colors.background : '#FFFFFF'} />;
+  return <Switch {...props} trackColor={{ false: '#777777', true: '#303030' }}
+    ios_backgroundColor="#777777" thumbColor="#FFFFFF" />;
 }

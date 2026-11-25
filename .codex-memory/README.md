@@ -34,7 +34,7 @@ After first-use onboarding, a return after more than three minutes away plays â€
 
 On web, 5 previews the return opening without changing saved intro state. The first-use introduction has its own preview route.
 
-The return opening lifts both waves before Home enters with staggered rising sections. Routine page transitions are brief. Reduced motion uses a fade for the opening and a static divider.
+The return opening and route transitions share one wave canvas and phase. Home and the other routes use their measured header heights and scroll offsets. Reduced motion keeps the wave still. Use neutral glass only for controls. Tables and inline feedback sit on the workspace.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
 

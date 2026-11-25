@@ -19,7 +19,7 @@ export function StockMilestones({ earned, value, title }: { earned: typeof GOALS
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} aria-expanded={expanded} onPress={() => {
       feedback('tap');
       setExpanded(open => !open);
-    }} style={({ pressed }) => [styles.control, layout.disclosure, pressed && { backgroundColor: colors.selected }]}>
+    }} style={({ pressed }) => [styles.control, layout.disclosure, pressed && { backgroundColor: '#FFFFFF26' }]}>
       <Icon name={next ? 'Flag' : 'Check'} color={colors.goal} size={22} />
       <View style={layout.grow}>
         <Text style={styles.buttonText}>{next ? `Next · ${next.title}` : 'All milestones earned'}</Text>

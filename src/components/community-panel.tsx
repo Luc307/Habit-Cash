@@ -78,16 +78,16 @@ export function CommunityPanel({ community }: { community: Community }) {
     })}</View>
     {community.status === 'finished' && snapshot && <Copy>{competitionImpact(community, snapshot.user.id, snapshot.effects).title}</Copy>}
     {current && (lobby || active) && <View style={panelStyles.actions}>
-      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} textColor={colors.background} style={{ ...panelStyles.action, backgroundColor: community.testing ? colors.highlight : colors.mint }} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
+      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} style={{ ...panelStyles.action, backgroundColor: community.testing ? colors.highlight : colors.mint }} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
 
       <View style={{ flex: 1, gap: 8 }}>
         {confirm === 'leave' ? <>
           <Text accessibilityLiveRegion="polite" style={styles.small}>{community.testing ? 'Leave this test community? Your saved stock stays unchanged.' : active ? 'Leave? Your stock loses 10%.' : creator ? 'Leave and close this lobby?' : 'Leave this community?'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}>
             <Button quiet disabled={account.busy || saving} style={{ flex: 1, alignItems: 'center' }} onPress={() => setConfirm(null)}>Cancel</Button>
-            <Button disabled={disabled} textColor={colors.danger} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => { void perform('/leave'); }}>Leave</Button>
+            <Button disabled={disabled} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => { void perform('/leave'); }}>Leave</Button>
           </View>
-        </> : <Button quiet disabled={disabled} textColor={colors.danger} style={panelStyles.action} onPress={() => setConfirm('leave')}>Leave community</Button>}
+        </> : <Button quiet disabled={disabled} style={panelStyles.action} onPress={() => setConfirm('leave')}>Leave community</Button>}
       </View>
     </View>}
     {current && snapshot?.linkedRun && run && run.id !== snapshot.linkedRun && !(binding?.localRun === run.id && binding.serverRun === snapshot.linkedRun) && <Button quiet disabled={disabled} onPress={() => setConfirm('attach')}>Use account progress on this device</Button>}

@@ -4,6 +4,7 @@ import { AccessibilityInfo, Platform, Pressable, Text, View, type ScrollView } f
 import { Button, Copy, Icon, Screen, useTheme } from '../../components/ui';
 import { ActionCard } from '../../components/action-card';
 import { HomeStock, type CheckInCue } from '../../components/home-stock';
+import { GlassSurface } from '../../components/glass-surface';
 import { useAppForeground } from '../../components/motion';
 import { MissedHabitReturnDay, OpeningVisible } from '../../components/session-intro';
 import { CelebrationVisible } from '../../components/opening-context';
@@ -93,13 +94,14 @@ export default function Home() {
       active={active} cue={cue?.date === date ? cue : null} onOpen={() => router.push('/stock')} />}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.heading, { flex: 1, marginTop: 0, fontSize: 25 }]}>{date === today ? 'Today' : date}</Text>
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
         {([-1, 1] as const).map(step => <Pressable key={step} accessibilityRole="button" accessibilityLabel={step < 0 ? 'Previous day' : 'Next day'}
           style={({ pressed }) => ({
             width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22,
-            backgroundColor: pressed ? colors.selected : 'transparent',
+            opacity: pressed ? .78 : 1,
           })}
           onPress={() => moveDay(step)}>
+          <GlassSurface interactive style={{ position: 'absolute', inset: 0 }} />
           <View style={{ transform: [{ rotate: step < 0 ? '180deg' : '0deg' }] }}><Icon name="Chevron" color={colors.secondary} size={18} /></View>
         </Pressable>)}
       </View>

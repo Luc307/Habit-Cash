@@ -57,8 +57,8 @@ export function Communities({ switcher, back }: { switcher: ReactNode; back?: bo
       {account.error ? <Text accessibilityRole="alert" numberOfLines={2} style={styles.small}>{account.error}</Text> : null}
       {results}
       {rejected && <Button quiet style={{ alignItems: 'center' }} onPress={() => setDialog('notice')}>Review sync notice</Button>}
-      {!account.signedIn ? <Button style={primary} textColor={colors.background} onPress={() => router.push('/account')}>Sign in to join</Button> : <>
-        <Button disabled={!account.ready || account.busy} style={primary} textColor={colors.background} onPress={() => open('create')}>Create community</Button>
+      {!account.signedIn ? <Button style={primary} onPress={() => router.push('/account')}>Sign in to join</Button> : <>
+        <Button disabled={!account.ready || account.busy} style={primary} onPress={() => open('create')}>Create community</Button>
         <Button disabled={!account.ready || account.busy} style={{ alignItems: 'center' }} onPress={() => open('join')}>Join with code</Button>
       </>}
     </CompetitionTab>}
