@@ -5,6 +5,7 @@ import { Icon } from './ui';
 import { useReducedMotion } from './motion';
 import { coolBlue, nightInk } from './app-palette';
 import { AnimatedSvgPath } from './decorative-svg-props';
+import { Tick } from './tick';
 const line = 'M4 134H92C147 134 161 125 195 99S247 83 283 52S326 28 388 10';
 const blue = coolBlue, mint = coolBlue;
 
@@ -28,6 +29,7 @@ export function FirstUseCutscene({ playing, onDone }: { playing: boolean; onDone
 
   const phase = (inputRange: number[], outputRange: number[]) => progress.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
   const rise = phase([.37, .75], [420, 0]);
+  const chartWidth = Math.min(width - 48, 690);
   const fontSize = Math.min(92, (width - 48) * .145, height * .14);
   const title = { fontSize, lineHeight: fontSize * 1.01, letterSpacing: -fontSize * .035 };
   return <Animated.View testID="first-use-cutscene" accessible accessibilityLabel="Do one thing. Check it off. Watch your fictional stock grow." style={[styles.canvas, { opacity: phase([.90, 1], [1, 0]) }]}>
@@ -44,6 +46,14 @@ export function FirstUseCutscene({ playing, onDone }: { playing: boolean; onDone
           <AnimatedSvgPath d={line} fill="none" stroke={mint} strokeWidth="5" strokeLinecap="round" strokeDasharray={[420, 420]} strokeDashoffset={reduced ? 0 : rise} />
         </Svg>
         {!reduced && <Animated.View style={[styles.check, { opacity: phase([.16, .29, .39, .47], [0, 1, 1, 0]), transform: [{ scale: phase([.19, .34, .42], [.72, 1.08, 1]) }] }]}><Icon name="Check" size={23} color={nightInk} /></Animated.View>}
+        <Animated.View pointerEvents="none" aria-hidden style={{ position: 'absolute', left: -19, top: -37,
+          opacity: reduced ? 1 : phase([.34, .44], [0, 1]),
+          transform: [
+            { translateX: reduced ? chartWidth * .96 : phase([.34, .46, .54, .63, .7, .78], [.09, .23, .48, .72, .86, .96].map(x => x * chartWidth)) },
+            { translateY: reduced ? 16 : phase([.34, .46, .54, .63, .7, .78], [134, 134, 99, 52, 28, 16]) },
+            { rotate: reduced ? '0deg' : progress.interpolate({ inputRange: [.39, .52, .72, .82], outputRange: ['0deg', '-13deg', '-18deg', '0deg'], extrapolate: 'clamp' }) },
+          ],
+        }}><Tick size={48} face="delight" /></Animated.View>
       </View>
       <Animated.Text style={[styles.copy, { opacity: reduced ? 1 : phase([.48, .65], [0, 1]) }]}>Check it off. Your fictional stock rises.</Animated.Text>
     </View>

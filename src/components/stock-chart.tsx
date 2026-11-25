@@ -31,7 +31,7 @@ export function StockChart({ showMilestones = false }: { showMilestones?: boolea
       onZeroChange={zero => { setPreset(p => ({ ...p, zero, scale: p.scale + 1 })); setMatches(m => ({ ...m, scale: true })); }} />
     {run && <Chart key={run.id} explorable resetTime={preset.time} resetScale={preset.scale}
       onViewportMatchChange={updateMatches} history={chartPoints(state, run, now, Infinity)} accent={colors.accent} points={chartPoints(state, run, now, preset.days)}
-      zero={preset.zero} zone={run.zone} selectable={inspect} nowLabel goals={nextGoal ? [nextGoal] : []} goalLabels={false} />}
+      zero={preset.zero} zone={run.zone} selectable={inspect} tickInspect nowLabel goals={nextGoal ? [nextGoal] : []} goalLabels={false} />}
     {showMilestones && <StockMilestones earned={earned} value={stockRun ? results[stockRun.id].value : 0} title={state.title} />}
   </View>;
 }

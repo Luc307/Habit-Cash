@@ -1,9 +1,12 @@
+import { router } from 'expo-router';
 import { Text, View } from 'react-native';
-import { Copy, Icon, Divider, Heading, Screen, useTheme } from '../../components/ui';
+import { Button, Copy, Icon, Divider, Heading, Screen, useTheme } from '../../components/ui';
 import { Radar } from '../../components/charts';
 import { StockChart } from '../../components/stock-chart';
 import { useStore } from '../../data/store';
 import { boundaryFor, activityStreak, attributes, completionRows, dateAt, quitFinishDate } from '../../domain/model';
+import { tickWeeklyProgress } from '../../domain/tick-progress';
+import { Tick } from '../../components/tick';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const progressDate = (date: string) => dateLabel.format(new Date(`${date}T12:00:00Z`));
@@ -14,6 +17,7 @@ export default function Tracking() {
   if (!state) return <Screen title="Progress" workspaceSpacing={30} />;
   const today = dateAt(now, state.zone, boundaryFor(state)), habits = state.items.filter(i => i.kind !== 'task' && !i.deleted && !i.versions.at(-1)!.archived);
   const dayStreak = activityStreak(state, today);
+  const insight = tickWeeklyProgress(state, today);
   return <Screen title="Progress" workspaceSpacing={30}>
     <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 13 }}>
       <Text style={{ fontSize: 58, color: colors.text, fontWeight: '800', letterSpacing: -1.8, fontVariant: ['tabular-nums'] }}>{dayStreak}</Text>
@@ -24,6 +28,15 @@ export default function Tracking() {
     </View>
     <Divider tight /><View style={{ gap: 10 }}><Heading>Attributes</Heading><Radar counts={attributes(state, today)} /></View>
     <Divider tight /><View style={{ gap: 20 }}><Heading>Daily progress</Heading>
+    {insight && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Tick face="focus" size={39} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Copy>You logged {insight.completed} of {insight.dates.length} planned check-ins for {insight.item.title} in the last seven days.</Copy>
+        <Copy small>{insight.dates.map(progressDate).join(' · ')}</Copy>
+        <Button quiet style={{ alignSelf: 'flex-start' }} label={`Edit ${insight.item.title}`}
+          onPress={() => router.push({ pathname: '/editor', params: { id: insight.item.id } })}>Edit habit</Button>
+      </View>
+    </View>}
     {habits.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Icon name="Check" size={13} color={colors.secondary} /><Copy small>Completed</Copy></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[styles.small, { color: colors.secondary }]}>–</Text><Copy small>Missed</Copy></View>

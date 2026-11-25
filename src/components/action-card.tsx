@@ -86,7 +86,7 @@ const checkStyles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });
 
-export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat = false }: { item: Item; categoryId?: string; date?: string; onComplete?: () => Promise<boolean>; dueBadge?: 'Overdue' | null; flat?: boolean }) {
+export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat = false, checkRef }: { item: Item; categoryId?: string; date?: string; onComplete?: () => Promise<boolean>; dueBadge?: 'Overdue' | null; flat?: boolean; checkRef?: (view: View | null) => void }) {
   const { state, now, busy, act } = useStore();
   const { colors, styles, isDark } = useTheme();
   const feedback = useFeedback();
@@ -186,7 +186,7 @@ export function ActionCard({ item, categoryId, date, onComplete, dueBadge, flat 
       </View>
     <Animated.Text ref={amountLabel} accessibilityLabel={`${relapse ? 'Relapse penalty' : 'Reward'}: ${amount + bonus} percent`} style={[{ color: relapse ? colors.danger : flat ? colors.secondary : ink, fontSize: flat ? 14 : 16, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 }, !web && !reduced && !relapse && { transform: [{ translateY: rewardMotion.lift }, { scale: rewardMotion.rewardScale }] }]}>{relapse ? '−' : '+'}{Number((amount + bonus).toFixed(2))}%</Animated.Text>
     </Pressable>
-    <Pressable accessibilityRole="checkbox" accessibilityLabel={`${relapse ? checked ? 'Undo relapse for' : 'Record relapse for' : checked ? 'Undo completion of' : 'Complete'} ${item.title}`} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle} style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: locked ? .45 : pressed ? .82 : 1 })}>
+    <Pressable ref={checkRef} collapsable={checkRef ? false : undefined} accessibilityRole="checkbox" accessibilityLabel={`${relapse ? checked ? 'Undo relapse for' : 'Record relapse for' : checked ? 'Undo completion of' : 'Complete'} ${item.title}`} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle} style={({ pressed }) => ({ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: locked ? .45 : pressed ? .82 : 1 })}>
       <ObjectiveCheck key={selectedDate} checked={checked} ink={ink} paper={colors.background} />
     </Pressable>
   </Animated.View>;

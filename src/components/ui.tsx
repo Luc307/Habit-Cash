@@ -12,6 +12,7 @@ import { glassInk, glassWhite, GlassSurface } from './glass-surface';
 import { usePageEntrance, useReducedMotion } from './motion';
 import { nightInk } from './app-palette';
 import { WaveLayout, waveHeight } from './wave-seam';
+import { TickPerch, type TickFace } from './tick';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export { colors, styles, useTheme } from './theme';
@@ -77,13 +78,16 @@ type ScreenProps = {
   scrollRef?: Ref<ScrollView>;
   hero?: ReactNode;
   overlay?: ReactNode;
+  viewportRef?: Ref<View>;
+  tick?: { perch: Ref<View>; face: TickFace; hidden: boolean; active: boolean };
+  onScrollOffsetChange?: () => void;
   onWorkspaceLayout?: (event: LayoutChangeEvent) => void;
   workspaceSpacing?: number;
 };
 
 export function Screen({
   children, title, back = false, backFallback = '/', fill = false, showAccount = true, scrollEnabled = true,
-  scrollRef, hero, overlay, onWorkspaceLayout, workspaceSpacing,
+  scrollRef, hero, overlay, viewportRef, tick, onScrollOffsetChange, onWorkspaceLayout, workspaceSpacing,
 }: ScreenProps) {
   const { colors, styles, isDocument } = useTheme();
   const { bottom, top } = useSafeAreaInsets();
@@ -124,10 +128,12 @@ export function Screen({
   };
 
   return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: reportWave ? 'transparent' : nightInk }}>
-    <View style={{ flex: 1 }}>
+    <View ref={viewportRef} collapsable={viewportRef ? false : undefined} style={{ flex: 1 }}>
       <Animated.ScrollView ref={scrollRef} style={{ flex: 1, minHeight: 0 }} scrollEnabled={scrollEnabled}
         scrollEventThrottle={16} onScroll={event => {
-          offset.current = Math.max(0, event.nativeEvent.contentOffset.y);
+          const nextOffset = Math.max(0, event.nativeEvent.contentOffset.y);
+          if (nextOffset !== offset.current) onScrollOffsetChange?.();
+          offset.current = nextOffset;
           if (focused && headerHeight.current > 0) reportWave?.(top + headerHeight.current - offset.current, false);
         }}
         nestedScrollEnabled showsVerticalScrollIndicator={false}
@@ -146,6 +152,7 @@ export function Screen({
                 <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" color={glassWhite} size={20} /></View>
               </Pressable>}
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <TickPerch anchor={tick?.perch} active={!!tick?.active} face={tick?.face} hidden={tick?.hidden} />
                 <Text style={{ color: '#FFF9F1', fontSize: 17, fontWeight: '800', flexShrink: 1 }}>Habit Cash</Text>
               </View>
               {showAccount && <Pressable accessibilityRole="button" accessibilityLabel={accountPage ? 'Account' : needsAttention ? 'Account needs your attention' : 'Open your account'}

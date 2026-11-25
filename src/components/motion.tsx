@@ -6,7 +6,7 @@ const ReducedMotion = createContext(true);
 export const PageEntranceEnabled = createContext(true);
 export const OpeningEntrance = createContext(0);
 export const openingHandoffMs = 80;
-export const checkInSettleMs = 930;
+export const checkInSettleMs = 1100;
 export const motionDuration = 220;
 export const motionEasing = Easing.out(Easing.cubic);
 

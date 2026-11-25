@@ -24,7 +24,7 @@ Compete opens an ongoing match or Community round directly after the account acc
 
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See PRODUCT.md and docs/ORACLE-RECOVERY.md.
 
-Home motivation appears only as a five-second missed-day message. Overdue tasks lead today's flat list and show Overdue beside the type. Inline errors use red above the affected field or action.
+Home motivation appears as a five-second missed-day message alongside Tick’s warm reaction. Overdue tasks lead today's flat list and show Overdue beside the type. Inline errors use red above the affected field or action.
 
 Optional product analytics is off by default. First-use onboarding offers optional usage sharing on a separate final page after the practice check-in. Account shows data sharing, sounds, haptics and supported browser alerts inline. Use Account > Safety and privacy for backups, sync recovery, reporting, blocking, sign-out and data deletion.
 
@@ -37,6 +37,8 @@ On web, 5 previews the return opening without changing saved intro state. The fi
 The return opening and route transitions share one wave canvas and phase. Home and the other routes use their measured header heights and scroll offsets. Reduced motion keeps the wave still. Use neutral glass only for controls. Tables and inline feedback sit on the workspace.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
+
+Tick uses the existing save, chart, opening, and celebration signals. His full hop runs on the first positive saved check-in of the planning day when both the checkbox and chart are visible. Progress reflects on one habit using seven elapsed planning days and stored plans. Shift+M previews the stock milestone on web after setup. See [Tick’s implementation brief](../docs/TICK-IMPLEMENTATION.md).
 
 Perfect day lasts 2.9 seconds. Quit shows the releasing links, saved objective name and earned reward. Shift+Q previews an existing Quit name or Smoking as sample text.
 
