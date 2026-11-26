@@ -30,7 +30,8 @@ export function TickShape({ face = 'curious', small = false, gradient }: {
       d="M5 19C5.5 16 7 15 10 15H12C14 11 17 10 22 8.5L31 5.2C36 3.3 38 .1 41 .7C43 1 42.5 4 42 7L39.8 23C39.3 27 40.8 32 38 34C35.8 36 29.5 36.3 27.3 34C26.1 32.8 26.2 31.8 25 31.8H21C19.4 31.8 19.7 35 15.6 35.5C11.9 36 7 35.4 7 32.2C7 30.7 7.5 29.8 8 28.4C4.5 27 2.8 26.5 3.2 23.7Z" />
     {!small && <>
       <Path d="M23 9q9-2 16-7" fill="none" stroke="#FFC196" strokeWidth="1.3" strokeLinecap="round" opacity=".63" />
-      <Path d="M30 24q4 0 5-5" fill="none" stroke="#B93427" strokeWidth="1.7" strokeLinecap="round" />
+      <Path d={face === 'delight' ? 'M30 24q5-1 7-8' : face === 'focus' ? 'M30 24q5 0 7-2' : 'M30 24q4 0 5-5'}
+        fill="none" stroke="#B93427" strokeWidth="1.7" strokeLinecap="round" />
       <Path d={eyes[face]} fill="none" stroke={nightInk} strokeWidth="1.8" strokeLinecap="round" />
       <Path d={mouths[face]} fill={face === 'delight' ? nightInk : 'none'} stroke={nightInk} strokeWidth="1.35" strokeLinecap="round" />
     </>}

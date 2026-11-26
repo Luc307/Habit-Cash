@@ -91,7 +91,7 @@ Overdue tasks lead Today's list and show Overdue beside the type. Other objectiv
 
 The saved checkbox and accessible confirmation come first. After a successful check-in, the price, gain, chart, and remaining goal amount settle together over 680 ms. A persimmon line marks the rise from the prior price. Reduced motion shows the saved result directly.
 
-Tick perches beside the Habit Cash wordmark. On the first positive check-in of the planning day, he hops to the saved checkbox, catches a checkmark echo, and lands at the live chart endpoint. The chart and price move together under him. When an anchor is offscreen, Tick acknowledges the save from his perch. Later check-ins, undo, and relapse use shorter expressions. On a return after a missed day, Tick takes two small steps as Home offers one manageable habit.
+Tick perches beside the Habit Cash wordmark. A saved habit or task on Home opens a full-screen scene after the checkbox confirms. Tick crouches, catches the checkmark echo, climbs as the actual stock gain appears, then holds his landing. The opening save of the day gets a longer scene. Later check-ins use a quicker version. Continue returns to Home at any point. An earned stock milestone or Perfect day joins that save’s scene. Undo and relapse use a brief steady expression. On a return after a missed day, Tick takes two small steps as Home offers one manageable habit.
 
 Progress lets Tick ride the selected chart point and shows one weekly reflection from previously recorded plan days. The stock milestone scene gives Tick a large launch and landing framed by two expanding rings and a short burst. Intro, Perfect day, and Quit scenes use the same silhouette with distinct poses. Reduced motion uses still expressions and regular chart feedback.
 
@@ -117,4 +117,4 @@ First use opens on a large Tick. He crouches, catches a checkmark, and climbs th
 
 Perfect day shows a checkmark. The stock milestone scene displays the earned title and reward. Quit keeps the releasing links, objective name, and earned percentage. Personal progress scenes wait while Account or competition is open.
 
-Use `/intro-preview` for the return opening and `/introduction-preview` for first use. On web, 5 previews the return opening. Shift+C previews Perfect day and Shift+Q previews Quit. These previews leave saved check-ins and awards alone.
+Use `/intro-preview` for the return opening and the saved check-in scene. Use `/introduction-preview` for first use. On web, 5 previews the return opening. Shift+M previews a stock milestone, Shift+C previews Perfect day, and Shift+Q previews Quit. These previews leave saved check-ins and awards alone.

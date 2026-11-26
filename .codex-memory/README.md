@@ -32,17 +32,17 @@ The Oracle API enforces per-network and per-account route limits in memory. Quot
 
 After first-use onboarding, a return after more than three minutes away plays “Safe Yourself!” and opens Home. Shorter absences keep the current route. Public web routes bypass the return opening.
 
-On web, 5 and /intro-preview preview Tick’s return hop. /introduction-preview replays his first-use checkmark catch, chart climb, and practice check-in. Both previews have replay controls and leave progress alone.
+On web, 5 and /intro-preview preview Tick’s return hop. The latter also replays the saved check-in scene with sample stock. /introduction-preview replays his first-use checkmark catch, chart climb, and practice check-in. The previews leave progress alone.
 
 The return opening and route transitions share one wave canvas and phase. Home and the other routes use their measured header heights and scroll offsets. Reduced motion keeps the wave still. Reserve glass for controls. Cobalt marks primary actions and selections. Plan uses a tall, centered orange Create button. Compete centers its selector and opening composition. Tables and inline feedback sit directly on the workspace. Safety and privacy uses a white document surface with black text and underlined actions.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
 
-Tick uses the existing save, chart, opening, and celebration signals. His full hop runs on the first positive saved check-in of the planning day when both the checkbox and chart are visible. Progress reflects on one habit using seven elapsed planning days and stored plans. Shift+M previews the stock milestone on web after setup. See [Tick’s implementation brief](../docs/TICK-IMPLEMENTATION.md).
+Tick takes the screen after a saved Home habit or task check-in for the current planning day. The first is 2.85 seconds, repeats are 1.92 seconds, and earned stock milestones or Perfect day share a 3.9-second scene. Continue skips the scene. Reduced motion keeps routine check-ins on Home. Progress uses seven elapsed planning days and stored plans. Shift+M previews the stock milestone on web after setup. See [Tick’s implementation brief](../docs/TICK-IMPLEMENTATION.md).
 
-Perfect day lasts 2.9 seconds. Quit shows the releasing links, saved objective name and earned reward. Shift+Q previews an existing Quit name or Smoking as sample text.
+Standalone Perfect day lasts 3.55 seconds. Quit shows the releasing links, saved objective name and earned reward. Shift+Q previews an existing Quit name or Smoking as sample text.
 
-Objective checkmarks follow saved state. Successful habit and task completions pulse the reward. Home animates the chart, price and goal distance together. Perfect day and stock milestones wait for the check-in cue.
+Objective checkmarks follow saved state. Successful habit and task completions pulse the reward. Home updates the chart, price, and goal distance together. Home check-in scenes show the actual before and after prices and fold in newly earned Perfect day and stock milestones.
 
 Shift+Q uses the configured Quit reward or 5% for the sample objective.
 

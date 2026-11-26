@@ -18,16 +18,16 @@ The published retention results concern streak mechanics. Whether Tick himself i
 
 Use the selected orange artwork from commit `b509356`. Keep the peaked back, stubby feet, and pale-blue chest check. Start with a small header icon, a simplified chart marker, and four larger poses built from the same outline. Give Tick a curious glance, a reach, a steady brace, and a two-foot landing. Add short lines only when they help the user act or understand a result.
 
-Tick acts on a layer above the working interface. He can hop off the wordmark, carry an echo of the checkmark, grab the end of the chart, and briefly pull a visual accent into place. Keep the real checkbox, chart scale, and controls anchored. During chart scrubbing, the user moves the selection as usual and Tick rides along. Later playtests can try dragging Tick on the chart as another way to scrub, with the existing accessible chart controls available.
+Tick acts on a layer above the working interface. He visits a habit after a missed day and takes the screen for a successful check-in. Keep the real checkbox, chart scale, and controls anchored. During chart scrubbing, the user moves the selection as usual and Tick rides along.
 
 | Moment | What the user sees |
 | --- | --- |
 | First use | Tick’s chest check lights up and he takes his first step. The existing fictional practice check-in teaches his signature movement. |
-| First positive check-in today | Once the local save succeeds, the real row confirms. If both anchors are visible, Tick hops toward the row, catches its checkmark echo, and rides the stock line as the signed value updates. Start with the current 680 ms stock settle and fit the gesture to that transition. |
-| Another check-in | Give immediate row feedback. Tick gives a smaller acknowledgment when visible. Rapid saves retarget the current stock transition to the latest committed value. |
+| First check-in today | Once the local save succeeds, the row confirms. A 2.85-second scene gives Tick room to notice and catch the checkmark echo, climb with the stock gain, and settle on the result. |
+| Another check-in | Replay the same motion in 1.92 seconds. Continue is available from the start. |
 | Return after a missed planned habit | Reuse the existing Home return eligibility and its brief message slot. Tick takes a small forward step beside “One habit is enough to get going again.” Offer an eligible habit already due today through its normal row. |
 | Undo, relapse, passive dip, or sync correction | The real value settles. An explicit local undo or relapse can get a brief steadying pose. Passive movement uses the regular chart update. |
-| Earned milestone | Use the existing celebration trigger. Tick lands with both feet on a milestone, or braces for the existing Quit chain release. Let the reward be the focus. |
+| Earned milestone | A Home check-in that earns a stock milestone or Perfect day combines both events in one 3.9-second scene. A Quit milestone keeps its own chain release. |
 | Quiet, loading, or shared screen | Rest at the header. An occasional glance is enough on active Home. Account and Compete use a neutral perch. |
 
 ## User-facing progress insight
@@ -38,8 +38,8 @@ Compute the insight on-device from eligible past days. Account for schedule edit
 
 ## Implementation sequence
 
-1. **Home vertical slice.** Trace successful save and confirmation in `src/app/(tabs)/index.tsx`, [stock rendering](../src/components/home-stock.tsx), and [motion utilities](../src/components/motion.tsx) again on the implementation branch. Use the committed local save signal to trigger Tick. Scope the companion layer to the active screen. Measure the visible row and chart anchors when a cue starts. Show one Tick and one stock transition at a time. Use the planning day and existing return logic to limit repeated prompts and the full signature beat.
-2. **Performance and access.** Reuse the existing SVG and transform/opacity animation paths. Animate the overlay independently of the list. Keep one active cue, avoid continuous idle loops, and stop work when unfocused or backgrounded. If an anchor disappears, leave the scroll position alone and continue with row feedback and the committed chart. Keep the companion pass-through and its decorative poses out of accessibility focus. Reduced motion uses still poses and immediate data updates. Meaningful text remains readable and announced through the existing accessibility path.
+1. **Home vertical slice.** Save and confirm the checkbox immediately. Use the committed stock value and the gain credited to that check-in in the [check-in scene](../src/components/tick-check-in.tsx). Use the same celebration queue for routine check-ins and earned outcomes.
+2. **Performance and access.** Animate a single vector Tick over the scene using one timeline. Retain scroll position underneath. Continue dismisses the scene immediately. Reduced motion keeps routine saves on Home and uses still poses for rewards. The saved habit and stock outcome remain readable.
 3. **Extend after the slice.** Reuse the [Progress stock screen](../src/app/stock.tsx), [first-use cutscene](../src/components/first-use-cutscene.tsx), and [celebration coordinator](../src/components/progress-celebration.tsx). Add scrubbing and earned scenes first, then try the weekly insight. Preserve existing save, score, sync, competition, and replay rules. Check the installed Expo SDK and versioned docs before changing framework APIs.
 
 Keep each moment useful in isolation. A header-only treatment is a low-cost visual preview. Contextual movement and comeback support are the proposed first release because they give Tick something meaningful to do. Persistent interactions and weekly coaching need a later playtest once the core loop is understood.

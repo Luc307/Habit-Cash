@@ -7,24 +7,26 @@ import type { AnalyticsName } from '../domain/analytics';
 import { load, transact } from './storage';
 import { initializeTracking, type State } from '../domain/model';
 import { earnedGoals, equipStockGoals } from '../domain/goals';
-import { claimProgressCelebration, type ProgressCelebration } from '../domain/progress-celebration';
+import { claimProgressCelebration, savedCheckInScene, type CheckInScene, type HomeCheckIn, type ProgressCelebration } from '../domain/progress-celebration';
 
 type Change = (state: State, now: number) => void | State;
-type Store = { celebration: ProgressCelebration | null; dismissCelebration: () => void; state: State | null; now: number; busy: boolean; error: string; act: (change: Change, onSaved?: () => void) => Promise<boolean>; update: (change: (state: State) => void) => Promise<boolean>; accountUpdate: (change: (state: State) => void | State) => Promise<boolean>; retry: () => void; clearError: () => void };
+type Presentation = ProgressCelebration | CheckInScene;
+type Store = { celebration: Presentation | null; dismissCelebration: (scene: Presentation) => void; state: State | null; now: number; busy: boolean; error: string; act: (change: Change, onSaved?: () => void, homeCheckIn?: HomeCheckIn) => Promise<boolean>; update: (change: (state: State) => void) => Promise<boolean>; accountUpdate: (change: (state: State) => void | State) => Promise<boolean>; retry: () => void; clearError: () => void };
 const Context = createContext<Store>(null!);
 export const useStore = () => useContext(Context);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State | null>(null), [now, setNow] = useState(() => Date.now());
-  const [celebrations, setCelebrations] = useState<ProgressCelebration[]>([]);
-  const dismissCelebration = useCallback(() => setCelebrations(scenes => scenes.slice(1)), []);
+  const [celebrations, setCelebrations] = useState<Presentation[]>([]);
+  const dismissCelebration = useCallback((scene: Presentation) => setCelebrations(scenes => scenes[0] === scene ? scenes.slice(1) : scenes), []);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const pending = useRef<(() => Promise<boolean>) | null>(null), queue = useRef(Promise.resolve());
-  const act = useCallback((change: Change, observe = false, capture = true, trackCloud = true, showGoalScene = true, onSaved?: () => void): Promise<boolean> => {
+  const act = useCallback((change: Change, observe = false, capture = true, trackCloud = true, showGoalScene = true, onSaved?: () => void, homeCheckIn?: HomeCheckIn): Promise<boolean> => {
     const operation = async () => {
       if (!observe) setBusy(true);
       const events: AnalyticsName[] = [];
       let actionRejected = false;
       const earned: ProgressCelebration[] = [];
+      let checkIn: CheckInScene | null = null;
       try {
         const next = await transact(s => {
           const fingerprint = accountFingerprint(s);
@@ -68,10 +70,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (progress) earned.push(progress);
           }
           if (trackCloud && cloud) next.cloud = { ...cloud, dirty: cloud.dirty || fingerprint !== accountFingerprint(next) };
+          checkIn = savedCheckInScene(before, next, at, homeCheckIn, earned);
           return next;
         });
         for (const event of events) recordAnalytics(event);
-        if (earned.length) setCelebrations(scenes => [...scenes, ...earned]);
+        if (checkIn || earned.length) setCelebrations(scenes => [
+          ...scenes, ...(checkIn ? [checkIn, ...earned.filter(scene => scene.kind === 'quit')] : earned),
+        ]);
         setState(next); setNow(Math.max(next.lastSeen, Date.now()));
         if (!observe) { setError(''); pending.current = null; }
       } catch (e) { if (!observe) recordAnalytics(actionRejected ? 'action_rejected' : 'local_save_failed'); if (!observe || !pending.current) { setError(e instanceof Error ? e.message : 'Save failed. Retry to save your action.'); pending.current = operation; } return false; }
@@ -81,7 +86,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
     const result = queue.current.then(operation); queue.current = result.then(() => {}, () => {}); return result;
   }, []);
-  const save = useCallback((change: Change, onSaved?: () => void) => act(change, false, true, true, true, onSaved), [act]);
+  const save = useCallback((change: Change, onSaved?: () => void, homeCheckIn?: HomeCheckIn) => act(change, false, true, true, true, onSaved, homeCheckIn), [act]);
   const accountUpdate = useCallback((change: (state: State) => void | State) => act(change, true, false, false), [act]);
   const update = useCallback((change: (state: State) => void) => act(change, true, false), [act]);
   useEffect(() => {

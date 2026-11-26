@@ -75,7 +75,7 @@ export default function Home() {
     if (!returnHabit || greetedDay.current === today) return;
     greeting.current = setTimeout(() => {
       greetedDay.current = today;
-      void hop(returnHabit, true);
+      void hop(returnHabit);
     }, 340);
     return () => clearTimeout(greeting.current);
   }, [hop, returnHabit, today]);
@@ -85,18 +85,12 @@ export default function Home() {
   const check = async (itemId: string) => {
     let undoing = false;
     let quit = false;
-    let signature = false;
     let title = '';
     const saved = await act((s, at) => {
       const item = s.items.find(i => i.id === itemId);
       title = item?.title ?? '';
       undoing = !!item && !!done(s, item, date);
       quit = !!item && (versionAt(item.versions, date)?.kind ?? item.kind) === 'quit';
-      signature = !undoing && !quit && date === today && !s.completions.some(completion => {
-        if (completion.date !== today || completion.quitOutcome) return false;
-        const previous = s.items.find(candidate => candidate.id === completion.item);
-        return (completion.kind ?? (previous && (versionAt(previous.versions, today)?.kind ?? previous.kind))) !== 'quit';
-      });
       toggleCompletion(s, itemId, at, date);
     }, () => {
       if (!canConfirm.current) return;
@@ -104,18 +98,18 @@ export default function Home() {
         greetedDay.current = today;
         clearTimeout(greeting.current);
       }
-      setCue({ item: itemId, date, positive: !quit && !undoing, signature });
+      setCue({ date, positive: !quit && !undoing });
       feedback(quit && !undoing ? 'tap' : 'success');
       const text = quit ? (undoing ? 'Relapse undone.' : 'Relapse saved.') : (undoing ? 'Check-in undone.' : 'Check-in saved.');
       const message = title ? `${title}. ${text}` : text;
       if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
       else setAnnouncement(message);
-    });
+    }, !reduced && canConfirm.current ? { item: itemId, date } : undefined);
     return saved && !quit && !undoing;
   };
   return <Screen scrollRef={scrollRef} viewportRef={tick.viewport} tick={{ ...tick, active }} overlay={tick.overlay} onScrollOffsetChange={tick.cancel}
     hero={<HomeStock key={last.id} points={stockPoints} value={result.value} zone={last.zone} nextGoal={nextGoal}
-      active={active} cue={cue?.date === date ? cue : null} tick={tick} onOpen={() => router.push('/stock')} />}>
+      active={active} cue={cue?.date === date ? cue : null} react={tick.react} onOpen={() => router.push('/stock')} />}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.heading, { flex: 1, marginTop: 0, fontSize: 25 }]}>{date === today ? 'Today' : date}</Text>
       <View style={{ flexDirection: 'row', gap: 6 }}>

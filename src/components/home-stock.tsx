@@ -6,15 +6,15 @@ import { Chart, type Point } from './charts';
 import { useReducedMotion } from './motion';
 import { coolBlue } from './app-palette';
 import { Icon } from './ui';
-import type { useHomeTick } from './home-tick';
+import type { TickFace } from './tick';
 
-export type CheckInCue = { item: string; date: string; positive: boolean; signature: boolean };
+export type CheckInCue = { date: string; positive: boolean };
 
 export function HomeStock({
-  points, value, zone, nextGoal, cue, active, onOpen, tick,
+  points, value, zone, nextGoal, cue, active, onOpen, react,
 }: {
   points: Point[]; value: number; zone: string; nextGoal?: { title: string; value: number }; cue: CheckInCue | null;
-  active: boolean; onOpen: () => void; tick: ReturnType<typeof useHomeTick>;
+  active: boolean; onOpen: () => void; react: (face: TickFace) => void;
 }) {
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
@@ -25,7 +25,6 @@ export function HomeStock({
   const committed = useRef(frame);
   const previous = useRef(signature);
   const consumed = useRef<CheckInCue | null>(null);
-  const { endpoint, onChart, hop, react } = tick;
 
   useLayoutEffect(() => {
     const changed = previous.current !== signature;
@@ -64,25 +63,16 @@ export function HomeStock({
       Animated.delay(760),
       Animated.timing(gainFade, { toValue: 0, duration: 260, useNativeDriver: false, isInteraction: false }),
     ]) : undefined;
-    let disposed = false;
-    const start = () => {
-      if (disposed) return;
-      stock.start(({ finished }) => { if (finished) publish(target, gainFrom); });
-      gain?.start(({ finished }) => { if (finished) publish(target); });
-    };
-    if (highlight && saved.signature) void hop(saved.item).then(start);
-    else {
-      if (saved) react(saved.positive ? 'delight' : 'steady');
-      start();
-    }
+    if (saved) react(saved.positive ? 'delight' : 'steady');
+    stock.start(({ finished }) => { if (finished) publish(target, gainFrom); });
+    gain?.start(({ finished }) => { if (finished) publish(target); });
     return () => {
-      disposed = true;
       progress.removeListener(listener);
       stock.stop();
       gain?.stop();
       gainFade.setValue(0);
     };
-  }, [signature, cue, active, reduced, gainFade, hop, react]);
+  }, [signature, cue, active, reduced, gainFade, react]);
 
   const price = money(frame.value).replace('$ ', '$');
   const remaining = nextGoal ? money(Math.max(0, nextGoal.value - frame.value)).replace('$ ', '$') : '';
@@ -97,8 +87,7 @@ export function HomeStock({
       </View>
     </View>
     <View style={{ marginTop: 16 }}>
-      <Chart accent={coolBlue} points={frame.points} scale={frame} zone={zone} compact hero gainStart={active && !reduced ? gainStart : undefined}
-        tickAnchor={endpoint} tickFace={onChart ? 'delight' : undefined} />
+      <Chart accent={coolBlue} points={frame.points} scale={frame} zone={zone} compact hero gainStart={active && !reduced ? gainStart : undefined} />
       {gainStart !== undefined && active && !reduced && <Animated.View pointerEvents="none" aria-hidden
         style={{
           position: 'absolute', top: -21, left: 0, opacity: gainFade,

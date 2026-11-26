@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'expo-router';
-import { Animated, AppState, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { AnimatedSvgPath, decorativeSvgProps } from './decorative-svg-props';
 import { useStore } from '../data/store';
@@ -12,6 +12,7 @@ import type { ProgressCelebration as Celebration } from '../domain/progress-cele
 import { GOALS } from '../domain/goals';
 import { coolBlue, nightInk } from './app-palette';
 import { Tick } from './tick';
+import { TickCheckIn } from './tick-check-in';
 
 const rise = 'M22 150L67 137L96 145L135 103L163 114L202 65L228 76L278 28';
 const personalScreens = new Set(['/', '/habits', '/tracking', '/goals', '/stock', '/run', '/editor', '/personal-stock-goal']);
@@ -25,34 +26,42 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
   const { state, celebration: earned, dismissCelebration: dismissEarned } = useStore();
   const [preview, setPreview] = useState<Celebration | null>(null);
   const celebration = preview ?? earned;
+  const checkIn = celebration?.kind === 'check-in' ? celebration : null;
+  const detail = celebration && 'detail' in celebration ? celebration.detail : '';
   const quit = celebration?.kind === 'quit';
   const goal = celebration?.kind === 'goal' ? celebration : null;
   const goalValue = goal?.value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   const gain = celebration?.kind === 'quit' ? `+${celebration.rewardPercent}%` : '';
   const dismissCelebration = useCallback(() => {
     if (preview) setPreview(null);
-    else dismissEarned();
-  }, [preview, dismissEarned]);
+    else if (earned) dismissEarned(earned);
+  }, [preview, earned, dismissEarned]);
   const opening = useContext(OpeningVisible);
   const path = usePathname();
   const reduced = useReducedMotion();
+  const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
   const [vectorTime] = useState(() => new Animated.Value(0));
   const [motionTime] = useState(() => new Animated.Value(0));
   const perfect = celebration?.kind === 'perfect';
   const time = perfect ? vectorTime : motionTime;
-  const [settled, setSettled] = useState<Celebration | null>(null);
+  const [settled, setSettled] = useState<typeof earned>(null);
   const ready = !opening && personalScreens.has(path) && state?.tourCompleted === true;
-  const visible = ready && !!celebration && (!!preview || reduced || quit || settled === earned);
+  const presentCheckIn = !!checkIn && (checkIn.awards.length > 0 || (path === '/' && !reduced));
+  const visible = ready && !!celebration && (!checkIn || presentCheckIn) && (!!preview || reduced || quit || settled === earned);
 
   useEffect(() => {
     if (!ready || !earned || earned.kind === 'quit' || reduced || settled === earned) return;
-    const timer = setTimeout(() => setSettled(earned), checkInSettleMs);
+    if (earned.kind === 'check-in' && !presentCheckIn) return;
+    const timer = setTimeout(() => setSettled(earned), earned.kind === 'check-in' ? 140 : checkInSettleMs);
     const subscription = AppState.addEventListener('change', value => {
-      if (value !== 'active') dismissEarned();
+      if (value !== 'active') dismissEarned(earned);
     });
     return () => { clearTimeout(timer); subscription.remove(); };
-  }, [ready, earned, reduced, settled, dismissEarned, path]);
+  }, [ready, earned, reduced, settled, dismissEarned, path, presentCheckIn]);
+  useEffect(() => {
+    if (earned?.kind === 'check-in' && !presentCheckIn) dismissEarned(earned);
+  }, [earned, presentCheckIn, dismissEarned]);
   useEffect(() => {
     if (Platform.OS !== 'web' || !ready || celebration) return;
     const onKey = (event: KeyboardEvent) => {
@@ -76,10 +85,9 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [ready, state, celebration]);
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || checkIn) return;
     time.setValue(0);
-    // Keep the existing entrance pace; Perfect day gets 300 ms more to settle.
-    const duration = goal ? 3600 : reduced ? 1800 : 2600;
+    const duration = reduced ? 1800 : goal ? 4150 : perfect ? 3250 : 3100;
     const config = { easing: Easing.linear, useNativeDriver: !perfect && Platform.OS !== 'web', isInteraction: false };
     const animation = Animated.sequence([
       Animated.timing(time, { ...config, toValue: .85, duration: duration * .85 }),
@@ -89,12 +97,14 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
     animation.start(({ finished }) => { if (finished) dismissCelebration(); });
     const subscription = AppState.addEventListener('change', value => { if (value !== 'active') dismissCelebration(); });
     return () => { animation.stop(); subscription.remove(); };
-  }, [visible, time, reduced, perfect, celebration, goal, dismissCelebration]);
+  }, [visible, time, reduced, perfect, celebration, checkIn, goal, dismissCelebration]);
   const interpolate = (inputRange: number[], outputRange: number[]) => time.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
-  return <CelebrationVisible.Provider value={visible}>{children}<Modal transparent visible={visible} animationType="none" statusBarTranslucent onRequestClose={dismissCelebration}>
+  return <CelebrationVisible.Provider value={visible}>{children}
+    {visible && checkIn && <TickCheckIn key={checkIn.id} scene={checkIn} onClose={dismissCelebration} />}
+    <Modal transparent visible={visible && !checkIn} animationType="none" statusBarTranslucent onRequestClose={dismissCelebration}>
     <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: goal ? nightInk : colors.background, opacity: interpolate([0, .08, .85, 1], [0, 1, 1, 0]) }]}>
       <Pressable accessibilityRole="button"
-        accessibilityLabel={[goalValue && `Stock goal reached at ${goalValue}`, celebration?.title, celebration?.detail, gain, 'Dismiss celebration'].filter(Boolean).join('. ')}
+        accessibilityLabel={[goalValue && `Stock goal reached at ${goalValue}`, celebration?.title, detail, gain, 'Dismiss celebration'].filter(Boolean).join('. ')}
         onPress={dismissCelebration} style={styles.stage}>
         <View style={styles.composition}>
           {quit ? <View pointerEvents="none" style={{ height: 190, alignItems: 'center', justifyContent: 'center' }}>
@@ -141,7 +151,7 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
               { rotate: reduced ? '0deg' : time.interpolate({ inputRange: [0, .23, .34, .49], outputRange: ['-10deg', '-21deg', '9deg', '0deg'], extrapolate: 'clamp' }) },
               { scaleX: reduced ? 1 : interpolate([0, .13, .23, .34, .45, .53], [.25, .56, .98, 1.23, .97, 1]) },
               { scaleY: reduced ? 1 : interpolate([0, .13, .23, .34, .45, .53], [.25, .47, 1.17, .84, 1.04, 1]) },
-            ] }}><Tick face="delight" size={155} /></Animated.View>
+            ] }}><Tick face="delight" size={Math.min(204, width * .53, height * .32)} /></Animated.View>
           </View> : <>
           <Animated.View pointerEvents="none" style={{ opacity: reduced ? 1 : interpolate([0, .08, .25, .48], [0, 1, 1, .2]), transform: [{ translateY: reduced ? 0 : interpolate([0, .35], [16, 0]) }] }}>
             <Svg width="100%" height={190} viewBox="0 0 300 180" {...decorativeSvgProps}>
@@ -151,13 +161,13 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
             </Svg>
           </Animated.View>
           <Animated.View pointerEvents="none" style={[styles.seal, { opacity: reduced ? 1 : interpolate([.26, .42], [0, 1]), transform: [{ scale: reduced ? 1 : interpolate([.26, .45, .56], [.8, 1.04, 1]) }] }]}>
-            <Tick face="delight" size={112} />
+            <Tick face="delight" size={Math.min(158, width * .44, height * .27)} />
           </Animated.View>
           </>}
           <Animated.View style={{ gap: 12, opacity: reduced ? 1 : interpolate([.33, .48], [0, 1]), transform: [{ translateY: reduced ? 0 : interpolate([.33, .52], [12, 0]) }] }}>
             {goalValue && <Text style={[styles.detail, { color: '#FFB898', fontWeight: '700' }]}>Stock goal reached · {goalValue}</Text>}
             <Text accessibilityRole="header" style={[styles.title, { color: goal ? '#FFF9F1' : colors.text }]}>{celebration?.title}</Text>
-            <Text style={[styles.detail, { color: goal ? coolBlue : quit ? colors.text : colors.secondary }, quit && { fontSize: 22, lineHeight: 30, fontWeight: '600' }]}>{celebration?.detail}</Text>
+            <Text style={[styles.detail, { color: goal ? coolBlue : quit ? colors.text : colors.secondary }, quit && { fontSize: 22, lineHeight: 30, fontWeight: '600' }]}>{detail}</Text>
             {quit && <Text style={[styles.detail, { color: colors.goal, fontWeight: '700' }]}>{gain}</Text>}
           </Animated.View>
         </View>
