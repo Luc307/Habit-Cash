@@ -10,7 +10,7 @@ const defaults: Preferences = { ranked: false, reminder: false, time: '19:00' };
 const request = <T,>(path: string, body?: unknown) => competitiveRequest<T>(`/web-push/${path}`, null, body);
 
 function BrowserPreferences({ zone }: { zone?: string }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [preferences, setPreferences] = useState(defaults);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
@@ -87,7 +87,10 @@ function BrowserPreferences({ zone }: { zone?: string }) {
       {preferences.reminder && <SettingRow label="Reminder time" description={zone}>
         <input type="time" aria-label="Reminder time" required disabled={saving} value={preferences.time} onChange={event => {
           if (event.currentTarget.validity.valid) void save({ ...preferences, time: event.currentTarget.value });
-        }} style={{ color: colors.text, background: 'transparent', font: 'inherit', padding: 8, minHeight: 44 }} />
+        }} style={{
+          color: colors.text, background: colors.controlSurface, border: `1px solid ${colors.controlBorder}`,
+          borderRadius: 999, font: 'inherit', padding: '0 12px', minHeight: 44, colorScheme: isDark ? 'dark' : 'light',
+        }} />
       </SettingRow>}
       {error && <View accessibilityRole="alert"><Copy small>{error}</Copy></View>}
     </> : <Copy small>Browser alerts are unavailable here. On iPhone or iPad, add Habit Cash to the Home Screen and reopen it there.</Copy>}

@@ -34,6 +34,24 @@ Reserve for a later wave. Peerlist invites project owners to get early users and
 
 > I built Habit Cash to see whether a fictional stock chart makes small habits easier to follow. I’m running a free, 14-day browser beta for adults 18+. Try logging one real habit and tell me whether the chart is clear after the first check-in. Personal tracking needs no account. Activity sharing is optional. [Try Habit Cash](https://play.130-61-72-172.sslip.io/?source=peerlist-launchpad) · [Send feedback](https://play.130-61-72-172.sslip.io/playtest-feedback?source=peerlist-launchpad)
 
+## Publisher outreach and playtest promotion
+
+### BrainSoft-Apps
+
+**Status (2026-11-27)** Submitted as a beta with the source-tagged browser demo. The form confirmed receipt and says to expect a reply within three business days. [Publishing application](https://brainsoft-apps.com/publishing/)
+
+> I’m Luc, the developer of Habit Cash. It’s a habit tracker for iOS, Android, and the web that turns completed routines into movement on a fictional stock chart. Tick, the orange companion, makes a check-in and its result easy to follow. A free browser playtest is available. I’d like to discuss distribution and what evidence you look for in an early-stage productivity app. [Playtest](https://play.130-61-72-172.sslip.io/?source=brainsoft)
+
+### NaviStack
+
+NaviStack handles growth and partnership inquiries through its general contact address. Ask about promotion for an early-stage productivity app. [NaviStack contact](https://navistack.app/contact)
+
+> I’m Luc, the developer of Habit Cash. I’m running a free browser playtest for a habit tracker that turns each check-in into a visible move on a fictional stock chart. Do you work with early-stage productivity apps on playtest recruitment or organic launch promotion? [Playtest](https://play.130-61-72-172.sslip.io/?source=navistack)
+
+### Peerlist Launchpad
+
+Use the owner profile and the draft above. Show a short check-in clip with Tick, followed by the chart result. Record the public listing URL once published.
+
 ## Reddit status
 
 Pause Reddit for this wave. Five prior submissions were automatically filtered. Do not resubmit them or route around the filters.

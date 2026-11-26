@@ -49,15 +49,16 @@ export function CommunityPanel({ community }: { community: Community }) {
         <Text style={panelStyles.timer}>{timeLeft(community.endsAt! - (snapshot?.serverTime ?? now))}</Text>
         <Text style={styles.small}>Ends {new Intl.DateTimeFormat(undefined, { timeZone: state?.zone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(community.endsAt!)}</Text>
       </View>}
+      {community.testing && <Copy small>Private test round · Saved stock unchanged.</Copy>}
+      {lobby && !community.testing && <>
+        <View style={panelStyles.invite}>
+          <Text selectable accessibilityLabel={`Community code: ${community.code}`} style={panelStyles.code}>{community.code}</Text>
+          <Button quiet label={copied ? 'Community code copied' : 'Copy community code'}
+            onPress={() => { void copyCode(); }}>{copied ? 'Copied' : 'Copy code'}</Button>
+        </View>
+        {(copyError || copied) && <Text accessibilityLiveRegion="polite" style={[styles.small, { color: copyError ? colors.highlight : accent }]}>{copyError || 'Code copied.'}</Text>}
+      </>}
     </View>
-    {community.testing && <Copy small>Private test round · Saved stock unchanged.</Copy>}
-    {lobby && !community.testing && <View style={panelStyles.invite}>
-      <Text accessibilityRole="header" style={styles.subheading}>Invite your community</Text>
-      <Copy small>Share this code so friends can join your round.</Copy>
-      <Text selectable style={panelStyles.code}>{community.code}</Text>
-      <Button label={copied ? 'Community code copied' : 'Copy community code'} style={{ alignItems: 'center' }} onPress={() => { void copyCode(); }}>{copied ? 'Copied' : 'Copy code'}</Button>
-      {(copyError || copied) && <Text accessibilityLiveRegion="polite" style={[styles.small, { color: copyError ? colors.highlight : accent }]}>{copyError || 'Code copied. Ready to share.'}</Text>}
-    </View>}
     {(active || community.status === 'finished') && <View style={panelStyles.chart}><CompetitiveChart localUserId={snapshot?.user.id} community={community} zone={state?.zone || 'UTC'} /></View>}
     <View style={panelStyles.sectionHeader}><Text accessibilityRole="header" style={panelStyles.playersTitle}>{lobby || community.status === 'cancelled' ? 'Players' : 'Leaderboard'}</Text><Text style={styles.small}>{players.length} {players.length === 1 ? 'player' : 'players'}</Text></View>
     <View style={panelStyles.roster}>{standings.map(player => {
@@ -97,16 +98,16 @@ export function CommunityPanel({ community }: { community: Community }) {
 
 const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   content: { gap: 34 },
-  roundHeader: { gap: 18, alignItems: 'center', paddingTop: 8, paddingBottom: 24, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  roundHeader: { gap: 12, alignItems: 'center', paddingTop: 8, paddingBottom: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   chart: { paddingBottom: 14 },
-  name: { width: '100%', color: colors.text, fontSize: 46, textAlign: 'center', fontWeight: '800', letterSpacing: -1.3 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { width: '100%', color: colors.orange, fontSize: 46, textAlign: 'center', fontWeight: '800', letterSpacing: -1.3 },
+  statusRow: { width: '100%', flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   countdown: { alignItems: 'center', gap: 5, paddingTop: 12 },
   timer: { color: colors.accent, fontSize: 34, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
-  invite: { gap: 12 },
-  code: { color: colors.accent, fontSize: 28, fontWeight: '700', letterSpacing: 2, paddingVertical: 2 },
+  invite: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' },
+  code: { color: colors.text, fontSize: 23, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: 1.5 },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   playersTitle: { color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -.6 },
   roster: { marginTop: -20 },

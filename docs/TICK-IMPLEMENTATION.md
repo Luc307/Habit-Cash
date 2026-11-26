@@ -4,6 +4,29 @@ Tick is the small orange companion who lives beside the Habit Cash wordmark. He 
 
 Luc approved the interactive storyboard. The [current design](../DESIGN.md) is the layout baseline. Commit `b509356` preserves the selected Tick artwork at `docs/design-references/tick-character.png`. The motion uses the current chart and save flow. The playtest experiment below is a proposal.
 
+## Layer 4 interaction map
+
+Layer 4 is the orange Tick above the working interface. Each interaction has a trigger and a clear handoff. The proposed interactions for Plan, Goals, and Compete are future additions.
+
+| Screen or event | Trigger and response |
+| --- | --- |
+| Return opening | After more than three minutes away, Tick hops along the opening wave. Skip or the end returns control to Home. |
+| First-use introduction | Tick catches the fictional checkmark and climbs the chart. He watches the first habit setup, then reacts to the practice check-in. Start tracking saves the habit and opens Home. |
+| Home header | Tick perches by the wordmark. The perch hides while the same character appears in a scene. |
+| Home after a missed planned day | Show the warm pose beside the five-second comeback message. Keep today’s eligible actions available in the normal list. |
+| Home check-in | After a successful save for today, Tick catches the checkmark and climbs from the real before price to the real after price. First save lasts 2.85 seconds, repeats 1.92 seconds, and a combined reward lasts 3.9 seconds. Continue returns to the list. |
+| Home undo or relapse | Use the steady pose after the saved correction. Let the updated row and chart communicate the result. |
+| Perfect day, stock milestone, Quit milestone | Combine Perfect day and stock milestones with the triggering Home check-in when available. Standalone scenes show the earned result. For Quit, Tick braces as the chain releases beside the objective and reward. |
+| Progress Daily progress | With sufficient elapsed history, Tick appears beside one plan-versus-check-in insight. Edit habit opens the existing editor. |
+| Progress chart and Stock detail | Tick follows the user’s selected chart point during inspection. The normal price and date show alongside him. He leaves the plot when selection clears. |
+| Plan and editor | Keep the header perch. Future beat: after the first objective created in Plan saves, Tick nods once from the perch while the new row appears. |
+| Goals and goal detail | Keep the header perch. Future beat: when a saved amount first reaches its target, Tick lands beside the filled meter once. Keep the target and value readable. |
+| Community and Ranked | Keep the header perch. Future beat: on the user’s first successfully started Community round, Tick takes one step beside the stage label. Keep roster, code and Ranked results visible. |
+| Account and Safety and privacy | Keep Tick still on the Account perch. The privacy document, consent, destructive confirmations, and errors stay focused on their controls and copy. |
+| Preview routes and shortcuts | Intro Preview and Introduction Preview use temporary scenes. Shift+C, Shift+M, and Shift+Q rehearse celebrations without writing progress. |
+
+A failed save, a background sync, and passive stock movement leave Tick at rest. Keep routine scenes interruptible. Reduced motion uses still poses and keeps routine check-ins on Home.
+
 ## What to learn from Duolingo
 
 | Published pattern | Application to Habit Cash |

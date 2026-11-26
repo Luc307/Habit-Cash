@@ -13,6 +13,7 @@ import { useFeedback } from '../components/feedback';
 import { LeagueBadge } from '../components/league-badge';
 import { AnalyticsChoice } from '../components/analytics-choice';
 import { BrowserNotificationSettings } from '../components/browser-notification-settings';
+import { AccountSessionActions } from '../components/account-session-actions';
 import { SettingRow, SettingSwitch } from '../components/setting-row';
 
 export default function Account() {
@@ -134,6 +135,7 @@ export default function Account() {
     <View style={{ gap: 8 }}>
       <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
       {account.signedIn && (account.error || account.offline || account.conflict) && <Copy small>Sync needs attention.</Copy>}
+      <AccountSessionActions />
     </View>
   </Screen>;
 }

@@ -3,22 +3,22 @@ name: Habit Cash
 description: A local-first tracker with a fictional stock chart.
 colors:
   night-ink: "#141E3D"
-  cream: "#FCF5EE"
+  light-workspace: "#EFF6FF"
   cool-blue: "#D7EFFF"
   persimmon: "#FF5C34"
   stock-gain-text: "#FFB89E"
   header-text: "#FFF9F1"
   header-control: "#233054"
   header-control-border: "#6F809E"
-  light-text: "#182741"
-  light-surface: "#FFFBF3"
-  light-action: "#234FBD"
+  light-text: "#121D31"
+  light-surface: "#FAFCFF"
+  light-action: "#7C306F"
   dark-workspace: "#101A2D"
   dark-surface: "#182741"
-  dark-text: "#F8F0E1"
-  dark-action: "#88ACFF"
-  light-tab-lens: "#FFE2D6"
-  dark-tab-lens: "#613B39"
+  dark-text: "#F7FAFF"
+  dark-action: "#E5AEF1"
+  light-tab-lens: "#F1E2F4"
+  dark-tab-lens: "#362943"
 typography:
   wordmark:
     fontFamily: system-ui
@@ -50,9 +50,9 @@ A single canvas joins the Night Ink header to the reading surface. Its wave trav
 
 ## Colors
 
-Cream is the light workspace color. Dark appearance uses a navy workspace and cream text. Both appearances use Night Ink for the header, Cool Blue for its chart, and Persimmon to mark stock gains. Cobalt and pale blue identify actions. Gold identifies stock milestones. Warnings and losses use amber with clear labels. Overdue text uses the theme highlight. Category tiles keep muted tints in views that show category icons.
+Ice blue and navy anchor the workspace. Both appearances use Night Ink for the header, Cool Blue for its chart, and Persimmon to mark stock gains. Reddish purple identifies actions and selections. Orange identifies Tick, personal-goal tags, and Community round names. Gold identifies stock milestones. Red marks errors and account deletion.
 
-The return opening uses the same workspace and Night Ink as the app. The white title (#FFFFFF) uses a Night Ink edge for contrast on cream.
+The return opening uses the same workspace and Night Ink as the app. The white title (#FFFFFF) uses a Night Ink edge for contrast.
 
 Appearance follows the device. When the device appearance is unavailable, local time selects light from 07:00 to 18:59. The status bar uses light content above the Night Ink header. Safety and privacy and account deletion use a white page with black text, simple dividers and underlined actions.
 
@@ -68,7 +68,7 @@ Home uses a 141-point chart. Full detail charts use 58% of measured width, bound
 
 ## Elevation & Depth
 
-The canvas is the background layer. Text, charts, and tables use the foreground directly, with aligned columns and thin dividers between groups. Interactive controls sit above the content. Use a translucent glass capsule with a bright rim, directional reflection and press response. Cobalt marks the active tab, the current mode and a screen’s main action. Use the native clear or tinted regular glass effect on supported iOS. The web uses a translucent backdrop and specular edges. Android and Reduce Transparency use opaque neutral surfaces. Reduced motion settles selection immediately. Tick occupies a character layer above the interface.
+The canvas is the background layer. Text, charts, and tables use the foreground directly, with aligned columns and thin dividers between groups. Interactive controls sit above the content. Use a translucent glass capsule with a bright rim, directional reflection and press response. Use the native clear or tinted regular glass effect on supported iOS. The web uses a translucent backdrop and specular edges. Android and Reduce Transparency use opaque neutral surfaces. Reduced motion settles selection immediately. Tick occupies layer 4 above the interface.
 
 ## Shapes
 
@@ -99,15 +99,15 @@ Daily progress uses a seven-column grid up to 252 points wide with the first dat
 
 ### Plan, Goals, and Account
 
-Plan keeps category filters and the category icon on standard objective cards. Create is a tall, centered orange glass button. The task date picker uses an inline calendar with weeks beginning on Monday. It retains month controls, Today, and No date.
+Plan keeps category filters and the category icon on standard objective cards. Plan and Goals share a centered, softly tinted Create button at 60% width. The task date picker uses an inline calendar with weeks beginning on Monday. It retains month controls, Today, and No date.
 
-Goals gives the primary personal goal a full-width overview with its amount target or weekly check-in count. Other goals sit in a vertical list below. Each goal opens a detail screen with the Monday–Sunday check-in strip, linked habits, stock contributions, the optional amount editor, and the primary-goal action. The stock detail page shows the next stock milestone and its rewards below the chart.
+Goals centers the primary goal name above its orange tag and amount target or weekly check-in count. Secondary goals use the same layout at a smaller scale. Each goal opens a detail screen with the Monday–Sunday check-in strip, linked habits, stock contributions, the optional amount editor, and the primary-goal action. The goal form uses Plan’s fields and actions, with a purple name section.
 
-Account uses divided settings rows with switches. Safety and privacy groups policy links, backups and sync, community safety, account actions, and help. Policy links use underlined text.
+Account uses divided settings rows with switches and a rounded reminder-time control. Account and Safety and privacy use a light orange sign-out button and a red deletion button, each with inline confirmation. Safety and privacy groups data, community safety, help, and account access. Policy links use underlined text.
 
 ### Community and Ranked
 
-Compete centers the Community and Ranked selector. Community gives the round name the largest type and centers its status, duration, and countdown. Space and dividers separate the invite and roster. Avatars come before names, with league and host details below. The invite code and roster sit directly on the workspace. Thin rules separate rows, and cobalt identifies the current player. Active rounds put the countdown above the chart and sort standings by growth with right-aligned percentages. Community charts use a solid local line and muted dashed opponent lines. Results reveal round information, finish, stock change, standings, and the growth chart in order over 2.1 seconds. Exit stays available throughout and clears the safe area. Reduced motion shows the sections together.
+Compete centers the Community and Ranked selector at 80% width. Community centers the round name in orange, with stage at left and duration at right underneath. The invite code and copy button share one row above the roster divider. Avatars come before names, with league and host details below. Round actions follow the roster. Active rounds put the countdown above the chart and sort standings by growth with right-aligned percentages. Community charts use a solid local line and muted dashed opponent lines. Results reveal round information, finish, stock change, standings, and the growth chart in order over 2.1 seconds. Exit stays available throughout and clears the safe area. Reduced motion shows the sections together.
 
 Ranked centers a large league progress ring and puts the league name ahead of the Elo rating. The league overview opens in an 88%-height bottom sheet with a dimmed backdrop, drag handle, spring return, and reduced-motion handling. Active rounds group Leaderboard, Your objectives, and Feed with dividers and consistent headings. The evidence sheet keeps camera and photo library options, a preview, and one upload action. Objective rows distinguish completed actions awaiting a photo, accepted photos, and removed credit. Feed posts show the player and objective above the photo, with completion and upload timestamps and a reversible flag count in the footer. Two flags dim the evidence. Competition and result charts display percentages.
 

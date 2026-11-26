@@ -21,6 +21,7 @@ test('community actions initialize account progress automatically and preserve i
     assert.equal(service.snapshot(a.user.id).linkedRun, null);
     command(a.user.id, '/create', create);
     const created = service.snapshot(a.user.id);
+    assert.match(created.community!.code, /^[A-Z0-9]{6}$/);
     assert.equal(created.linkedRun, offer.run);
     assert.equal(created.personalValue, 100);
     command(a.user.id, '/create', create);

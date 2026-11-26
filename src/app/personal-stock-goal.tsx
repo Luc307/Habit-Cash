@@ -14,7 +14,7 @@ function leave() {
 
 function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
   const { busy, act } = useStore();
-  const { styles } = useTheme();
+  const { colors, styles } = useTheme();
   const saving = useRef(false);
   const draftId = useRef<string>(undefined);
   const left = useRef(false);
@@ -59,8 +59,12 @@ function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
   }
 
   return <View style={{ gap: 22 }}>
-    <Field label="What are you working toward?" placeholder="Run my first 5K"
-      value={name} onChangeText={setName} maxLength={PERSONAL_GOAL_MAX_LENGTH} editable={!busy} />
+    <View style={{ backgroundColor: colors.selected, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 22 }}>
+      <Field label="What are you working toward?" labelStyle={{ ...styles.subheading, color: colors.accent }}
+        placeholder="Run my first 5K" value={name} onChangeText={setName}
+        maxLength={PERSONAL_GOAL_MAX_LENGTH} editable={!busy} />
+    </View>
+    <Divider />
     <View style={{ gap: 10 }}>
       <Heading>Link habits</Heading>
       <Copy small>{habits.length ? 'Select the habits that help you reach this goal.' : 'Create a habit in Plan, then return here to link it.'}</Copy>
@@ -72,7 +76,7 @@ function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
         </Button>)}
       </View>}
     </View>
-    <Divider tight />
+    <Divider />
     <View style={{ gap: 10 }}>
       <Button quiet style={{ alignSelf: 'flex-start', minHeight: 48 }} disabled={busy} onPress={() => {
         setTrackAmount(value => !value);
@@ -98,7 +102,7 @@ export default function PersonalStockGoal() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { state } = useStore();
   const goal = state && id ? personalGoals(state).find(item => item.id === id) : undefined;
-  return <Screen title={id ? 'Edit goal' : 'Set a goal'} back backFallback="/goals">
+  return <Screen title={id ? 'Edit goal' : 'Create goal'} back backFallback="/goals">
     {state && (id && !goal ? <Copy>This goal no longer exists.</Copy> : <GoalEditor key={id ?? 'new'} state={state} goal={goal} />)}
   </Screen>;
 }

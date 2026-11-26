@@ -19,7 +19,7 @@ export { colors, styles, useTheme } from './theme';
 export function Copy({ children, small = false }: { children: ReactNode; small?: boolean }) { const { styles } = useTheme(); return <Text style={small ? styles.small : styles.text}>{children}</Text>; }
 export function Heading({ children }: { children: ReactNode }) { const { styles } = useTheme(); return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Divider({ tight = false }: { tight?: boolean }) { const { styles } = useTheme(); return <View style={[styles.divider, tight && { marginVertical: 0 }]} />; }
-export function Button({ children, onPress, selected, disabled, quiet = false, primary = false, accentColor, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; primary?: boolean; accentColor?: string; label?: string; style?: ViewStyle }) { const { colors, styles, isDark, isDocument } = useTheme();
+export function Button({ children, onPress, selected, disabled, quiet = false, primary = false, accentColor, solid, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; primary?: boolean; accentColor?: string; solid?: { background: string; text: string }; label?: string; style?: ViewStyle }) { const { colors, styles, isDark, isDocument } = useTheme();
   const feedback = useFeedback();
   const reduced = useReducedMotion();
   const [pressed, setPressed] = useState(false);
@@ -41,17 +41,23 @@ export function Button({ children, onPress, selected, disabled, quiet = false, p
   return <AnimatedPressable accessibilityRole="button" accessibilityLabel={label} aria-pressed={selected}
     accessibilityState={{ disabled: !!disabled, ...(selected !== undefined ? { selected } : {}) }} disabled={disabled}
     onPressIn={() => press(true)} onPressOut={() => press(false)} onPress={() => { feedback('tap'); onPress(); }}
-    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14 }, style, isDocument && { paddingHorizontal: 0 }, {
-      backgroundColor: 'transparent', borderWidth: 0, boxShadow: 'none', borderRadius: 999, overflow: 'visible',
+    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14 }, style, isDocument && !solid && { paddingHorizontal: 0 }, {
+      backgroundColor: solid?.background ?? 'transparent', borderWidth: 0, boxShadow: 'none', borderRadius: 999, overflow: 'visible',
       opacity: disabled ? .45 : 1,
       transform: [{ scale: pressure.interpolate({ inputRange: [0, 1], outputRange: [1, .965] }) }],
     }]}>
-    {!isDocument && <GlassSurface interactive tinted={primary || selected} tintColor={accentColor} selected={pressed} style={StyleSheet.absoluteFill} />}
+    {!isDocument && !solid && <GlassSurface interactive tinted={primary || selected} tintColor={accentColor} selected={pressed} style={StyleSheet.absoluteFill} />}
     <Text style={[styles.buttonText,
-      isDocument ? { color: colors.text, textDecorationLine: 'underline' }
+      solid ? { color: solid.text, textAlign: 'center' }
+        : isDocument ? { color: colors.text, textDecorationLine: 'underline' }
         : { color: primary || selected ? accentColor ?? colors.accent : isDark ? glassWhite : glassInk, textAlign: 'center' },
       (primary || selected) && { fontWeight: '700' }]}>{children}</Text>
   </AnimatedPressable>;
+}
+export function CreateButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return <Button primary solid={{ background: colors.selected, text: colors.accent }}
+    style={{ alignSelf: 'center', width: '60%', minHeight: 58 }} onPress={onPress}>Create</Button>;
 }
 export function FieldError({ children }: { children?: string }) {
   const { colors, styles } = useTheme();
@@ -195,7 +201,7 @@ export function Screen({
   </SafeAreaView>;
 }
 export function Empty({ title, children }: { title: string; children: ReactNode }) { const { styles } = useTheme(); return <View style={{ gap: 10, paddingVertical: 22 }}><Text style={styles.subheading}>{title}</Text><Copy>{children}</Copy></View>; }
-export function Confirm({ title, children, action, onCancel, onConfirm }: { title: string; children: ReactNode; action: string; onCancel: () => void; onConfirm: () => void }) {
+export function Confirm({ title, children, action, disabled, solid, onCancel, onConfirm }: { title: string; children: ReactNode; action: string; disabled?: boolean; solid?: ComponentProps<typeof Button>['solid']; onCancel: () => void; onConfirm: () => void }) {
   const { styles } = useTheme();
   const reduced = useReducedMotion();
   const [reveal] = useState(() => new Animated.Value(reduced ? 1 : 0));
@@ -207,7 +213,7 @@ export function Confirm({ title, children, action, onCancel, onConfirm }: { titl
   }, [reduced, reveal]);
   return <View style={{ gap: 10 }}>
     <Animated.View style={{ opacity: reveal, gap: 6 }}><Heading>{title}</Heading><Copy>{children}</Copy></Animated.View>
-    <View style={styles.row}><Button onPress={onConfirm}>{action}</Button><Button quiet onPress={onCancel}>Cancel</Button></View>
+    <View style={styles.row}><Button solid={solid} disabled={disabled} onPress={onConfirm}>{action}</Button><Button quiet disabled={disabled} onPress={onCancel}>Cancel</Button></View>
   </View>;
 }
 export function Icon({ name, color: suppliedColor, size = 22 }: { name: string; color?: string; size?: number }) { const { colors } = useTheme(); const color = suppliedColor ?? colors.text;

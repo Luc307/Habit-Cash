@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { normalizeUsername, validUsername } from '../src/domain/username';
 import { validProfilePicture } from '../src/domain/profile-picture';
@@ -264,8 +264,9 @@ export class CompetitiveService {
       if (this.current(user)) throw new ApiError('Leave your current community first.', 409);
       const name = text(input.name, 40), duration = Number(input.duration);
       if (!Number.isInteger(duration) || duration < 1 || duration > 30) throw new ApiError('Choose a duration from 1 to 30 days.');
-      const round: Round = { id: randomUUID(), name, duration, code: randomBytes(5).toString('hex').toUpperCase(), creator: user, status: 'lobby', startsAt: null, endsAt: null, members: [{ user, joined: now, left: null, course: null, run: null, rank: null }] };
-      while (this.db.prepare('SELECT id FROM communities WHERE code=?').get(round.code)) round.code = randomBytes(5).toString('hex').toUpperCase();
+      const newCode = () => randomInt(36 ** 6).toString(36).padStart(6, '0').toUpperCase();
+      const round: Round = { id: randomUUID(), name, duration, code: newCode(), creator: user, status: 'lobby', startsAt: null, endsAt: null, members: [{ user, joined: now, left: null, course: null, run: null, rank: null }] };
+      while (this.db.prepare('SELECT id FROM communities WHERE code=?').get(round.code)) round.code = newCode();
       this.saveRound(round); this.db.prepare('INSERT INTO memberships VALUES(?,?,1)').run(user, round.id);
     } else if (path === '/join') {
       if (this.current(user)) throw new ApiError('You already belong to a community.', 409);
