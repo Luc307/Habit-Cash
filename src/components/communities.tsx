@@ -10,7 +10,7 @@ import { useStore } from '../data/store';
 import { liveCompetitionResult, pendingCompetitionResult } from '../domain/competition-result';
 
 export function Communities({ switcher, back }: { switcher: ReactNode; back?: boolean }) {
-  const { colors, styles } = useTheme();
+  const { styles } = useTheme();
   const account = useCompetitive();
   const { state, update } = useStore();
   const [dialog, setDialog] = useState<'notice' | 'tools' | null>(null);
@@ -24,7 +24,6 @@ export function Communities({ switcher, back }: { switcher: ReactNode; back?: bo
   const community = current?.status === 'lobby' || current?.status === 'active' ? current : null;
   const rejected = local?.rejected.at(-1);
   const open = (action: 'create' | 'join') => router.push({ pathname: '/community', params: { action } });
-  const primary = { backgroundColor: colors.highlight, borderColor: colors.highlight, alignItems: 'center' } as const;
   useEffect(() => {
     const visible = focused && account.ready && account.signedIn;
     const result = liveCompetitionResult(local, watchingRound.current, visible);
@@ -57,8 +56,8 @@ export function Communities({ switcher, back }: { switcher: ReactNode; back?: bo
       {account.error ? <Text accessibilityRole="alert" numberOfLines={2} style={styles.small}>{account.error}</Text> : null}
       {results}
       {rejected && <Button quiet style={{ alignItems: 'center' }} onPress={() => setDialog('notice')}>Review sync notice</Button>}
-      {!account.signedIn ? <Button style={primary} onPress={() => router.push('/account')}>Sign in to join</Button> : <>
-        <Button disabled={!account.ready || account.busy} style={primary} onPress={() => open('create')}>Create community</Button>
+      {!account.signedIn ? <Button primary onPress={() => router.push('/account')}>Sign in to join</Button> : <>
+        <Button disabled={!account.ready || account.busy} primary onPress={() => open('create')}>Create community</Button>
         <Button disabled={!account.ready || account.busy} style={{ alignItems: 'center' }} onPress={() => open('join')}>Join with code</Button>
       </>}
     </CompetitionTab>}

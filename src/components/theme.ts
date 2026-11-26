@@ -6,7 +6,7 @@ import { useStore } from '../data/store';
 const darkColors = {
   controlSurface: '#20324D', controlBorder: '#526A8A', controlShadow: '0 2px 5px #00000033',
   background: '#101A2D', surface: '#182741', text: '#F8F0E1', secondary: '#B4C2D8',
-  divider: '#334563', grid: '#2A3B56', accent: '#88ACFF', mint: '#88ACFF',
+  divider: '#334563', grid: '#2A3B56', accent: '#94B7FF', mint: '#94B7FF',
   highlight: '#FF4D57', danger: '#EAC78B', dangerSurface: '#3A3023',
   goal: '#F6CA70', goalGlow: '#F0AD36',
   empty: '#23334F', glass: 'rgba(18,29,49,0.82)', selected: '#263E69',
@@ -15,7 +15,7 @@ export type ThemeColors = typeof darkColors;
 const lightColors: ThemeColors = {
   controlSurface: '#FFFBF3', controlBorder: '#AA9F8E', controlShadow: '0 2px 5px #18274114',
   background: '#FCF5EE', surface: '#FFFBF3', text: '#182741', secondary: '#51617B',
-  divider: '#DED8CE', grid: '#E7E1D8', accent: '#234FBD', mint: '#234FBD',
+  divider: '#DED8CE', grid: '#E7E1D8', accent: '#2452C2', mint: '#2452C2',
   highlight: '#B22B3D', danger: '#77511B', dangerSurface: '#F3E8D1', empty: '#EAE6DE',
   goal: '#765F39', goalGlow: '#C8BBA3',
   glass: 'rgba(255,251,243,0.82)', selected: '#BFDAFF',
@@ -43,7 +43,7 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
     tile: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider, gap: 12 },
     input: { color: colors.text, borderBottomColor: colors.divider, borderBottomWidth: 1, paddingVertical: 12, fontSize: 17, minHeight: 48 },
-    button: { ...control, minHeight: 52, paddingHorizontal: 18, paddingVertical: 14, justifyContent: 'center', overflow: 'hidden' },
+    button: { minHeight: 46, maxWidth: '100%', alignSelf: 'flex-start', paddingHorizontal: 18, paddingVertical: 10, justifyContent: 'center', borderRadius: 999 },
     buttonText: { color: colors.text, fontSize: 15, fontWeight: '600' },
     divider: { height: 1, backgroundColor: colors.divider, marginVertical: 10 },
   });
@@ -52,7 +52,7 @@ const darkTheme = { colors: darkColors, styles: createStyles(darkColors), isDark
 const lightTheme = { colors: lightColors, styles: createStyles(lightColors), isDark: false, isDocument: false };
 const documentColors: ThemeColors = {
   controlSurface: '#FFFFFF', controlBorder: '#A3A3A3', controlShadow: 'none',
-  background: '#FFFFFF', surface: '#FFFFFF', text: '#171717', secondary: '#525252',
+  background: '#FFFFFF', surface: '#FFFFFF', text: '#101010', secondary: '#404040',
   divider: '#D4D4D4', grid: '#D4D4D4', accent: '#171717', mint: '#171717',
   highlight: '#171717', danger: '#171717', dangerSurface: '#F5F5F5',
   goal: '#171717', goalGlow: '#D4D4D4', empty: '#F5F5F5', glass: '#FFFFFF', selected: '#E5E5E5',

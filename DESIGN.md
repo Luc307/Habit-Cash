@@ -54,7 +54,7 @@ Cream is the light workspace color. Dark appearance uses a navy workspace and cr
 
 The return opening uses the same workspace and Night Ink as the app. The white title (#FFFFFF) uses a Night Ink edge for contrast on cream.
 
-Appearance follows the device. When the device appearance is unavailable, local time selects light from 07:00 to 18:59. The status bar uses light content above the Night Ink header. Safety and privacy and account deletion use white reading surfaces with near-black text.
+Appearance follows the device. When the device appearance is unavailable, local time selects light from 07:00 to 18:59. The status bar uses light content above the Night Ink header. Safety and privacy and account deletion use a white page with black text, simple dividers and underlined actions.
 
 ## Typography
 
@@ -68,7 +68,7 @@ Home uses a 141-point chart. Full detail charts use 58% of measured width, bound
 
 ## Elevation & Depth
 
-The canvas is the background layer. Text, charts, and tables use the foreground directly, with aligned columns and thin dividers between groups. Interactive controls sit above the content. Use a shared neutral glass capsule, a subtle edge, a press response, and a neutral selection lens in both themes. Supported iOS uses the native clear Liquid Glass effect. The web uses a lightly translucent fallback. Android and Reduce Transparency use opaque neutral surfaces. Reduced motion settles selection immediately. The character layer is reserved.
+The canvas is the background layer. Text, charts, and tables use the foreground directly, with aligned columns and thin dividers between groups. Interactive controls sit above the content. Use a translucent glass capsule with a bright rim, directional reflection and press response. Cobalt marks the active tab, the current mode and a screen’s main action. Use the native clear or tinted regular glass effect on supported iOS. The web uses a translucent backdrop and specular edges. Android and Reduce Transparency use opaque neutral surfaces. Reduced motion settles selection immediately. Tick occupies a character layer above the interface.
 
 ## Shapes
 
@@ -79,7 +79,7 @@ The divider is shared by the opening and the app. Fields use an underline and an
 
 ### Navigation and controls
 
-Home, Plan, Progress, Goals, and Compete use icon-only tabs with accessible names and selected states. Compete keeps unread counts and accessible notices. The existing Expo Router tab navigator keeps route handling, current-tab behavior, and horizontal gestures in nested content. Floating navigation is at most 592 points wide, sits at least 12 points from the sides, and clears the bottom safe area. Keyboard show and hide events control bar visibility.
+Home, Plan, Progress, Goals, and Compete use labeled icon tabs with accessible names and selected states. Compete keeps unread counts and accessible notices. The existing Expo Router tab navigator keeps route handling, current-tab behavior, and horizontal gestures in nested content. Floating navigation is at most 426 points wide, sits at least 12 points from the sides, and clears the bottom safe area. Keyboard show and hide events control bar visibility.
 
 Shared buttons are at least 52 points high, compact buttons 44, and fields 56. Controls use a single border and a soft shadow. Buttons compress slightly on press. Compact home rows preserve the separate edit, check-off, undo, and relapse actions, and read-only dates retain their disabled state.
 
@@ -107,7 +107,7 @@ Account uses divided settings rows with switches. Safety and privacy groups poli
 
 ### Community and Ranked
 
-Community lobbies keep the round name, phase, duration, selectable invite code, and player roster. Avatars come before names, with league and host details below. The current player uses the reading surface. Active rounds put the countdown above the chart and sort standings by growth with right-aligned percentages. Community charts use a solid local line and muted dashed opponent lines. Results reveal round information, finish, stock change, standings, and the growth chart in order over 2.1 seconds. Exit stays available throughout and clears the safe area. Reduced motion shows the sections together.
+Community lobbies keep the round name, phase, duration, selectable invite code, and player roster. Avatars come before names, with league and host details below. The invite code and roster sit directly on the workspace. Thin rules separate rows, and cobalt identifies the current player. Active rounds put the countdown above the chart and sort standings by growth with right-aligned percentages. Community charts use a solid local line and muted dashed opponent lines. Results reveal round information, finish, stock change, standings, and the growth chart in order over 2.1 seconds. Exit stays available throughout and clears the safe area. Reduced motion shows the sections together.
 
 Ranked keeps the league emblem and rating in a progress ring. The league overview opens in an 88%-height bottom sheet with a dimmed backdrop, drag handle, spring return, and reduced-motion handling. Active rounds group Leaderboard, Your objectives, and Feed with dividers and consistent headings. The evidence sheet keeps camera and photo library options, a preview, and one upload action. Objective rows distinguish completed actions awaiting a photo, accepted photos, and removed credit. Feed posts show the player and objective above the photo, with completion and upload timestamps and a reversible flag count in the footer. Two flags dim the evidence. Competition and result charts display percentages.
 

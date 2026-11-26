@@ -21,7 +21,7 @@ const tabs = [
 ] as const;
 
 function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { scrollX: Animated.Value; tabIndex: number }) {
-  const { isDark } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
@@ -32,12 +32,14 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
   const width = Platform.OS === 'web' && !stored ? 320 : viewportWidth;
   const account = useCompetitive();
   const ranked = useRanked();
-  const margin = Math.max(12, (width - 592) / 2);
+  const padding = 4;
+  const gap = 2;
+  const margin = Math.max(12, (width - 426) / 2);
   // Match the row's padding and gaps, including after viewport rotation.
-  const tabWidth = (width - margin * 2 - 12 - (tabs.length - 1) * 2) / tabs.length;
+  const tabWidth = (width - margin * 2 - padding * 2 - (tabs.length - 1) * gap) / tabs.length;
   const position = Platform.OS === 'web' && !stored
-    ? tabIndex * (tabWidth + 2)
-    : scrollX.interpolate({ inputRange: [0, width * (tabs.length - 1)], outputRange: [0, (tabWidth + 2) * (tabs.length - 1)], extrapolate: 'clamp' });
+    ? tabIndex * (tabWidth + gap)
+    : scrollX.interpolate({ inputRange: [0, width * (tabs.length - 1)], outputRange: [0, (tabWidth + gap) * (tabs.length - 1)], extrapolate: 'clamp' });
   const communityReady = account.signedIn && !!pendingCompetitionResult(stored?.competitive);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
@@ -45,14 +47,14 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
     return () => { show.remove(); hide.remove(); };
   }, []);
   if (keyboard) return null;
-  return <Animated.View accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 32, boxShadow: '0 8px 28px #00000026' }, arrival(0)]}>
-    <GlassSurface interactive style={{ borderRadius: 32, padding: 6, flexDirection: 'row', gap: 2 }}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: tabWidth, borderRadius: 25, borderCurve: 'continuous', backgroundColor: isDark ? '#FFFFFF26' : '#00000013', borderWidth: 1, borderColor: isDark ? '#FFFFFF35' : '#FFFFFFC0', transform: [{ translateX: position }] }} />
+  return <Animated.View accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 32, boxShadow: '0 8px 22px #00000026' }, arrival(0)]}>
+    <GlassSurface interactive style={{ borderRadius: 32, padding, flexDirection: 'row', gap }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: padding, top: padding, bottom: padding, width: tabWidth, borderRadius: 25, borderCurve: 'continuous', backgroundColor: `${colors.accent}20`, borderWidth: 1, borderColor: `${colors.accent}33`, transform: [{ translateX: position }] }} />
       {tabs.map(({ name, title, icon }) => {
         const route = state.routes.find(route => route.name === name);
         if (!route) return null;
         const selected = route.key === state.routes[state.index]?.key;
-        const tint = isDark ? glassWhite : glassInk;
+        const tint = selected ? colors.accent : isDark ? glassWhite : glassInk;
         const resultsReady = route.name === 'compete' ? ranked.unreadResultIds.length + Number(communityReady) : 0;
         const matchReady = route.name === 'compete' && !!ranked.unreadMatchId;
         const unread = resultsReady + Number(matchReady);
@@ -65,9 +67,10 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
             if (!selected) navigation.navigate(route.name, route.name === 'compete' ? undefined : route.params);
           }}
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 25, justifyContent: 'center', alignItems: 'center', opacity: pressed ? .76 : 1, transform: [{ scale: pressed ? .94 : 1 }] })}>
-          <Icon name={icon} color={tint} size={23} />
-          {unread > 0 && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, minWidth: 18, paddingHorizontal: 3, height: 18, borderRadius: 9, backgroundColor: isDark ? glassWhite : glassInk, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: isDark ? glassInk : glassWhite, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text></View>}
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 51, borderRadius: 25, gap: 2, justifyContent: 'center', alignItems: 'center', opacity: pressed ? .76 : 1, transform: [{ scale: pressed ? .94 : 1 }] })}>
+          <Icon name={icon} color={tint} size={21} />
+          <Text aria-hidden numberOfLines={1} style={{ color: tint, fontSize: 10, fontWeight: selected ? '700' : '600' }}>{title}</Text>
+          {unread > 0 && <View accessible={false} style={{ position: 'absolute', top: 2, right: 5, minWidth: 18, paddingHorizontal: 3, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}><Text style={{ color: isDark ? glassInk : glassWhite, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text></View>}
         </Pressable>;
       })}
     </GlassSurface>

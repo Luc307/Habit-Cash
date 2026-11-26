@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
-import { LEAGUES, leagueDivisions, leagueFor, rankFor } from '../domain/ranked';
+import { LEAGUES, leagueDivisions, rankFor } from '../domain/ranked';
 import { shouldDismissSheet } from '../domain/gestures';
 import { useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
@@ -80,7 +80,7 @@ export function LeagueJourney({ rating, onClose, children }: { rating: number; o
     node.addEventListener('pointerdown', down); node.addEventListener('pointermove', move); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up);
     return () => { node.removeEventListener('pointerdown', down); node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up); };
   }, [begin, drag, header, release, settle]);
-  const current = rankFor(rating), league = leagueFor(rating);
+  const current = rankFor(rating);
   return <Modal visible transparent animationType="none" onRequestClose={close} onShow={() => { Animated.timing(drag, { toValue: 0, duration: reduced ? 0 : 260, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start(); }}>
     <View style={{ flex: 1 }}>
       <Animated.View style={{ position: 'absolute', inset: 0, backgroundColor: '#000', opacity: drag.interpolate({ inputRange: [0, height], outputRange: [.55, 0], extrapolate: 'clamp' }) }}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss leagues" onPress={close} style={{ flex: 1 }} /></Animated.View>
@@ -91,15 +91,15 @@ export function LeagueJourney({ rating, onClose, children }: { rating: number; o
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 20 }}><Text accessibilityRole="header" style={[styles.heading, { flex: 1, marginTop: 0 }]}>Leagues</Text><Button quiet label="Close leagues" onPress={close}>Back</Button></View>
           </View>
           <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 20 }}>
-            <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: 22, padding: 22, gap: 20 }}>
+            <View style={{ borderBottomWidth: 1, borderBottomColor: colors.divider, paddingBottom: 16, gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Text style={[styles.heading, { flex: 1, marginTop: 0 }]}>{current.name}</Text><LeagueEmblem rating={rating} size={68} /></View>
               <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}><Text style={[styles.subheading, { fontVariant: ['tabular-nums'] }]}>{rating} Elo</Text><Text style={styles.small}>{current.next ? `${current.next.minimum - rating} to ${current.next.name}` : 'Highest league'}</Text></View>
             </View>
             {LEAGUES.map((tier, index) => {
-              const divisions = leagueDivisions(index), next = LEAGUES[index + 1], selected = tier.name === league.name;
-              return <View key={tier.name} style={{ backgroundColor: colors.surface, borderRadius: 22, overflow: 'hidden', borderWidth: selected ? 1 : 0, borderColor: colors.divider }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', padding: 20, gap: 14 }}><LeagueEmblem rating={tier.minimum} size={64} /><View style={{ flex: 1, gap: 5 }}><Text accessibilityRole="header" style={styles.subheading}>{tier.name}</Text><Text style={[styles.small, { fontVariant: ['tabular-nums'] }]}>{tier.minimum}{next ? `–${next.minimum - 1}` : '+'} Elo</Text></View>{next && rating >= next.minimum && <Icon name="Check" color={colors.accent} />}</View>
-                {divisions.map(division => { const reached = rating >= division.minimum, active = current.minimum === division.minimum; return <View key={division.name} accessible accessibilityLabel={`${division.name}, ${division.minimum} Elo, ${active ? 'current rank' : reached ? 'reached' : 'locked'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.divider, backgroundColor: active ? colors.selected : undefined }}><View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: reached ? colors.selected : colors.background, alignItems: 'center', justifyContent: 'center' }}><Icon name={reached ? 'Check' : 'Lock'} size={16} color={reached ? colors.accent : colors.secondary} /></View><Text style={[styles.buttonText, { flex: 1, color: reached ? colors.text : colors.secondary }]}>{division.name}</Text><Text style={[styles.small, { fontVariant: ['tabular-nums'], fontWeight: '600', color: reached ? colors.accent : colors.secondary }]}>{division.minimum}</Text></View>; })}
+              const divisions = leagueDivisions(index), next = LEAGUES[index + 1];
+              return <View key={tier.name} style={{ gap: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 14 }}><LeagueEmblem rating={tier.minimum} size={64} /><View style={{ flex: 1, gap: 5 }}><Text accessibilityRole="header" style={styles.subheading}>{tier.name}</Text><Text style={[styles.small, { fontVariant: ['tabular-nums'] }]}>{tier.minimum}{next ? `–${next.minimum - 1}` : '+'} Elo</Text></View>{next && rating >= next.minimum && <Icon name="Check" color={colors.accent} />}</View>
+                {divisions.map(division => { const reached = rating >= division.minimum, active = current.minimum === division.minimum; return <View key={division.name} accessible accessibilityLabel={`${division.name}, ${division.minimum} Elo, ${active ? 'current rank' : reached ? 'reached' : 'locked'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider }}><View style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}><Icon name={reached ? 'Check' : 'Lock'} size={16} color={reached ? colors.accent : colors.secondary} /></View><Text style={[styles.buttonText, { flex: 1, color: active ? colors.accent : reached ? colors.text : colors.secondary }]}>{division.name}</Text><Text style={[styles.small, { fontVariant: ['tabular-nums'], fontWeight: '600', color: reached ? colors.accent : colors.secondary }]}>{division.minimum}</Text></View>; })}
               </View>;
             })}
             {children}

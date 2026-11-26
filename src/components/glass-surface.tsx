@@ -13,16 +13,19 @@ function subscribeTransparency(listener: () => void) {
 const browserTransparency = () => Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia(reducedTransparencyQuery).matches;
 const defaultTransparency = () => false;
 const supportsGlass = Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
-const lens: ViewStyle & { backdropFilter: string } = { backdropFilter: 'blur(6px) saturate(1.12)' };
+const lens: ViewStyle & { backdropFilter: string; backgroundImage: string } = {
+  backdropFilter: 'blur(8px) saturate(1.3)',
+  backgroundImage: 'linear-gradient(157deg, rgba(255,255,255,.36) 0%, rgba(255,255,255,0) 41%, rgba(255,255,255,.04) 67%, rgba(255,255,255,.19) 100%)',
+};
 
 export const glassInk = '#17212C';
 export const glassWhite = '#FFFFFF';
-export const glassRim = 'rgba(255,255,255,0.5)';
+const glassRim = 'rgba(255,255,255,0.5)';
 
-export function GlassSurface({ children, style, interactive = false, selected = false, onDark = false }: {
-  children?: ReactNode; style?: StyleProp<ViewStyle>; interactive?: boolean; selected?: boolean; onDark?: boolean;
+export function GlassSurface({ children, style, interactive = false, selected = false, onDark = false, tinted = false }: {
+  children?: ReactNode; style?: StyleProp<ViewStyle>; interactive?: boolean; selected?: boolean; onDark?: boolean; tinted?: boolean;
 }) {
-  const { isDark } = useTheme();
+  const { colors, isDark } = useTheme();
   const [nativeReduced, setReduced] = useState(Platform.OS === 'ios');
   const webReduced = useSyncExternalStore(subscribeTransparency, browserTransparency, defaultTransparency);
   const reduced = Platform.OS === 'web' ? webReduced : nativeReduced;
@@ -43,17 +46,20 @@ export function GlassSurface({ children, style, interactive = false, selected = 
 
   const opaque = reduced || Platform.OS === 'android';
   return <View style={[{ borderRadius: radius, borderCurve: 'continuous' }, style]}>
-    {native ? <GlassView glassEffectStyle="clear" isInteractive={interactive} colorScheme={dark ? 'dark' : 'light'}
+    {native ? <GlassView glassEffectStyle={tinted ? 'regular' : 'clear'} isInteractive={interactive} tintColor={tinted ? `${colors.accent}24` : undefined} colorScheme={dark ? 'dark' : 'light'}
       style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'continuous' }]} />
       : <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
         borderRadius: radius, borderCurve: 'continuous', borderWidth: 1, borderColor: glassRim,
-        borderBottomColor: 'rgba(120,120,120,0.3)',
-        backgroundColor: opaque ? dark ? '#303030' : '#F5F5F5' : 'rgba(255,255,255,0.15)',
-        boxShadow: 'inset 0 1px 1px #FFFFFF52, 0 2px 8px #00000020',
+        borderTopColor: dark ? '#FFFFFF76' : '#FFFFFF',
+        borderBottomColor: dark ? '#FFFFFF24' : '#826E5840',
+        backgroundColor: opaque ? dark ? '#2B2F38' : '#F5F5F5' : dark ? '#E0EEFF10' : '#FFFCF653',
+        boxShadow: dark
+          ? 'inset 0 1px 1px #FFFFFF45, inset 0 -2px 3px #FFFFFF16, 0 3px 8px #00000038'
+          : 'inset 0 1px 2px #FFFFFFE8, inset 0 -2px 3px #FFFFFFAD, 0 3px 9px #44312125',
       }, Platform.OS === 'web' && !reduced && lens]} />}
-    {selected && <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
-      borderRadius: radius, backgroundColor: dark ? '#FFFFFF23' : '#10101013',
-      borderWidth: 1, borderColor: dark ? '#FFFFFF38' : '#00000018',
+    {(selected || (tinted && !native)) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+      borderRadius: radius, backgroundColor: tinted ? `${colors.accent}${selected ? '31' : '1C'}` : dark ? '#FFFFFF23' : '#10101013',
+      borderWidth: 1, borderColor: tinted ? `${colors.accent}43` : dark ? '#FFFFFF38' : '#00000018',
     }]} />}
     {children}
   </View>;

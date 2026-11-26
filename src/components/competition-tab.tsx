@@ -20,33 +20,32 @@ export function useDeveloperShortcut(open: () => void, enabled = true) {
 }
 
 export function CompetitionTab({ title, switcher, emblem, summary, children, back = false }: { title: string; switcher: ReactNode; emblem: ReactNode; summary?: string; children: ReactNode; back?: boolean }) {
-  const { height } = useWindowDimensions();
-  return <Screen title={title} fill back={back}>
+  return <Screen title={title} back={back}>
     {switcher}
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: height < 480 ? 8 : 14 }}>
+    <View style={{ alignItems: 'flex-start', gap: 12 }}>
       {emblem}
       {summary ? <CompetitionCaption>{summary}</CompetitionCaption> : null}
     </View>
-    <View style={{ gap: 8, marginBottom: height < 480 ? 6 : 14 }}>{children}</View>
+    <View style={{ gap: 12 }}>{children}</View>
   </Screen>;
 }
 
 export function useCompetitionEmblemSize() {
   const { width, height } = useWindowDimensions();
-  return Math.max(44, Math.min(240, width * .62, (height - 310) * .66));
+  return Math.max(44, Math.min(120, width * .27, (height - 260) * .45));
 }
 
 export function CompetitionCaption({ children }: { children: ReactNode }) {
   const { colors, styles } = useTheme();
   const { height } = useWindowDimensions();
-  return <Text style={[styles.text, { color: colors.secondary, textAlign: 'center', fontSize: height < 480 ? 14 : 17, lineHeight: height < 480 ? 19 : 24 }]} numberOfLines={2}>{children}</Text>;
+  return <Text style={[styles.text, { color: colors.secondary, fontSize: height < 480 ? 14 : 17, lineHeight: height < 480 ? 19 : 24 }]} numberOfLines={2}>{children}</Text>;
 }
 
 export function CompetitionEmblem({ name, onShortcut }: { name: string; onShortcut?: () => void }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const size = useCompetitionEmblemSize();
-  const icon = <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: isDark ? colors.selected : colors.text, alignItems: 'center', justifyContent: 'center' }}>
-    <Icon name={name} size={size * .48} color={isDark ? colors.text : colors.surface} />
+  const icon = <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <Icon name={name} size={size * .73} color={colors.accent} />
   </View>;
   return onShortcut ? <Pressable accessible accessibilityLabel={name} accessibilityHint="Touch and hold to open developer tools" onLongPress={onShortcut}>{icon}</Pressable> : icon;
 }

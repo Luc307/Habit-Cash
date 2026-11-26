@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, AppState, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -199,7 +199,7 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
       </View> : null}
-      <Button disabled={disabled || !!testSnapshot} style={{ alignItems: 'center', backgroundColor: colors.highlight, borderColor: colors.highlight, ...(!snapshot.queue && { minHeight: 78 }) }} onPress={() => {
+      <Button disabled={disabled || !!testSnapshot} primary={!snapshot.queue} onPress={() => {
         if (!snapshot.queue) void ranked.enableNotifications();
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
       }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
@@ -288,7 +288,7 @@ function EvidenceComposer({ title, photo, busy, disabled, error, code, onClose, 
               <Image accessibilityLabel="Your evidence preview" source={{ uri: photo }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 12, backgroundColor: colors.background }} />
               <Text style={[styles.small, { textAlign: 'center' }]}>Tap photo to change</Text>
             </Pressable>
-            <Button disabled={disabled} style={{ backgroundColor: colors.accent, alignItems: 'center' }} onPress={onUpload}>{busy ? 'Uploading…' : 'Upload evidence'}</Button>
+            <Button disabled={disabled} primary onPress={onUpload}>{busy ? 'Uploading…' : 'Upload evidence'}</Button>
           </> : <View style={{ flexDirection: 'row', gap: 12 }}>
             {[{ camera: true, name: 'Camera', label: 'Take photo' }, { camera: false, name: 'Image', label: 'Photo library' }].map(option => <Pressable key={option.name} accessibilityRole="button" accessibilityLabel={option.label} disabled={disabled} onPress={() => onCapture(option.camera)} style={({ pressed }) => [styles.control, { flex: 1, minHeight: 100, borderRadius: 16, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 10, opacity: disabled ? .4 : pressed ? .65 : 1 }]}><Icon name={option.name} color={colors.accent} size={26} /><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
           </View>}
@@ -326,7 +326,7 @@ function EvidencePost({ evidence, preview, match, owner, disabled, onFlag }: { e
   const { colors, styles } = useTheme();
   const player = match.players.find(player => player.id === evidence.user), rejected = evidence.status === 'rejected';
   const completed = stamp(evidence.completedAt ?? evidence.at), uploaded = stamp(evidence.at);
-  return <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: 16, padding: 16, gap: 16, backgroundColor: colors.surface }}>
+  return <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider, paddingBottom: 18, gap: 12 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <View style={{ flex: 1, gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.buttonText}>{player?.name}{evidence.user === owner && player?.name !== 'You' ? ' · You' : ''}</Text><Text style={styles.small}>{evidence.caption || 'Completed objective'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel={`${evidence.flagged ? 'Remove flag' : 'Flag evidence'}, ${evidence.flags} of 2 flags`} accessibilityState={{ disabled: disabled || evidence.user === owner, selected: evidence.flagged }} disabled={disabled || evidence.user === owner} onPress={onFlag} style={[styles.control, { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 }]}><Icon name="Flag" color={evidence.flagged ? colors.danger : colors.secondary} size={19} /><Text style={[styles.small, { color: evidence.flagged ? colors.danger : colors.secondary }]}>{evidence.flags}/2</Text></Pressable>

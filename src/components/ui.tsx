@@ -1,6 +1,6 @@
 import { router, useIsFocused, usePathname, type Href } from 'expo-router';
 import { Children, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
-import { ActivityIndicator, Animated, Image, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type ScrollView, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Image, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type ScrollView, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useStore } from '../data/store';
@@ -19,7 +19,7 @@ export { colors, styles, useTheme } from './theme';
 export function Copy({ children, small = false }: { children: ReactNode; small?: boolean }) { const { styles } = useTheme(); return <Text style={small ? styles.small : styles.text}>{children}</Text>; }
 export function Heading({ children }: { children: ReactNode }) { const { styles } = useTheme(); return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Divider({ tight = false }: { tight?: boolean }) { const { styles } = useTheme(); return <View style={[styles.divider, tight && { marginVertical: 0 }]} />; }
-export function Button({ children, onPress, selected, disabled, quiet = false, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; label?: string; style?: ViewStyle }) { const { styles, isDark } = useTheme();
+export function Button({ children, onPress, selected, disabled, quiet = false, primary = false, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; primary?: boolean; label?: string; style?: ViewStyle }) { const { colors, styles, isDark, isDocument } = useTheme();
   const feedback = useFeedback();
   const reduced = useReducedMotion();
   const [pressed, setPressed] = useState(false);
@@ -29,6 +29,7 @@ export function Button({ children, onPress, selected, disabled, quiet = false, l
     return () => pressure.stopAnimation();
   }, [disabled, reduced, pressure]);
   const press = (down: boolean) => {
+    if (isDocument) return;
     setPressed(down);
     pressure.stopAnimation();
     if (reduced) { pressure.setValue(0); return; }
@@ -40,13 +41,16 @@ export function Button({ children, onPress, selected, disabled, quiet = false, l
   return <AnimatedPressable accessibilityRole="button" accessibilityLabel={label} aria-pressed={selected}
     accessibilityState={{ disabled: !!disabled, ...(selected !== undefined ? { selected } : {}) }} disabled={disabled}
     onPressIn={() => press(true)} onPressOut={() => press(false)} onPress={() => { feedback('tap'); onPress(); }}
-    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12 }, style, {
+    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14 }, style, isDocument && { paddingHorizontal: 0 }, {
       backgroundColor: 'transparent', borderWidth: 0, boxShadow: 'none', borderRadius: 999, overflow: 'visible',
       opacity: disabled ? .45 : 1,
       transform: [{ scale: pressure.interpolate({ inputRange: [0, 1], outputRange: [1, .965] }) }],
     }]}>
-    <GlassSurface interactive selected={selected || pressed} style={StyleSheet.absoluteFill} />
-    <Text style={[styles.buttonText, { color: isDark ? glassWhite : glassInk, textAlign: 'center' }, selected && { fontWeight: '800' }]}>{children}</Text>
+    {!isDocument && <GlassSurface interactive tinted={primary || selected} selected={pressed} style={StyleSheet.absoluteFill} />}
+    <Text style={[styles.buttonText,
+      isDocument ? { color: colors.text, textDecorationLine: 'underline' }
+        : { color: primary || selected ? colors.accent : isDark ? glassWhite : glassInk, textAlign: 'center' },
+      (primary || selected) && { fontWeight: '700' }]}>{children}</Text>
   </AnimatedPressable>;
 }
 export function FieldError({ children }: { children?: string }) {
@@ -93,7 +97,8 @@ export function Screen({
   const { bottom, top } = useSafeAreaInsets();
   const { state, error, busy, retry, clearError } = useStore();
   const focused = useIsFocused();
-  const reportWave = useContext(WaveLayout);
+  const wave = useContext(WaveLayout);
+  const reportWave = isDocument ? null : wave;
   const headerHeight = useRef(0);
   const offset = useRef(0);
   useLayoutEffect(() => {
@@ -103,7 +108,7 @@ export function Screen({
   const accountPage = usePathname() === '/account';
   const needsAttention = account.conflict || (!!state?.cloud && (!account.signedIn || account.offline || !!account.error));
   const profile = account.signedIn ? state?.profilePicture : undefined;
-  const arrival = usePageEntrance(!!state || !!error);
+  const arrival = usePageEntrance(!isDocument && (!!state || !!error));
   const { width } = useWindowDimensions();
   const gutter = width < 360 ? 18 : 26;
   let stage = 1;
@@ -127,7 +132,8 @@ export function Screen({
     borderRadius: 22,
   };
 
-  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: reportWave ? 'transparent' : nightInk }}>
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: isDocument ? colors.background : reportWave ? 'transparent' : nightInk }}>
+    {isDocument && focused && <StatusBar barStyle='dark-content' backgroundColor={colors.background} />}
     <View ref={viewportRef} collapsable={viewportRef ? false : undefined} style={{ flex: 1 }}>
       <Animated.ScrollView ref={scrollRef} style={{ flex: 1, minHeight: 0 }} scrollEnabled={scrollEnabled}
         scrollEventThrottle={16} onScroll={event => {
@@ -138,7 +144,7 @@ export function Screen({
         }}
         nestedScrollEnabled showsVerticalScrollIndicator={false}
         automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={(fill || isDocument) && { flexGrow: 1 }}>
-        <View style={{ backgroundColor: reportWave ? 'transparent' : nightInk }}
+        <View style={{ backgroundColor: isDocument ? colors.background : reportWave ? 'transparent' : nightInk }}
           onLayout={({ nativeEvent: { layout } }) => {
             headerHeight.current = layout.height;
             if (focused && layout.height > 0) reportWave?.(top + layout.height - offset.current, true);
@@ -147,15 +153,16 @@ export function Screen({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 }}>
               {back && <Pressable accessibilityRole="button" accessibilityLabel="Go back"
                 onPress={() => router.canGoBack() ? router.back() : router.replace(backFallback)}
-                style={({ pressed }) => [control, { opacity: pressed ? .7 : 1 }]}>
-                <GlassSurface interactive onDark style={StyleSheet.absoluteFill} />
-                <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" color={glassWhite} size={20} /></View>
+                style={({ pressed }) => [control, isDocument && { width: 'auto', flexDirection: 'row', gap: 3 }, { opacity: pressed ? .7 : 1 }]}>
+                {!isDocument && <GlassSurface interactive onDark style={StyleSheet.absoluteFill} />}
+                <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" color={isDocument ? colors.text : glassWhite} size={20} /></View>
+                {isDocument && <Text style={styles.text}>Back</Text>}
               </Pressable>}
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              {!isDocument && <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <TickPerch anchor={tick?.perch} active={!!tick?.active} face={tick?.face} hidden={tick?.hidden} />
                 <Text style={{ color: '#FFF9F1', fontSize: 17, fontWeight: '800', flexShrink: 1 }}>Habit Cash</Text>
-              </View>
-              {showAccount && <Pressable accessibilityRole="button" accessibilityLabel={accountPage ? 'Account' : needsAttention ? 'Account needs your attention' : 'Open your account'}
+              </View>}
+              {!isDocument && showAccount && <Pressable accessibilityRole="button" accessibilityLabel={accountPage ? 'Account' : needsAttention ? 'Account needs your attention' : 'Open your account'}
                 accessibilityState={accountPage ? { selected: true } : undefined}
                 onPress={() => router.navigate('/account')} style={({ pressed }) => [control, { opacity: pressed ? .7 : 1 }]}>
                 <GlassSurface interactive onDark style={StyleSheet.absoluteFill} />
@@ -164,16 +171,16 @@ export function Screen({
               </Pressable>}
             </View>
             {title && <Text accessibilityRole="header" style={[styles.title, {
-              color: '#FFF9F1', fontSize: width < 360 ? 34 : 40, letterSpacing: -1.15,
+              color: isDocument ? colors.text : '#FFF9F1', fontSize: isDocument ? 30 : width < 360 ? 34 : 40, letterSpacing: isDocument ? -.5 : -1.15,
               marginTop: 8, marginBottom: 4,
             }]}>{title}</Text>}
             {hero}
           </Animated.View>
         </View>
-        <View pointerEvents="none" style={{ height: waveHeight }} />
+        {!isDocument && <View pointerEvents="none" style={{ height: waveHeight }} />}
         <View style={{ flexGrow: fill || isDocument ? 1 : undefined, backgroundColor: !reportWave || isDocument ? colors.background : undefined }}>
         <View onLayout={onWorkspaceLayout} style={[styles.content, {
-          flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: workspaceSpacing ?? (hero ? 28 : 22),
+          flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: workspaceSpacing ?? (isDocument ? 12 : hero ? 28 : 22),
           gap: workspaceSpacing ?? (hero ? 22 : 28),
           paddingBottom: back ? Math.max(bottom, 18) + 24 : Math.max(bottom, 12) + 96,
         }]}>

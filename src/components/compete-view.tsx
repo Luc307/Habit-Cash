@@ -1,7 +1,8 @@
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { Button, Screen, useTheme } from './ui';
+import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { Screen, useTheme } from './ui';
+import { GlassSurface } from './glass-surface';
 import { CompetitionAccess } from './competition-access';
 import { Communities } from './communities';
 import { RankedPanel } from './ranked-panel';
@@ -23,7 +24,7 @@ function CompeteContent({ linkedMode }: { linkedMode?: CompetitionMode }) {
   const account = useCompetitive();
   const ranked = useRanked();
   const { state, now } = useStore();
-  const { colors, styles } = useTheme();
+  const { colors } = useTheme();
   const analytics = useAnalyticsPreference();
   const focused = useIsFocused();
   const local = account.signedIn ? state?.competitive : undefined;
@@ -42,14 +43,22 @@ function CompeteContent({ linkedMode }: { linkedMode?: CompetitionMode }) {
     setChoice(next);
     if (explicit || match || result) router.setParams({ mode: undefined, match: undefined, result: undefined });
   };
-  const switcher = <View style={[styles.row, { flexWrap: 'nowrap' }]}>
-    <Button style={{ flex: 1, paddingHorizontal: 8, alignItems: 'center' }} selected={selected === 'community'} onPress={() => select('community')}>
-      {communityUnread ? 'Community · New' : 'Community'}
-    </Button>
-    <Button style={{ flex: 1, paddingHorizontal: 8, alignItems: 'center' }} selected={selected === 'ranked'} onPress={() => select('ranked')}>
-      {rankedUnread ? 'Ranked · New' : 'Ranked'}
-    </Button>
-  </View>;
+  const modes = [
+    { mode: 'community', label: communityUnread ? 'Community · New' : 'Community' },
+    { mode: 'ranked', label: rankedUnread ? 'Ranked · New' : 'Ranked' },
+  ] as const;
+  const switcher = <GlassSurface style={{ flexDirection: 'row', padding: 4, gap: 4, width: '100%', maxWidth: 340 }}>
+    {modes.map(({ mode, label }) => {
+      const active = selected === mode;
+      return <Pressable key={mode} accessibilityRole="radio" aria-checked={active} accessibilityState={{ checked: active }} onPress={() => select(mode)}
+        style={({ pressed }) => ({
+          flex: 1, minHeight: 44, borderRadius: 999, justifyContent: 'center', paddingHorizontal: 6, alignItems: 'center',
+          backgroundColor: active ? `${colors.accent}20` : 'transparent', opacity: pressed ? .73 : 1,
+        })}>
+        <Text style={{ color: active ? colors.accent : colors.text, fontSize: 15, fontWeight: active ? '700' : '500', textAlign: 'center' }}>{label}</Text>
+      </Pressable>;
+    })}
+  </GlassSurface>;
 
   const awaitingRanked = account.signedIn && !ranked.snapshot && !ranked.error && !choice && !explicit
     && local?.snapshot?.community?.status !== 'active';

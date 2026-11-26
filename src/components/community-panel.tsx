@@ -34,7 +34,7 @@ export function CommunityPanel({ community }: { community: Community }) {
   const lobby = community.status === 'lobby', active = community.status === 'active';
   const creator = snapshot?.user.id === community.creator;
   const players = community.players.filter(player => !player.left);
-  const accent = readableColor(colors.accent, colors.surface);
+  const accent = readableColor(colors.accent, colors.background);
   const standings = lobby ? community.players : [...community.players].sort((a, b) => Number(a.left) - Number(b.left) || b.progress - a.progress);
   const disabled = account.busy || saving || account.offline;
   const perform = async (path: string) => { if (await account.perform(path, { community: community.id })) setConfirm(null); };
@@ -63,7 +63,7 @@ export function CommunityPanel({ community }: { community: Community }) {
     <View style={panelStyles.roster}>{standings.map(player => {
       const isYou = player.id === snapshot?.user.id;
       const placement = !lobby && competitionPlacement(community, player);
-      return <View key={player.id} style={[panelStyles.player, isYou && { backgroundColor: colors.surface, borderColor: colors.divider }]}>
+      return <View key={player.id} style={panelStyles.player}>
         {player.profilePicture ? <Image accessibilityLabel={`${player.name}'s profile picture`} source={{ uri: player.profilePicture }} style={panelStyles.photo} /> : <View accessibilityLabel={`${player.name}'s default profile picture`} style={[panelStyles.photo, panelStyles.avatar]}><Icon name="Account" size={22} color={isYou ? accent : colors.secondary} /></View>}
         <View style={panelStyles.playerDetails}>
           <Text style={panelStyles.playerName}>{player.name}{isYou && <Text style={[styles.small, { color: accent }]}> · You</Text>}{player.left && <Text style={styles.small}> · Left</Text>}</Text>
@@ -72,13 +72,13 @@ export function CommunityPanel({ community }: { community: Community }) {
         </View>
         {!lobby && community.status !== 'cancelled' && <View style={panelStyles.scoreColumn}>
           {!!placement && <Text style={styles.small}>#{placement}</Text>}
-          <Text style={[panelStyles.score, { color: readableColor(communityPlayerColor(community, player, snapshot?.user.id, colors.accent, isDark), isYou ? colors.surface : colors.background) }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>
+          <Text style={[panelStyles.score, { color: readableColor(communityPlayerColor(community, player, snapshot?.user.id, colors.accent, isDark), colors.background) }]}>{player.progress >= 0 ? '+' : ''}{player.progress.toFixed(2)}%</Text>
         </View>}
       </View>;
     })}</View>
     {community.status === 'finished' && snapshot && <Copy>{competitionImpact(community, snapshot.user.id, snapshot.effects).title}</Copy>}
     {current && (lobby || active) && <View style={panelStyles.actions}>
-      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} style={{ ...panelStyles.action, backgroundColor: community.testing ? colors.highlight : colors.mint }} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
+      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} primary style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
 
       <View style={{ flex: 1, gap: 8 }}>
         {confirm === 'leave' ? <>
@@ -96,28 +96,28 @@ export function CommunityPanel({ community }: { community: Community }) {
 }
 
 const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  content: { gap: 40 },
-  roundHeader: { gap: 26, paddingTop: 12, paddingBottom: 36, borderBottomWidth: 1, borderBottomColor: colors.divider },
-  chart: { paddingBottom: 36, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  content: { gap: 24 },
+  roundHeader: { gap: 14, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  chart: { paddingBottom: 14 },
   name: { color: colors.text, fontSize: 36, fontWeight: '800', letterSpacing: -1 },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  countdown: { alignItems: 'center', gap: 14, paddingVertical: 28 },
-  timer: { color: colors.highlight, fontSize: 40, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
-  invite: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, borderRadius: 16, padding: 28, gap: 20 },
-  code: { color: colors.highlight, fontSize: 28, fontWeight: '700', letterSpacing: 2, paddingVertical: 14 },
+  countdown: { alignItems: 'flex-start', gap: 4, paddingVertical: 10 },
+  timer: { color: colors.accent, fontSize: 40, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  invite: { gap: 8 },
+  code: { color: colors.accent, fontSize: 28, fontWeight: '700', letterSpacing: 2, paddingVertical: 2 },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   playersTitle: { color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -.6 },
-  roster: { gap: 16, marginTop: -16 },
-  player: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, minHeight: 108, paddingHorizontal: 12, paddingVertical: 24, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },
-  playerDetails: { flex: 1, minWidth: 100, gap: 12 },
+  roster: { marginTop: -10 },
+  player: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  playerDetails: { flex: 1, minWidth: 100, gap: 4 },
   playerName: { color: colors.text, fontSize: 17, fontWeight: '700', flexShrink: 1 },
   playerMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
-  avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface },
+  avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.divider },
   scoreColumn: { alignItems: 'flex-end', gap: 8, marginLeft: 'auto' },
   score: { fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   photo: { width: 44, height: 44, borderRadius: 22 },
-  actions: { gap: 20, paddingTop: 32, borderTopWidth: 1, borderTopColor: colors.divider },
-  action: { alignItems: 'center', minHeight: 52, paddingHorizontal: 12 },
+  actions: { gap: 12 },
+  action: { alignItems: 'center', minHeight: 46, paddingHorizontal: 16 },
 });

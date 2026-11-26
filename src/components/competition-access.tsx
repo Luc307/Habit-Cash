@@ -39,7 +39,7 @@ function CompetitionRules({ back }: { back?: boolean }) {
 
   return <Screen title={back ? 'Content rules' : 'Compete'} back={back}>
     <View style={{ gap: 16 }}>
-      {!back && <Text accessibilityRole="header" style={[styles.title, { fontSize: 38, letterSpacing: -1.2 }]}>Content rules</Text>}
+      {!back && <Text accessibilityRole="header" style={styles.heading}>Content rules</Text>}
       <Copy>Agree before joining Ranked or Community.</Copy>
       {contentRules.map(rule => <View key={rule.title} style={{ gap: 6 }}>
         <Text accessibilityRole="header" style={styles.subheading}>{rule.title}</Text>
@@ -50,8 +50,8 @@ function CompetitionRules({ back }: { back?: boolean }) {
       </Link>
       <FieldError>{needsUpdate ? 'Reopen Habit Cash to load the latest content rules.' : error}</FieldError>
       {account.signedIn
-        ? <Button disabled={saving || account.busy || needsUpdate} onPress={() => { void agree(); }}>{saving ? 'Saving…' : 'Agree'}</Button>
-        : <Button onPress={() => router.push({ pathname: '/account', params: { mode: 'compete' } })}>Sign in to agree</Button>}
+        ? <Button primary disabled={saving || account.busy || needsUpdate} onPress={() => { void agree(); }}>{saving ? 'Saving…' : 'Agree'}</Button>
+        : <Button primary onPress={() => router.push({ pathname: '/account', params: { mode: 'compete' } })}>Sign in to agree</Button>}
     </View>
   </Screen>;
 }
