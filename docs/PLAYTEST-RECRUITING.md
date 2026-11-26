@@ -46,9 +46,9 @@ Reserve for a later wave. Peerlist invites project owners to get early users and
 
 NaviStack handles growth and partnership inquiries through its general contact address. Ask about promotion for an early-stage productivity app. [NaviStack contact](https://navistack.app/contact)
 
-**Status (2026-11-27)** The growth partnership form requires an App Store or Google Play listing. Use the general contact email for the browser playtest. The email draft is ready.
+**Status (2026-11-27)** Sent the browser playtest to the general contact address. The message asked about editorial coverage or an unpaid channel. The growth partnership form requires an App Store or Google Play listing, and store publication is outside the current release plan.
 
-> I’m Luc, the developer of Habit Cash. I’m running a free browser playtest for a habit tracker that turns each check-in into a visible move on a fictional stock chart. Do you work with early-stage productivity apps on playtest recruitment or organic launch promotion? [Playtest](https://play.130-61-72-172.sslip.io/?source=navistack)
+> I’m Luc, the developer of Habit Cash. It’s a browser-based habit tracker that turns completed routines into movement on a fictional stock chart. The free playtest lets people try the core experience without creating an account. Do you feature browser-based productivity apps or have an unpaid channel for sharing a playtest? [Playtest](https://play.130-61-72-172.sslip.io/?source=navistack)
 
 ### Scrappy Startups
 

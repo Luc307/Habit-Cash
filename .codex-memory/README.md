@@ -61,3 +61,5 @@ Home, Plan, Progress, Goals and Compete use labeled icon navigation with accessi
 Review the moving divider, Home handoff, Liquid Glass, VoiceOver, keyboard and safe areas on physical devices.
 
 The workspace uses ice blue and navy with a reddish-purple action accent. Tick remains orange. Plan and Goals share a centered 60% Create button. Progress opens with seven days per habit and expandable history. Account and Safety and privacy share inline confirmation for sign-out and account deletion. New Community invite codes have six uppercase letters or digits. Older codes remain valid. See [Tick’s Layer 4 map](../docs/TICK-IMPLEMENTATION.md).
+
+Luc plans browser distribution for Habit Cash. App Store and Google Play publication are outside the current release plan. Use the source-tagged browser playtest for unpaid outreach. See [playtest recruiting](../docs/PLAYTEST-RECRUITING.md).
