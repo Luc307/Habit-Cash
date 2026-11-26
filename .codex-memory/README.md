@@ -32,7 +32,7 @@ The Oracle API enforces per-network and per-account route limits in memory. Quot
 
 After first-use onboarding, a return after more than three minutes away plays “Safe Yourself!” and opens Home. Shorter absences keep the current route. Public web routes bypass the return opening.
 
-On web, 5 previews the return opening without changing saved intro state. The first-use introduction has its own preview route.
+On web, 5 and /intro-preview preview Tick’s return hop. /introduction-preview replays his first-use checkmark catch, chart climb, and practice check-in. Both previews have replay controls and leave progress alone.
 
 The return opening and route transitions share one wave canvas and phase. Home and the other routes use their measured header heights and scroll offsets. Reduced motion keeps the wave still. Use neutral glass only for controls. Tables and inline feedback sit on the workspace.
 

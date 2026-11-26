@@ -9,6 +9,7 @@ import { OpeningEntrance, PageEntranceEnabled, useReducedMotion } from './motion
 import { OpeningVisible } from './opening-context';
 import { WaveCanvas } from './wave-seam';
 import { useTheme } from './theme';
+import { Tick } from './tick';
 
 export { OpeningVisible } from './opening-context';
 export const MissedHabitReturnDay = createContext<string | null>(null);
@@ -120,20 +121,30 @@ function OpeningScene({ reduced, ready, progress, finish }: {
   const { height, width } = useWindowDimensions();
   const { isDark } = useTheme();
   const [skipping, setSkipping] = useState(false);
+  const [tick] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!ready) return;
-    const animation = Animated.sequence([
-      Animated.delay(skipping ? 0 : reduced ? 420 : 620),
-      Animated.timing(progress, {
-        toValue: 1, duration: reduced ? 210 : skipping ? 300 : 890, easing: Easing.bezier(.28, .02, .22, 1),
-        isInteraction: false, useNativeDriver: Platform.OS !== 'web',
+    const hold = skipping ? 0 : reduced ? 420 : 620;
+    const uncover = reduced ? 210 : skipping ? 300 : 890;
+    const motion = { isInteraction: false, useNativeDriver: Platform.OS !== 'web' };
+    const animation = Animated.parallel([
+      Animated.sequence([
+        Animated.delay(hold),
+        Animated.timing(progress, { ...motion, toValue: 1, duration: uncover, easing: Easing.bezier(.28, .02, .22, 1) }),
+      ]),
+      Animated.timing(tick, {
+        ...motion, toValue: 1, duration: reduced ? 0 : hold + uncover,
+        easing: skipping ? Easing.out(Easing.cubic) : Easing.linear,
       }),
     ]);
     animation.start(({ finished }) => { if (finished) finish(); });
     return () => animation.stop();
-  }, [finish, progress, ready, reduced, skipping]);
+  }, [finish, progress, ready, reduced, skipping, tick]);
 
   const titleOpacity = progress.interpolate({ inputRange: [.08, .56], outputRange: [1, 0], extrapolate: 'clamp' });
+  const size = Math.min(160, width * .43, height * .26);
+  const hop = [0, .13, .3, .47, .59, .72, .89, 1];
+  const position = (outputRange: number[]) => tick.interpolate({ inputRange: hop, outputRange });
   return <Pressable testID="opening-cover" accessibilityRole="button" accessibilityLabel="Safe Yourself! Skip opening"
     onPress={ready ? () => setSkipping(true) : undefined} style={styles.cover}>
     <Animated.Text testID={isDark ? 'opening-title-dark' : 'opening-title-light'} accessibilityRole="header" style={{
@@ -141,8 +152,19 @@ function OpeningScene({ reduced, ready, progress, finish }: {
       textShadowOffset: { width: 0, height: isDark ? 0 : 1 },
       fontWeight: '900', fontSize: Math.min(76, width * .107), textAlign: 'center',
       opacity: titleOpacity,
-      transform: [{ translateY: reduced ? 0 : progress.interpolate({ inputRange: [0, 1], outputRange: [0, -height * .22] }) }],
+      transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-size * .59, reduced ? -size * .59 : -height * .26] }) }],
     }}>Safe Yourself!</Animated.Text>
+    <Animated.View testID="tick-return-opening" pointerEvents="none" aria-hidden style={{
+      position: 'absolute', left: '50%', top: '50%', marginLeft: -size / 2, marginTop: -size * 18 / 44,
+      opacity: reduced ? titleOpacity : tick.interpolate({ inputRange: [0, .15, .78, .96, 1], outputRange: [.8, 1, 1, .25, 0] }),
+      transform: [
+        { translateX: reduced ? 0 : position([-width * .37, -width * .3, -width * .14, width * .02, width * .08, width * .06, 37 - width / 2, 37 - width / 2]) },
+        { translateY: reduced ? size * .39 : position([size * .58, size * .62, size * .02, size * .64, size * .36, size * .31, 38 - height / 2, 38 - height / 2]) },
+        { rotate: reduced ? '0deg' : tick.interpolate({ inputRange: hop, outputRange: ['-12deg', '13deg', '23deg', '-9deg', '8deg', '-17deg', '0deg', '0deg'] }) },
+        { scaleX: reduced ? .85 : position([.56, .71, .93, 1.08, .99, .93, .18, .18]) },
+        { scaleY: reduced ? .85 : position([.56, .48, 1.04, .79, 1.03, .85, .18, .18]) },
+      ],
+    }}><Tick size={size} face="warm" /></Animated.View>
   </Pressable>;
 }
 

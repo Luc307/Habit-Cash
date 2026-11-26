@@ -14,6 +14,7 @@ import { OpeningVisible } from './session-intro';
 import { TourContext } from './tour-context';
 import { FirstUseCutscene } from './first-use-cutscene';
 import { coolBlue, nightInk } from './app-palette';
+import { Tick } from './tick';
 
 const navy = nightInk, ink = '#F8F0E1', muted = '#B5C5E3', blue = coolBlue, mint = '#8EF5C2', coral = '#FF9A92';
 const days = [{ id: 1, label: 'Monday' }, { id: 2, label: 'Tuesday' }, { id: 3, label: 'Wednesday' }, { id: 4, label: 'Thursday' }, { id: 5, label: 'Friday' }, { id: 6, label: 'Saturday' }, { id: 0, label: 'Sunday' }];
@@ -127,6 +128,7 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
   const [demo, setDemo] = useState<ReturnType<typeof createIntroDemo> | null>(null);
   const [price, setPrice] = useState(RULES.initial);
   const [checked, setChecked] = useState(false);
+  const [practiceWidth, setPracticeWidth] = useState(0);
   const [saving, setSaving] = useState(false);
   const analytics = useAnalyticsPreference();
   const [sharing, setSharing] = useState<boolean | null>(null);
@@ -267,6 +269,10 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
               <Circle cx="113" cy="106" r="11" fill={blue} />
               <Circle cx="220" cy="69" r="11" fill={mint} />
             </Svg>
+            <Animated.View pointerEvents="none" aria-hidden style={{ position: 'absolute', top: 29, right: '13%', transform: [
+              { translateY: reduced ? 0 : entrance.interpolate({ inputRange: [0, .35, .69, 1], outputRange: [40, -15, 5, 0] }) },
+              { rotate: reduced ? '0deg' : entrance.interpolate({ inputRange: [0, .35, .72, 1], outputRange: ['-22deg', '15deg', '-8deg', '0deg'] }) },
+            ] }}><Tick face="curious" size={65} /></Animated.View>
           </View>}
           <View style={{ gap: 9 }}>
             <Text ref={heading} accessibilityRole="header" tabIndex={Platform.OS === 'web' ? -1 : undefined} style={[styles.title, { color: accent, fontSize: Math.min(76, Math.max(43, (width - 48) * .145)), ...(Platform.OS === 'web' ? { outlineWidth: 0, outlineStyle: 'solid' as const } : {}) }]}>{titles[step]}</Text>
@@ -310,7 +316,8 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
                 <Text style={styles.price} aria-hidden>{`$${price.toFixed(2)}`}</Text>
                 <Text accessibilityLiveRegion="polite" accessibilityLabel={checked ? `Fictional stock: $${demo.after.toFixed(2)}, up ${reward} percent` : `Fictional stock: $${demo.before.toFixed(2)}`} style={styles.change}>{checked ? `+${reward}% fictional stock` : 'Fictional stock'}</Text>
               </View>
-              <Svg width="100%" height={118} viewBox="0 0 360 124" preserveAspectRatio="none" {...decorativeSvgProps}>
+              <View onLayout={event => setPracticeWidth(event.nativeEvent.layout.width)}>
+                <Svg width="100%" height={118} viewBox="0 0 360 124" preserveAspectRatio="none" {...decorativeSvgProps}>
                 <Defs><LinearGradient id="area" x1="0%" x2="0%" y1="0%" y2="100%"><Stop offset="0" stopColor={mint} stopOpacity=".32" /><Stop offset="1" stopColor={mint} stopOpacity="0" /></LinearGradient></Defs>
                 <Path d="M0 112H360" stroke="#3B506C" strokeWidth="2" strokeDasharray="4 6" />
                 <Path d="M0 112H87" stroke={mint} strokeWidth="3" />
@@ -319,7 +326,19 @@ function Tour({ practice, foreground, error, onFinish }: { practice: boolean; fo
                   <AnimatedSvgPath d="M345 32m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" fill={coolBlue} opacity={growth.interpolate({ inputRange: [0, .8, 1], outputRange: [0, 0, 1] })} />
                   <AnimatedSvgPath d={rise} fill="none" stroke={coolBlue} strokeWidth="3" strokeLinecap="round" strokeDasharray={[361, 361]} strokeDashoffset={growth.interpolate({ inputRange: [0, 1], outputRange: [361, 0] })} />
                 </>}
-              </Svg>
+                </Svg>
+                {practiceWidth > 0 && <Animated.View testID="tick-practice" pointerEvents="none" aria-hidden
+                  style={{ position: 'absolute', top: -22, left: -24, transform: [
+                    { translateX: checked && reduced ? practiceWidth * 345 / 360 : growth.interpolate({
+                      inputRange: [0, .2, .53, .78, 1], outputRange: [87, 114, 181, 251, 345].map(x => x / 360 * practiceWidth),
+                    }) },
+                    { translateY: checked && reduced ? 29 : growth.interpolate({ inputRange: [0, .2, .53, .78, 1], outputRange: [107, 66, 77, 49, 29] }) },
+                    { rotate: reduced ? '0deg' : growth.interpolate({ inputRange: [0, .2, .78, 1], outputRange: ['0deg', '15deg', '-16deg', '0deg'] }) },
+                    { scale: reduced ? .77 : growth.interpolate({ inputRange: [0, .24, .74, 1], outputRange: [.77, 1.23, .94, .77] }) },
+                  ] }}>
+                  <Tick face={checked ? 'delight' : 'curious'} size={48} />
+                </Animated.View>}
+              </View>
             </View>
             <Pressable accessibilityRole="checkbox" accessibilityLabel={`Test check-in for ${habit.title}`} accessibilityHint={`Stock rises from ${demo.before} to ${demo.after} fictional dollars`} aria-checked={checked} accessibilityState={{ checked }} onPress={() => { if (!checked) { feedback('success'); setChecked(true); } }} style={({ pressed }) => [styles.objective, { opacity: pressed ? .8 : 1 }]}>
               <View style={styles.objectiveIcon}><Icon name="Habits" color={blue} /></View>

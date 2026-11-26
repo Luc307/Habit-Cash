@@ -113,7 +113,7 @@ Ranked keeps the league emblem and rating in a progress ring. The league overvie
 
 ### Scenes and previews
 
-The first-use scene shows a check landing beside a rising chart. The practice check-in updates fictional stock. The return opening starts with moving dark waves at the top and bottom around the workspace. The two edges share a phase. The lower edge retreats while the upper edge settles into the Home boundary. The white “Safe Yourself!” title lifts out before the Home sections rise. Page entrances use a staggered rise while the background settles. Reduced motion fades the title and keeps the wave still.
+First use opens on a large Tick. He crouches, catches a checkmark, and climbs the rising chart. In the practice check-in he rides the line while the fictional stock value changes. The return opening starts with moving dark waves at the top and bottom around the workspace. Tick hops into the center, lands under “Safe Yourself!”, then shrinks toward the Home wordmark as the waves open. The two edges share a phase and settle into the Home boundary as sections appear. Reduced motion shows static Tick poses and a short fade.
 
 Perfect day shows a checkmark. The stock milestone scene displays the earned title and reward. Quit keeps the releasing links, objective name, and earned percentage. Personal progress scenes wait while Account or competition is open.
 
