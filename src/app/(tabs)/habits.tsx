@@ -8,7 +8,7 @@ import { sortActionItems } from '../../domain/item-order';
 import { taskExpired } from '../../domain/model';
 
 export default function Habits() {
-  const { styles } = useTheme();
+  const { isDark, styles } = useTheme();
   const { state, now, act } = useStore();
   if (!state) return <Screen title="Plan" />;
   const p = state.preferences, choices = categoryChoices(state.categories);
@@ -18,7 +18,8 @@ export default function Habits() {
     <View style={{ gap: 24 }}><View style={styles.row}><Button style={{ flex: 1 }} selected={p.tasks} onPress={() => { void act(s => { if (s.preferences.habits || s.preferences.quits !== false || !s.preferences.tasks) s.preferences.tasks = !s.preferences.tasks; }); }}>Tasks</Button><Button style={{ flex: 1 }} selected={p.habits} onPress={() => { void act(s => { if (s.preferences.tasks || s.preferences.quits !== false || !s.preferences.habits) s.preferences.habits = !s.preferences.habits; }); }}>Habits</Button><Button style={{ flex: 1 }} selected={p.quits !== false} onPress={() => { void act(s => { if (s.preferences.tasks || s.preferences.habits || s.preferences.quits === false) s.preferences.quits = s.preferences.quits === false; }); }}>Quit</Button></View>
     <ScrollView horizontal nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 12, paddingVertical: 2 }}><Button quiet style={{ paddingHorizontal: 12, flexShrink: 0 }} selected={filter === 'all'} onPress={() => { void act(s => { s.preferences.category = 'all'; }); }}>All</Button>{choices.map(c => <Button key={c.id} quiet style={{ paddingHorizontal: 12, flexShrink: 0 }} selected={filter === c.id} onPress={() => { void act(s => { s.preferences.category = c.id; }); }}>{c.name}</Button>)}</ScrollView>
     <Divider tight />
-    <Button primary style={{ alignItems: 'center' }} onPress={() => router.push('/editor')}>Create</Button></View>
+    <Button primary accentColor={isDark ? '#FFB783' : '#983D12'}
+      style={{ alignSelf: 'center', minWidth: 160, minHeight: 58 }} onPress={() => router.push('/editor')}>Create</Button></View>
     <Divider tight />
     <View style={{ gap: 12 }}>{sortActionItems(items, state, now).map(item => <ActionCard key={item.id} item={item} />)}</View>
   </Screen>;

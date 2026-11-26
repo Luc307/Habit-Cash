@@ -44,21 +44,24 @@ export function Communities({ switcher, back }: { switcher: ReactNode; back?: bo
   </View>;
 
   return <>
-    {community ? <Screen title="Compete" back={back}>
+    {community ? <Screen title="Compete" back={back} workspaceSpacing={38}>
       {switcher}
       {results}
       {account.offline && <Copy small>Offline. Showing saved community.</Copy>}
       {account.error ? <Copy small>{account.error}</Copy> : null}
       <CommunityPanel key={community.id} community={community} />
       {syncNotice}
-    </Screen> : <CompetitionTab title="Compete" switcher={switcher} back={back} emblem={<CompetitionEmblem name="Community" onShortcut={openTools} />}
+    </Screen> : <CompetitionTab title="Compete" switcher={switcher} back={back} emblem={<View style={{ alignItems: 'center', gap: 10 }}>
+      <CompetitionEmblem name="Community" onShortcut={openTools} />
+      <Text accessibilityRole="header" style={[styles.title, { fontSize: 44, letterSpacing: -1.2, textAlign: 'center' }]}>Community</Text>
+    </View>}
       summary="1–30 day rounds · 2–20 players">
       {account.error ? <Text accessibilityRole="alert" numberOfLines={2} style={styles.small}>{account.error}</Text> : null}
       {results}
       {rejected && <Button quiet style={{ alignItems: 'center' }} onPress={() => setDialog('notice')}>Review sync notice</Button>}
-      {!account.signedIn ? <Button primary onPress={() => router.push('/account')}>Sign in to join</Button> : <>
-        <Button disabled={!account.ready || account.busy} primary onPress={() => open('create')}>Create community</Button>
-        <Button disabled={!account.ready || account.busy} style={{ alignItems: 'center' }} onPress={() => open('join')}>Join with code</Button>
+      {!account.signedIn ? <Button primary style={{ alignSelf: 'center' }} onPress={() => router.push('/account')}>Sign in to join</Button> : <>
+        <Button disabled={!account.ready || account.busy} primary style={{ alignSelf: 'center' }} onPress={() => open('create')}>Create community</Button>
+        <Button disabled={!account.ready || account.busy} style={{ alignSelf: 'center' }} onPress={() => open('join')}>Join with code</Button>
       </>}
     </CompetitionTab>}
     {dialog === 'tools' && <CompetitionDialog title="Community test tools" onClose={() => setDialog(null)}><CompetitiveDevTools onSignIn={() => { setDialog(null); router.push('/account'); }} /></CompetitionDialog>}

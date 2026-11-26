@@ -7,14 +7,14 @@ import { shouldDismissSheet } from '../domain/gestures';
 import { useReducedMotion } from './motion';
 import { useFeedback } from './feedback';
 import { LeagueEmblem } from './league-badge';
-import { CompetitionCaption, useCompetitionEmblemSize } from './competition-tab';
+import { useCompetitionEmblemSize } from './competition-tab';
 import { Button, Icon, useTheme } from './ui';
 
 export function LeagueOverview({ rating, onPress, onShortcut }: { rating: number; onPress: () => void; onShortcut: () => void }) {
-  const { colors } = useTheme(), feedback = useFeedback();
+  const { colors, styles } = useTheme(), feedback = useFeedback();
   const size = useCompetitionEmblemSize(), rank = rankFor(rating);
   const circumference = 2 * Math.PI * 88;
-  return <View style={{ alignItems: 'center', gap: 6 }}>
+  return <View style={{ alignItems: 'center', gap: 10 }}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View leagues. ${rank.name}, ${rating} Elo. ${rank.next ? `${Math.floor(rank.progress * 100)} percent to ${rank.next.name}` : 'Highest league'}`} onLongPress={onShortcut} onPress={() => { feedback('tap'); onPress(); }} style={({ pressed }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .72 : 1 })}>
       <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 200 200" style={{ position: 'absolute' }}>
         <Circle cx="100" cy="100" r="88" fill="none" stroke={colors.divider} strokeWidth="8" />
@@ -22,7 +22,8 @@ export function LeagueOverview({ rating, onPress, onShortcut }: { rating: number
       </Svg>
       <LeagueEmblem rating={rating} size={size * .68} />
     </Pressable>
-    <CompetitionCaption>{rank.name} · {rating} Elo</CompetitionCaption>
+    <Text accessibilityRole="header" style={[styles.title, { fontSize: 44, letterSpacing: -1.2, textAlign: 'center' }]}>{rank.name}</Text>
+    <Text style={[styles.text, { color: colors.secondary, fontVariant: ['tabular-nums'] }]}>{rating} Elo</Text>
   </View>;
 }
 

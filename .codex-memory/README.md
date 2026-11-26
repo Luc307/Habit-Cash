@@ -34,7 +34,7 @@ After first-use onboarding, a return after more than three minutes away plays â€
 
 On web, 5 and /intro-preview preview Tickâ€™s return hop. /introduction-preview replays his first-use checkmark catch, chart climb, and practice check-in. Both previews have replay controls and leave progress alone.
 
-The return opening and route transitions share one wave canvas and phase. Home and the other routes use their measured header heights and scroll offsets. Reduced motion keeps the wave still. Reserve glass for controls. Cobalt marks primary actions and selections. Tables and inline feedback sit directly on the workspace. Safety and privacy uses a white document surface with black text and underlined actions.
+The return opening and route transitions share one wave canvas and phase. Home and the other routes use their measured header heights and scroll offsets. Reduced motion keeps the wave still. Reserve glass for controls. Cobalt marks primary actions and selections. Plan uses a tall, centered orange Create button. Compete centers its selector and opening composition. Tables and inline feedback sit directly on the workspace. Safety and privacy uses a white document surface with black text and underlined actions.
 
 Progress celebrations use src/domain/progress-celebration.ts and the device-only celebrationDay claim, at most once per planning day. Web preview shortcuts: Shift+C for Perfect day and Shift+Q for Quit milestone after setup and the opening. Previews never change progress or consume the daily claim.
 

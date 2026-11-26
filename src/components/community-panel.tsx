@@ -56,7 +56,7 @@ export function CommunityPanel({ community }: { community: Community }) {
       <Copy small>Share this code so friends can join your round.</Copy>
       <Text selectable style={panelStyles.code}>{community.code}</Text>
       <Button label={copied ? 'Community code copied' : 'Copy community code'} style={{ alignItems: 'center' }} onPress={() => { void copyCode(); }}>{copied ? 'Copied' : 'Copy code'}</Button>
-      <Text accessibilityLiveRegion="polite" style={[styles.small, { color: accent }]}>{copyError || (copied ? 'Code copied. Ready to share.' : 'At least two players are needed to start.')}</Text>
+      {(copyError || copied) && <Text accessibilityLiveRegion="polite" style={[styles.small, { color: copyError ? colors.highlight : accent }]}>{copyError || 'Code copied. Ready to share.'}</Text>}
     </View>}
     {(active || community.status === 'finished') && <View style={panelStyles.chart}><CompetitiveChart localUserId={snapshot?.user.id} community={community} zone={state?.zone || 'UTC'} /></View>}
     <View style={panelStyles.sectionHeader}><Text accessibilityRole="header" style={panelStyles.playersTitle}>{lobby || community.status === 'cancelled' ? 'Players' : 'Leaderboard'}</Text><Text style={styles.small}>{players.length} {players.length === 1 ? 'player' : 'players'}</Text></View>
@@ -96,20 +96,20 @@ export function CommunityPanel({ community }: { community: Community }) {
 }
 
 const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  content: { gap: 24 },
-  roundHeader: { gap: 14, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  content: { gap: 34 },
+  roundHeader: { gap: 18, alignItems: 'center', paddingTop: 8, paddingBottom: 24, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   chart: { paddingBottom: 14 },
-  name: { color: colors.text, fontSize: 36, fontWeight: '800', letterSpacing: -1 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  name: { width: '100%', color: colors.text, fontSize: 46, textAlign: 'center', fontWeight: '800', letterSpacing: -1.3 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  countdown: { alignItems: 'flex-start', gap: 4, paddingVertical: 10 },
-  timer: { color: colors.accent, fontSize: 40, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
-  invite: { gap: 8 },
+  countdown: { alignItems: 'center', gap: 5, paddingTop: 12 },
+  timer: { color: colors.accent, fontSize: 34, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  invite: { gap: 12 },
   code: { color: colors.accent, fontSize: 28, fontWeight: '700', letterSpacing: 2, paddingVertical: 2 },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   playersTitle: { color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -.6 },
-  roster: { marginTop: -10 },
+  roster: { marginTop: -20 },
   player: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   playerDetails: { flex: 1, minWidth: 100, gap: 4 },
   playerName: { color: colors.text, fontSize: 17, fontWeight: '700', flexShrink: 1 },
@@ -118,6 +118,6 @@ const createPanelStyles = (colors: ReturnType<typeof useTheme>['colors']) => Sty
   scoreColumn: { alignItems: 'flex-end', gap: 8, marginLeft: 'auto' },
   score: { fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   photo: { width: 44, height: 44, borderRadius: 22 },
-  actions: { gap: 12 },
+  actions: { gap: 18 },
   action: { alignItems: 'center', minHeight: 46, paddingHorizontal: 16 },
 });

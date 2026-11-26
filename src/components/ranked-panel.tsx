@@ -199,23 +199,23 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
       </View> : null}
-      <Button disabled={disabled || !!testSnapshot} primary={!snapshot.queue} onPress={() => {
+      <Button disabled={disabled || !!testSnapshot} primary={!snapshot.queue} style={{ alignSelf: 'center' }} onPress={() => {
         if (!snapshot.queue) void ranked.enableNotifications();
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
       }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
     </CompetitionTab>}
-    {match && <Screen title="Compete" back={back}>
+    {match && <Screen title="Compete" back={back} workspaceSpacing={34}>
       {switcher}
       {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
-      <Text accessibilityRole="header" style={styles.subheading}>{testSnapshot ? 'Ranked test match' : 'Ranked match'}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { fontSize: 44, letterSpacing: -1.2, textAlign: 'center' }]}>{testSnapshot ? 'Ranked test match' : 'Ranked match'}</Text>
       {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
       {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
       {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
-      {lobby ? <View style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+      {lobby ? <View style={{ alignItems: 'center', gap: 8, paddingBottom: 16 }}>
         <Text accessibilityRole="header" style={styles.subheading}>Round starts in</Text>
-        <Text accessibilityLabel={`${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts`} style={[styles.heading, { color: colors.highlight, fontSize: 48, textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{countdown(match.startsAt - now)}</Text>
+        <Text accessibilityLabel={`${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts`} style={[styles.heading, { color: colors.accent, fontSize: 38, textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{countdown(match.startsAt - now)}</Text>
         <Text style={[styles.small, { textAlign: 'center' }]}>Starting {stamp(match.startsAt)}</Text>
-      </View> : <Text style={[styles.text, { color: colors.highlight, textAlign: 'center', fontWeight: '700', fontVariant: ['tabular-nums'] }]}>{match.status === 'review' ? 'Flagging ends' : 'Ending'} {stamp(match.status === 'review' ? match.reviewEndsAt : match.endsAt)} · {new Intl.NumberFormat().format(Math.max(0, Math.ceil(((match.status === 'review' ? match.reviewEndsAt : match.endsAt) - now) / 3600000)))} hours left</Text>}
+      </View> : <Text style={[styles.text, { color: colors.secondary, textAlign: 'center', fontWeight: '600', fontVariant: ['tabular-nums'] }]}>{match.status === 'review' ? 'Flagging ends' : 'Ending'} {stamp(match.status === 'review' ? match.reviewEndsAt : match.endsAt)} · {new Intl.NumberFormat().format(Math.max(0, Math.ceil(((match.status === 'review' ? match.reviewEndsAt : match.endsAt) - now) / 3600000)))} hours left</Text>}
       <Divider tight />
       {!lobby && <CompetitiveChart community={rankedCommunity(match, now)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />}
       <Text accessibilityRole="header" style={styles.subheading}>{lobby ? 'Players' : 'Leaderboard'}</Text>

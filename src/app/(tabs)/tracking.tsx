@@ -19,12 +19,10 @@ export default function Tracking() {
   const dayStreak = activityStreak(state, today);
   const insight = tickWeeklyProgress(state, today);
   return <Screen title="Progress" workspaceSpacing={30}>
-    <View accessible accessibilityLabel={`${dayStreak} day activity streak`} style={{ flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 13 }}>
+    <View accessible accessibilityLabel={`${dayStreak} ${dayStreak === 1 ? 'day' : 'days'} active in a row`}
+      style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingVertical: 18 }}>
       <Text style={{ fontSize: 58, color: colors.text, fontWeight: '800', letterSpacing: -1.8, fontVariant: ['tabular-nums'] }}>{dayStreak}</Text>
-      <View style={{ flex: 1, gap: 7 }}>
-        <Text aria-hidden style={{ fontSize: 17 }}>🔥</Text>
-        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '600' }}>{dayStreak === 1 ? 'Day active in a row' : 'Days active in a row'}</Text>
-      </View>
+      <Text aria-hidden style={{ fontSize: 36 }}>🔥</Text>
     </View>
     <Divider tight /><View style={{ gap: 10 }}><Heading>Attributes</Heading><Radar counts={attributes(state, today)} /></View>
     <Divider tight /><View style={{ gap: 20 }}><Heading>Daily progress</Heading>

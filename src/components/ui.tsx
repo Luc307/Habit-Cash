@@ -19,7 +19,7 @@ export { colors, styles, useTheme } from './theme';
 export function Copy({ children, small = false }: { children: ReactNode; small?: boolean }) { const { styles } = useTheme(); return <Text style={small ? styles.small : styles.text}>{children}</Text>; }
 export function Heading({ children }: { children: ReactNode }) { const { styles } = useTheme(); return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Divider({ tight = false }: { tight?: boolean }) { const { styles } = useTheme(); return <View style={[styles.divider, tight && { marginVertical: 0 }]} />; }
-export function Button({ children, onPress, selected, disabled, quiet = false, primary = false, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; primary?: boolean; label?: string; style?: ViewStyle }) { const { colors, styles, isDark, isDocument } = useTheme();
+export function Button({ children, onPress, selected, disabled, quiet = false, primary = false, accentColor, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; primary?: boolean; accentColor?: string; label?: string; style?: ViewStyle }) { const { colors, styles, isDark, isDocument } = useTheme();
   const feedback = useFeedback();
   const reduced = useReducedMotion();
   const [pressed, setPressed] = useState(false);
@@ -46,10 +46,10 @@ export function Button({ children, onPress, selected, disabled, quiet = false, p
       opacity: disabled ? .45 : 1,
       transform: [{ scale: pressure.interpolate({ inputRange: [0, 1], outputRange: [1, .965] }) }],
     }]}>
-    {!isDocument && <GlassSurface interactive tinted={primary || selected} selected={pressed} style={StyleSheet.absoluteFill} />}
+    {!isDocument && <GlassSurface interactive tinted={primary || selected} tintColor={accentColor} selected={pressed} style={StyleSheet.absoluteFill} />}
     <Text style={[styles.buttonText,
       isDocument ? { color: colors.text, textDecorationLine: 'underline' }
-        : { color: primary || selected ? colors.accent : isDark ? glassWhite : glassInk, textAlign: 'center' },
+        : { color: primary || selected ? accentColor ?? colors.accent : isDark ? glassWhite : glassInk, textAlign: 'center' },
       (primary || selected) && { fontWeight: '700' }]}>{children}</Text>
   </AnimatedPressable>;
 }

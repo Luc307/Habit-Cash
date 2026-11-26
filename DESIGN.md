@@ -85,7 +85,7 @@ Shared buttons are at least 52 points high, compact buttons 44, and fields 56. C
 
 ### Home and Progress
 
-Home shows the full history of the displayed run in a compact chart with a light horizontal grid. The plot preserves the oldest and newest points and the extremes within each time bucket. The live value retains its accessible label. A single arrow leads to stock detail. The next goal and amount to go sit below the chart. Stock detail keeps the range, scale, inspection, and milestone controls. Progress gives the activity streak its own space and uses a 58-point count. The stock chart sits below daily progress. Full charts default to 7D and also offer 1D, 30D, and 90D. The chart can expand its scale by up to 12% for a nearby goal. Axis labels round to whole numbers and inspection retains precision.
+Home shows the full history of the displayed run in a compact chart with a light horizontal grid. The plot preserves the oldest and newest points and the extremes within each time bucket. The live value retains its accessible label. A single arrow leads to stock detail. The next goal and amount to go sit below the chart. Stock detail keeps the range, scale, inspection, and milestone controls. Progress centers the 58-point activity streak count and flame. The stock chart sits below daily progress. Full charts default to 7D and also offer 1D, 30D, and 90D. The chart can expand its scale by up to 12% for a nearby goal. Axis labels round to whole numbers and inspection retains precision.
 
 Overdue tasks lead Today's list and show Overdue beside the type. Other objectives group by Task, Habit, and Quit, with descending percentages within each kind. Habit rows show their reward including the unlocked boost. Home's missed-day message appears for five seconds.
 
@@ -99,7 +99,7 @@ Daily progress uses a seven-column grid up to 252 points wide with the first dat
 
 ### Plan, Goals, and Account
 
-Plan keeps category filters, creation, and the category icon on standard objective cards. The task date picker uses an inline calendar with weeks beginning on Monday. It retains month controls, Today, and No date.
+Plan keeps category filters and the category icon on standard objective cards. Create is a tall, centered orange glass button. The task date picker uses an inline calendar with weeks beginning on Monday. It retains month controls, Today, and No date.
 
 Goals gives the primary personal goal a full-width overview with its amount target or weekly check-in count. Other goals sit in a vertical list below. Each goal opens a detail screen with the Monday–Sunday check-in strip, linked habits, stock contributions, the optional amount editor, and the primary-goal action. The stock detail page shows the next stock milestone and its rewards below the chart.
 
@@ -107,9 +107,9 @@ Account uses divided settings rows with switches. Safety and privacy groups poli
 
 ### Community and Ranked
 
-Community lobbies keep the round name, phase, duration, selectable invite code, and player roster. Avatars come before names, with league and host details below. The invite code and roster sit directly on the workspace. Thin rules separate rows, and cobalt identifies the current player. Active rounds put the countdown above the chart and sort standings by growth with right-aligned percentages. Community charts use a solid local line and muted dashed opponent lines. Results reveal round information, finish, stock change, standings, and the growth chart in order over 2.1 seconds. Exit stays available throughout and clears the safe area. Reduced motion shows the sections together.
+Compete centers the Community and Ranked selector. Community gives the round name the largest type and centers its status, duration, and countdown. Space and dividers separate the invite and roster. Avatars come before names, with league and host details below. The invite code and roster sit directly on the workspace. Thin rules separate rows, and cobalt identifies the current player. Active rounds put the countdown above the chart and sort standings by growth with right-aligned percentages. Community charts use a solid local line and muted dashed opponent lines. Results reveal round information, finish, stock change, standings, and the growth chart in order over 2.1 seconds. Exit stays available throughout and clears the safe area. Reduced motion shows the sections together.
 
-Ranked keeps the league emblem and rating in a progress ring. The league overview opens in an 88%-height bottom sheet with a dimmed backdrop, drag handle, spring return, and reduced-motion handling. Active rounds group Leaderboard, Your objectives, and Feed with dividers and consistent headings. The evidence sheet keeps camera and photo library options, a preview, and one upload action. Objective rows distinguish completed actions awaiting a photo, accepted photos, and removed credit. Feed posts show the player and objective above the photo, with completion and upload timestamps and a reversible flag count in the footer. Two flags dim the evidence. Competition and result charts display percentages.
+Ranked centers a large league progress ring and puts the league name ahead of the Elo rating. The league overview opens in an 88%-height bottom sheet with a dimmed backdrop, drag handle, spring return, and reduced-motion handling. Active rounds group Leaderboard, Your objectives, and Feed with dividers and consistent headings. The evidence sheet keeps camera and photo library options, a preview, and one upload action. Objective rows distinguish completed actions awaiting a photo, accepted photos, and removed credit. Feed posts show the player and objective above the photo, with completion and upload timestamps and a reversible flag count in the footer. Two flags dim the evidence. Competition and result charts display percentages.
 
 ### Scenes and previews
 

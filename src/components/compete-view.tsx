@@ -47,7 +47,7 @@ function CompeteContent({ linkedMode }: { linkedMode?: CompetitionMode }) {
     { mode: 'community', label: communityUnread ? 'Community · New' : 'Community' },
     { mode: 'ranked', label: rankedUnread ? 'Ranked · New' : 'Ranked' },
   ] as const;
-  const switcher = <GlassSurface style={{ flexDirection: 'row', padding: 4, gap: 4, width: '100%', maxWidth: 340 }}>
+  const switcher = <GlassSurface style={{ flexDirection: 'row', padding: 4, gap: 4, width: '100%', maxWidth: 340, alignSelf: 'center' }}>
     {modes.map(({ mode, label }) => {
       const active = selected === mode;
       return <Pressable key={mode} accessibilityRole="radio" aria-checked={active} accessibilityState={{ checked: active }} onPress={() => select(mode)}

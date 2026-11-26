@@ -20,30 +20,30 @@ export function useDeveloperShortcut(open: () => void, enabled = true) {
 }
 
 export function CompetitionTab({ title, switcher, emblem, summary, children, back = false }: { title: string; switcher: ReactNode; emblem: ReactNode; summary?: string; children: ReactNode; back?: boolean }) {
-  return <Screen title={title} back={back}>
+  return <Screen title={title} back={back} workspaceSpacing={38}>
     {switcher}
-    <View style={{ alignItems: 'flex-start', gap: 12 }}>
+    <View style={{ alignItems: 'center', gap: 16, paddingTop: 10 }}>
       {emblem}
       {summary ? <CompetitionCaption>{summary}</CompetitionCaption> : null}
     </View>
-    <View style={{ gap: 12 }}>{children}</View>
+    <View style={{ alignItems: 'center', gap: 14 }}>{children}</View>
   </Screen>;
 }
 
 export function useCompetitionEmblemSize() {
-  const { width, height } = useWindowDimensions();
-  return Math.max(44, Math.min(120, width * .27, (height - 260) * .45));
+  const { width } = useWindowDimensions();
+  return Math.min(224, Math.round(width * .62));
 }
 
 export function CompetitionCaption({ children }: { children: ReactNode }) {
   const { colors, styles } = useTheme();
   const { height } = useWindowDimensions();
-  return <Text style={[styles.text, { color: colors.secondary, fontSize: height < 480 ? 14 : 17, lineHeight: height < 480 ? 19 : 24 }]} numberOfLines={2}>{children}</Text>;
+  return <Text style={[styles.text, { color: colors.secondary, textAlign: 'center', fontSize: height < 480 ? 14 : 17, lineHeight: height < 480 ? 19 : 24 }]}>{children}</Text>;
 }
 
 export function CompetitionEmblem({ name, onShortcut }: { name: string; onShortcut?: () => void }) {
   const { colors } = useTheme();
-  const size = useCompetitionEmblemSize();
+  const size = Math.round(useCompetitionEmblemSize() * .52);
   const icon = <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name={name} size={size * .73} color={colors.accent} />
   </View>;
