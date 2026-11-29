@@ -9,6 +9,7 @@ import { useStore } from '../data/store';
 import { useRanked } from '../data/ranked';
 import { CHALLENGES, rankedStart, type EvidencePhoto, type RankedEvidence, type RankedMatch, type RankedSnapshot } from '../domain/ranked';
 import { rankedCommunity, rankedObjectives } from '../domain/ranked-progress';
+import { isSimulatedOpponent } from '../domain/competitive';
 import { complete, done, versionAt, type Completion } from '../domain/model';
 import { CategoryIcon } from './action-card';
 import { readableColor } from './color';
@@ -70,6 +71,8 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
     return () => clearInterval(timer);
   }, []));
   const match = snapshot?.match, me = match?.players.find(player => player.id === owner);
+  const practice = match?.players.some(player => isSimulatedOpponent(player.id));
+  const realOpponent = practice && match?.players.some(player => player.id !== owner && !isSimulatedOpponent(player.id));
   const dismissed = testSnapshot ? testResultDismissed ? ['ranked:private-test'] : [] : state?.competitive?.dismissedResults;
   const linkedResult = !testSnapshot && requestedResult !== closedLink && snapshot?.history.find(result => result.id === requestedResult && result.status === 'finished');
   const unreadResult = !testSnapshot && snapshot?.history.find(result => ranked.unreadResultIds.includes(result.id));
@@ -187,13 +190,13 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
     finally { uploadLock.current = false; setProcessing(false); }
   };
   const emblem = <CompetitionEmblem name="Competitive" onShortcut={snapshot ? openTools : undefined} />;
-  if (!snapshot) return <CompetitionTab title="Compete" switcher={switcher} back={back} emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
+  if (!snapshot) return <CompetitionTab title="Compete" switcher={switcher} back={back} compact emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
     {ranked.error ? <Button onPress={() => { void ranked.refresh(); }}>Retry</Button> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}
   </CompetitionTab>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
   const summary = testSnapshot ? 'Test mode' : snapshot.queue ? 'We’ll notify you when opponents are found.' : 'Three players per ranked match';
   return <>
-    {!match && <CompetitionTab title="Compete" switcher={switcher} back={back} summary={summary}
+    {!match && <CompetitionTab title="Compete" switcher={switcher} back={back} compact summary={summary}
       emblem={<LeagueOverview rating={snapshot.rating} onShortcut={openTools} onPress={() => setJourney(true)} />}>
       {ranked.error ? <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
@@ -207,7 +210,10 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
     {match && <Screen title="Compete" back={back} workspaceSpacing={34}>
       {switcher}
       {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
-      <Text accessibilityRole="header" style={[styles.title, { fontSize: 44, letterSpacing: -1.2, textAlign: 'center' }]}>{testSnapshot ? 'Ranked test match' : 'Ranked match'}</Text>
+      <View style={{ gap: 8 }}>
+        <Text accessibilityRole="header" style={[styles.title, { fontSize: 44, letterSpacing: -1.2, textAlign: 'center' }]}>{testSnapshot ? 'Ranked test match' : practice ? 'Ranked practice match' : 'Ranked match'}</Text>
+        {practice && <Text style={[styles.small, { textAlign: 'center' }]}>This match includes simulated opponents. Your Elo stays the same.</Text>}
+      </View>
       {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
       {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
       {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
@@ -227,7 +233,11 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
       {!lobby && <>
       <Divider tight />
       <Text accessibilityRole="header" style={styles.subheading}>Your objectives</Text>
-      <Copy small>Photos earn competition progress and share the objective name with both opponents. Uploading also completes an unchecked objective.</Copy>
+      <Copy small>{practice
+        ? realOpponent
+          ? 'Photos earn practice progress. The other real player can see your photo and objective name. Uploading also completes an unchecked objective.'
+          : 'Photos earn practice progress. Uploading also completes an unchecked objective.'
+        : 'Photos earn competition progress and share the objective name with both opponents. Uploading also completes an unchecked objective.'}</Copy>
       {!objectives.length && <Copy small>Add a habit or task in Plan to see objectives here.</Copy>}
       {objectives.map(({ key, date, item, completion, blocked }) => {
         const evidence = completion && match.evidence.find(e => e.user === owner && e.completion === completion.id);
@@ -264,7 +274,8 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
     {journey && <LeagueJourney rating={snapshot.rating} onClose={() => setJourney(false)}>
       {snapshot.history.length > 0 && <View style={{ gap: 14 }}><Divider tight /><Text style={styles.subheading}>Recent matches</Text>{snapshot.history.map(result => {
         const player = result.players.find(p => p.id === owner);
-        return <View key={result.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.divider }}><View style={{ flex: 1, gap: 6 }}><Text style={styles.buttonText}>{CHALLENGES.find(c => c.id === result.challenge)?.name ?? 'Competitive'}</Text><Text style={styles.small}>{result.status === 'cancelled' ? 'Cancelled' : `Place ${player?.rank} · +${player?.score ?? 0}%`}</Text></View><Text style={styles.buttonText}>{(player?.change ?? 0) > 0 ? '+' : ''}{player?.change ?? 0} Elo</Text></View>;
+        const practiceResult = result.players.some(entry => isSimulatedOpponent(entry.id));
+        return <View key={result.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.divider }}><View style={{ flex: 1, gap: 6 }}><Text style={styles.buttonText}>{practiceResult ? 'Practice match' : CHALLENGES.find(c => c.id === result.challenge)?.name ?? 'Competitive'}</Text><Text style={styles.small}>{result.status === 'cancelled' ? 'Cancelled' : `Place ${player?.rank} · +${player?.score ?? 0}%`}</Text></View>{!practiceResult && <Text style={styles.buttonText}>{(player?.change ?? 0) > 0 ? '+' : ''}{player?.change ?? 0} Elo</Text>}</View>;
       })}</View>}
     </LeagueJourney>}
   </>;

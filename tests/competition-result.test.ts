@@ -38,6 +38,13 @@ test('cutscene distinguishes simulations, ended runs, departures and no reward',
   assert.match(competitionImpact(round(player('you', null)), 'you', []).detail, /At least two/);
   assert.equal(competitionImpact(won, 'you', [{ id: 'older:you:win', run: 'run', at: 0, factor: 1.3, reason: 'win', amount: 300 }]).amount, 0);
 });
+test('results explain that a Community round with a simulated opponent has no stock stakes', () => {
+  const practice = round(player('you', 1), player('simulation:round:0', 2));
+  assert.deepEqual(competitionImpact(practice, 'you', []), {
+    title: 'No stock change', detail: 'Practice results carry no stock rewards or penalties.', before: null, after: null, amount: 0,
+  });
+});
+
 test('community placement scales across the field and shares tied outcomes', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(rank => communityPlacementPercent(rank, 1, 5)), [30, 15, 0, -5, -10]);
   assert.equal(communityPlacementPercent(1, 2, 4), 20);

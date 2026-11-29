@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GoalTargetProgress } from '../../components/goal-target-progress';
-import { Copy, CreateButton, Screen, useTheme } from '../../components/ui';
+import { Copy, CreateButton, Icon, Screen, useTheme } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { boundaryFor, dateAt } from '../../domain/model';
 import { personalGoals, personalGoalWeek, primaryPersonalGoal } from '../../domain/personal-stock-goal';
@@ -19,8 +19,14 @@ export default function Goals() {
   const today = dateAt(now, state.zone, boundaryFor(state));
   const ordered = primary ? [primary, ...goals.filter(goal => goal.id !== primary.id)] : [];
 
-  return <Screen title="Goals" workspaceSpacing={30}>
-    {!primary && <Copy>Set a goal and link habits that move you toward it.</Copy>}
+  return <Screen title="Goals" workspaceSpacing={primary ? 30 : 38}>
+    {!primary && <View style={layout.empty}>
+      <Icon name="Goals" size={84} color={colors.accent} />
+      <Text accessibilityRole="header" style={[styles.title, layout.emptyTitle]}>No goals yet</Text>
+      <Text style={[styles.text, layout.emptyCopy, { color: colors.secondary }]}>
+        Set a goal and link habits that move you toward it.
+      </Text>
+    </View>}
     {ordered.map((goal, index) => {
       const isPrimary = index === 0;
       const tag = isPrimary ? 'Primary Goal' : 'Secondary Goal';
@@ -42,6 +48,9 @@ export default function Goals() {
 }
 
 const layout = StyleSheet.create({
+  empty: { alignItems: 'center', gap: 12, paddingTop: 12 },
+  emptyTitle: { textAlign: 'center', fontSize: 38, letterSpacing: -1 },
+  emptyCopy: { textAlign: 'center', maxWidth: 290 },
   goal: { gap: 14, paddingBottom: 22, borderBottomWidth: StyleSheet.hairlineWidth },
   secondary: { width: '92%', alignSelf: 'center' },
   titleArea: { minHeight: 44, gap: 4 },

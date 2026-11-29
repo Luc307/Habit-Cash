@@ -30,7 +30,7 @@ if (process.argv.includes('--test')) {
   let prior = {};
   try { prior = JSON.parse(await readFile(statePath, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if ((status && (prior.status !== status || Date.now() - (prior.sentAt ?? 0) > 6 * 3600_000)) || (!status && prior.status)) {
-    await publish(status ? 'Habit Cash needs attention' : 'Habit Cash recovered', status ? `${status}. Connect through SSH and follow docs/SECURITY-PRIVACY.md. Do not forward private photos or account data.` : 'Local health checks recovered and no open safety reports remain. External availability monitoring remains separate.');
+    await publish(status ? 'Habit Cash needs attention' : 'Habit Cash recovered', status ? `${status}. Connect through SSH and follow Moderation and retention in TECHNICAL.md. Do not forward private photos or account data.` : 'Local health checks recovered and no open safety reports remain. External availability monitoring remains separate.');
     if (process.env.TRACKER_ALERT_DRY_RUN !== '1') {
       await writeFile(statePath, JSON.stringify({ status, sentAt: Date.now() }), { mode: 0o600 });
       console.log('Operator status alert published.');

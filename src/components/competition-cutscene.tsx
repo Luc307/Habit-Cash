@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, AppState, Easing, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Community, CourseEffect } from '../domain/competitive';
+import { isSimulatedOpponent, type Community, type CourseEffect } from '../domain/competitive';
 import { communityStandingPercent, competitionImpact, competitionOutcome, competitionPlacement } from '../domain/competition-result';
 import { communityPlayerColor } from '../domain/community-chart';
 import { money } from '../domain/model';
@@ -32,6 +32,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
   const [leaving, setLeaving] = useState(false);
   const player = community.players.find(player => player.id === userId);
   const winner = !!player && !player.left && player.rank === 1;
+  const practice = community.players.some(player => isSimulatedOpponent(player.id));
   const impact = competitionImpact(community, userId, effects);
   const accent = player ? communityPlayerColor(community, player, userId, colors.accent, isDark) : colors.accent;
   const standings = [...community.players].sort((a, b) => Number(a.left) - Number(b.left) || (a.rank ?? Infinity) - (b.rank ?? Infinity));
@@ -72,7 +73,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
       <ScrollView contentContainerStyle={scene.content}>
         <Animated.View style={[scene.top, entrance(0)]}>
           <Text accessibilityRole="header" style={[scene.community, { color: colors.text }]}>{community.name}</Text>
-          <Text style={styles.small}>{community.duration}-day round · Complete</Text>
+          <Text style={styles.small}>{practice ? 'Practice round' : `${community.duration}-day round`} · Complete</Text>
         </Animated.View>
         <View style={scene.stage}>
           <Animated.Text accessibilityRole="header" style={[styles.heading, { textAlign: 'center' }, entrance(180)]}>{winner ? 'You won.' : player?.left ? 'Round left.' : 'Your finish.'}</Animated.Text>
@@ -86,22 +87,24 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
           </Animated.View>
         </View>
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(740)]}>
-          <Text accessibilityRole="header" style={styles.subheading}>{rating ? 'League change' : 'Stock change'}</Text>
-          <Text style={[styles.heading, { marginTop: 0, color: (rating?.change ?? impact.amount) < 0 ? colors.danger : accent }]}>{rating ? `${rating.change > 0 ? '+' : ''}${rating.change} Elo` : impact.title}</Text>
-          {(rating || (impact.before !== null && impact.after !== null)) && <View style={scene.stock}>
-            <View style={{ flex: 1, gap: 5 }}><Text style={styles.small}>{rating ? 'Before match' : 'Before effect'}</Text><Text style={styles.subheading}>{rating ? `${rating.before} Elo` : money(impact.before!)}</Text></View>
-            <Icon name="Chevron" color={colors.secondary} />
-            <View style={{ flex: 1, gap: 5, alignItems: 'flex-end' }}><Text style={styles.small}>{rating ? 'After match' : 'After effect'}</Text><Text style={styles.subheading}>{rating ? `${rating.after} Elo` : money(impact.after!)}</Text></View>
-          </View>}
-          {rating && <LeagueBadge rating={rating.after} />}
-          <Text style={styles.text}>{rating ? rating.testing ? 'Simulated match. Your saved Elo and stock are unchanged.' : 'Final Elo after the review window. Your personal stock is unchanged.' : impact.detail}</Text>
+          {practice ? <Text style={styles.text}>{rating ? 'Elo stays the same in practice matches.' : impact.detail}</Text> : <>
+            <Text accessibilityRole="header" style={styles.subheading}>{rating ? 'League change' : 'Stock change'}</Text>
+            <Text style={[styles.heading, { marginTop: 0, color: (rating?.change ?? impact.amount) < 0 ? colors.danger : accent }]}>{rating ? `${rating.change > 0 ? '+' : ''}${rating.change} Elo` : impact.title}</Text>
+            {(rating || (impact.before !== null && impact.after !== null)) && <View style={scene.stock}>
+              <View style={{ flex: 1, gap: 5 }}><Text style={styles.small}>{rating ? 'Before match' : 'Before effect'}</Text><Text style={styles.subheading}>{rating ? `${rating.before} Elo` : money(impact.before!)}</Text></View>
+              <Icon name="Chevron" color={colors.secondary} />
+              <View style={{ flex: 1, gap: 5, alignItems: 'flex-end' }}><Text style={styles.small}>{rating ? 'After match' : 'After effect'}</Text><Text style={styles.subheading}>{rating ? `${rating.after} Elo` : money(impact.after!)}</Text></View>
+            </View>}
+            {rating && <LeagueBadge rating={rating.after} />}
+            <Text style={styles.text}>{rating ? rating.testing ? 'Simulated match. Your saved Elo and stock are unchanged.' : 'Final Elo after the review window. Your personal stock is unchanged.' : impact.detail}</Text>
+          </>}
         </Animated.View>
         <Animated.View style={[scene.section, { borderColor: colors.divider }, entrance(980)]}>
           <Text accessibilityRole="header" style={styles.subheading}>Final standings</Text>
           <View style={scene.standing}>
             <Text style={[styles.small, scene.playerCell]}>Player</Text>
             <Text style={[styles.small, scene.progressCell]}>Progress</Text>
-            <Text style={[styles.small, scene.rewardCell]}>{rating ? 'Elo change' : 'Reward'}</Text>
+            {!practice && <Text style={[styles.small, scene.rewardCell]}>{rating ? 'Elo change' : 'Reward'}</Text>}
           </View>
           {standings.map((entry, i) => {
             const reward = rating ? eloChanges?.[entry.id] ?? 0 : communityStandingPercent(entry);
@@ -112,7 +115,7 @@ export function CompetitionCutscene({ community, userId, effects, onFinish, chil
                 <LeagueBadge rating={entry.rating} label={false} />
               </View>
               <Text style={[styles.buttonText, scene.progressCell]}>{entry.progress >= 0 ? '+' : ''}{entry.progress.toFixed(2)}%</Text>
-              <Text style={[styles.buttonText, scene.rewardCell, { color: rewardColor }]}>{reward > 0 ? '+' : ''}{reward}{rating ? ' Elo' : '%'}</Text>
+              {!practice && <Text style={[styles.buttonText, scene.rewardCell, { color: rewardColor }]}>{reward > 0 ? '+' : ''}{reward}{rating ? ' Elo' : '%'}</Text>}
             </Animated.View>;
           })}
         </Animated.View>

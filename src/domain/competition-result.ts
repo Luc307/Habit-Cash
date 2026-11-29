@@ -1,4 +1,4 @@
-import { communityPlacementPercent, type Community, type CompetitiveLocal, type CourseEffect, type Player } from './competitive';
+import { communityPlacementPercent, isSimulatedOpponent, type Community, type CompetitiveLocal, type CourseEffect, type Player } from './competitive';
 
 export function pendingCompetitionResult(local: CompetitiveLocal | undefined): string | null {
   const snapshot = local?.snapshot;
@@ -34,6 +34,9 @@ export function competitionImpact(community: Community, userId: string, effects:
       before, after: before + effect.amount, amount: effect.amount,
     };
   }
+  if (community.players.some(player => isSimulatedOpponent(player.id))) return {
+    title: 'No stock change', detail: 'Practice results carry no stock rewards or penalties.', before: null, after: null, amount: 0,
+  };
   return {
     title: 'No stock change',
     detail: effect ? 'Your run ended before the stock change could be applied.'

@@ -8,6 +8,10 @@ export type Community = { testing?: boolean; id: string; name: string; code: str
 export type CompetitiveSnapshot = { user: { id: string; name: string; rating?: number; username?: string; title?: string }; serverTime: number; contentRules?: { policy: string; accepted: boolean }; community: Community | null; history: Community[]; latestResult: Community | null; effects: CourseEffect[]; linkedRun: string | null; personalValue: number | null };
 export type CompetitiveLocal = { account: string; linkedRun: string | null; snapshot?: CompetitiveSnapshot; dismissedResults?: string[]; outbox: CourseEvent[]; rejected: { id: string; message: string }[]; seen: string[]; mutation?: { path: string; body: Record<string, unknown> }; binding?: { localRun: string; serverRun: string; from: number } };
 
+export function isSimulatedOpponent(id: string) {
+  return id.startsWith('simulation:');
+}
+
 export function communityPlacementPercent(rank: number, tied: number, players: number) {
   if (players < 2) return 0;
   const beaten = players - rank - tied + 1;

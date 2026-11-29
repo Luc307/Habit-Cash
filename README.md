@@ -7,20 +7,20 @@ Track habits, tasks, and goals. Watch your fictional stock grow and join optiona
 | Page | What it’s for |
 | --- | --- |
 | [Home](https://habitcash.duckdns.org/) | Daily plan and stock overview |
-| [Habits](https://habitcash.duckdns.org/habits) | Habits, tasks, and goals |
-| [Tracking](https://habitcash.duckdns.org/tracking) | Progress and charts |
-| [Communities](https://habitcash.duckdns.org/communities) | Private group rounds |
-| [Competitive](https://habitcash.duckdns.org/competitive) | Ranked matches |
+| [Plan](https://habitcash.duckdns.org/habits) | Habits, tasks, and Quit objectives |
+| [Progress](https://habitcash.duckdns.org/tracking) | History and charts |
+| [Goals](https://habitcash.duckdns.org/goals) | Personal goals and linked habits |
+| [Compete](https://habitcash.duckdns.org/compete) | Private Community rounds and Ranked matches |
 | [Introduction preview](https://habitcash.duckdns.org/introduction-preview) | Replay the first-use introduction |
 
 ## App shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| `5` on web | Preview the full four-hour intro after setup. |
-| `6` on web | Preview the short intro after setup. |
+| `5` on web | Preview Tick’s return opening after setup. |
 | `7` on desktop web | Toggle light and dark appearance for the session. |
 | `Shift+C` on web | Preview the Perfect day celebration after setup and the opening finish. No progress changes. |
+| `Shift+M` on web | Preview the stock milestone celebration. No progress changes. |
 | `Shift+Q` on web | Preview the Quit milestone celebration. No progress changes. |
 | Two taps, clicks, or web key presses during the opening | Skip the daily or quick opening. |
 | Hold the center icon on Community or Competitive, or press `Shift+D` on web | Open that tab’s test tools. Competitive requires a signed-in account with ranked data loaded. |
@@ -37,4 +37,10 @@ Run `npm run lint`, `npm run typecheck`, and `npm test` before pushing. PowerShe
 
 Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/deploy-oracle.yml) on `main`. Once GitHub finishes, check the [live release](https://habitcash.duckdns.org/oracle-release.json) for the deployed commit.
 
-See [Oracle recovery](docs/ORACLE-RECOVERY.md) and [playtest operations](docs/PLAYTEST-OPERATIONS.md).
+See the [technical reference](TECHNICAL.md) for features, scoring, operations, and the roadmap.
+
+## Automatic loss
+
+![Automatic loss curve and a worked example for a day starting at $100](assets/auto-loss.svg)
+
+Regenerate the graphic with `node scripts/generate-auto-loss-chart.mjs`.

@@ -33,6 +33,10 @@ export function zoomViewport(view: ChartViewport, factor: number, bounds: Explor
   return constrainViewport({ start: center - (center - view.start) / factor, end: center + (view.end - center) / factor, min: middle - (middle - view.min) / factor, max: middle + (view.max - middle) / factor }, bounds);
 }
 
+export function zoomValueViewport(view: ChartViewport, factor: number, bounds: ExploreBounds, value: number) {
+  return restoreChartAxes(zoomViewport(view, factor, bounds, { at: view.start, value }), view, true, false);
+}
+
 export function panViewport(view: ChartViewport, dx: number, dy: number, width: number, height: number, bounds: ExploreBounds) {
   const time = dx / width * (view.end - view.start), value = dy / height * (view.max - view.min);
   return constrainViewport({ start: view.start - time, end: view.end - time, min: view.min + value, max: view.max + value }, bounds);

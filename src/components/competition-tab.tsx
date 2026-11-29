@@ -19,10 +19,10 @@ export function useDeveloperShortcut(open: () => void, enabled = true) {
   }, [enabled, open]));
 }
 
-export function CompetitionTab({ title, switcher, emblem, summary, children, back = false }: { title: string; switcher: ReactNode; emblem: ReactNode; summary?: string; children: ReactNode; back?: boolean }) {
-  return <Screen title={title} back={back} workspaceSpacing={38}>
+export function CompetitionTab({ title, switcher, emblem, summary, children, back = false, compact = false }: { title: string; switcher: ReactNode; emblem: ReactNode; summary?: string; children: ReactNode; back?: boolean; compact?: boolean }) {
+  return <Screen title={title} back={back} workspaceSpacing={compact ? 20 : 38} bounces={compact ? false : undefined}>
     {switcher}
-    <View style={{ alignItems: 'center', gap: 16, paddingTop: 10 }}>
+    <View style={{ alignItems: 'center', gap: compact ? 8 : 16, paddingTop: compact ? 0 : 10 }}>
       {emblem}
       {summary ? <CompetitionCaption>{summary}</CompetitionCaption> : null}
     </View>

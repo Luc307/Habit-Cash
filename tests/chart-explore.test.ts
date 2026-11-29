@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartViewportMatches, constrainViewport, panViewport, restoreChartAxes, shouldPanChart, zoomViewport } from '../src/domain/chart-explore';
+import { chartViewportMatches, constrainViewport, panViewport, restoreChartAxes, shouldPanChart, zoomValueViewport, zoomViewport } from '../src/domain/chart-explore';
 import { earnedGoals } from '../src/domain/goals';
 import { emptyState, initializeTracking, RULES } from '../src/domain/model';
 import { parseBackup } from '../src/data/validate';
@@ -39,6 +39,13 @@ test('zooming a narrow stock range reduces its span and panning can reach histor
   assert.ok(zoomed.max - zoomed.min < initial.max - initial.min);
   assert.ok(zoomed.end - zoomed.start < initial.end - initial.start);
   assert.ok(panViewport(initial, 100, 0, 100, 100, bounds).start < initial.start);
+});
+
+test('stock milestone zoom changes only the value axis and stays inside its bounds', () => {
+  const view = { start: 1000, end: 8000, min: 90, max: 210 };
+  const bounds = { start: 0, end: 10000, min: 0, max: 500 };
+  assert.deepEqual(zoomValueViewport(view, 2, bounds, 120), { ...view, min: 105, max: 165 });
+  assert.deepEqual(zoomValueViewport(view, .01, bounds, 120), { ...view, min: 0, max: 500 });
 });
 
 test('zoom and pan update data axes and stay within history and nonnegative value bounds', () => {

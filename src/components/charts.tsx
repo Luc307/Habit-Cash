@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Text, View, type ViewStyle, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G as ViewSvg, Line, Path, Polygon, Rect, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
-import { chartViewportMatches, panViewport, restoreChartAxes, shouldPanChart, zoomViewport, type ChartViewport } from '../domain/chart-explore';
+import { chartViewportMatches, panViewport, restoreChartAxes, shouldPanChart, zoomValueViewport, zoomViewport, type ChartViewport } from '../domain/chart-explore';
 import { chartCurvePoint, chartScale, chartTickLabel, flatStockPlotValue, includeChartGoal, smoothChartPath, smoothChartPoints, stockChartPoints, timeTicks } from '../domain/chart-scale';
 import { type Axis, money } from '../domain/model';
 import { Button, Copy, useTheme } from './ui';
@@ -38,7 +38,7 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const [wasSelectable, setWasSelectable] = useState(selectable);
   if (wasSelectable !== selectable) { setWasSelectable(selectable); setSelection(null); }
   const exploring = zoomable || explorable;
-  const navigating = zoomable || explorable && !selectable;
+  const navigating = explorable && !selectable;
   const touchStart = useRef({ x: 0, y: 0 });
   const surface = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
   const gesture = useRef<{ x: number; y: number; distance: number; count: number; viewport: ChartViewport } | null>(null);
@@ -66,7 +66,7 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
     }
     setSelection(null);
   }
-  const view = camera ?? overview;
+  const view = zoomable && camera ? restoreChartAxes(camera, overview, true, false) : camera ?? overview;
   const { time: timeMatches, scale: scaleMatches } = chartViewportMatches(view, cameraPreset ?? overview);
   useEffect(() => { onViewportMatchChange?.({ time: timeMatches, scale: scaleMatches }); }, [onViewportMatchChange, timeMatches, scaleMatches]);
   const moveCamera = (next: ChartViewport) => { if (!cameraPreset) setCameraPreset(overview); setCamera(next); };
@@ -75,10 +75,11 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
   const plotScale = scale ? includeChartGoal(scale, goal) : exploring ? undefined : overview;
   const g = chartGeometry(exploring ? visiblePoints : points, width, zero, exploring ? view : undefined, plotScale, compact);
   useEffect(() => {
-    if (!navigating || Platform.OS !== 'web' || !points.length) return;
+    if ((!navigating && !zoomable) || Platform.OS !== 'web' || !points.length) return;
     const node = surface.current as unknown as HTMLElement;
     if (!node?.addEventListener) return;
     const wheel = (event: WheelEvent) => {
+      if (zoomable && !event.ctrlKey) return;
       event.preventDefault();
       if (explorable && !event.ctrlKey && Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
         moveCamera(panViewport(view, -event.deltaX, 0, g.right - g.left, g.bottom - g.top, bounds));
@@ -87,7 +88,8 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
       const box = node.getBoundingClientRect();
       const at = view.start + (event.clientX - box.left - g.left) / (g.right - g.left) * (view.end - view.start);
       const value = view.max - (event.clientY - box.top - g.top) / (g.bottom - g.top) * (view.max - view.min);
-      moveCamera(zoomViewport(view, Math.exp(Math.max(-.3, Math.min(.3, -event.deltaY * .002))), bounds, { at, value }));
+      const factor = Math.exp(Math.max(-.3, Math.min(.3, -event.deltaY * .002)));
+      moveCamera(zoomable ? zoomValueViewport(view, factor, bounds, value) : zoomViewport(view, factor, bounds, { at, value }));
     };
     node.addEventListener('wheel', wheel, { passive: false });
     return () => node.removeEventListener('wheel', wheel);
@@ -124,8 +126,14 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
     const y = touches.reduce((sum, touch) => sum + touch.pageY, 0) / touches.length;
     const distance = touches.length > 1 ? Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY) : 0;
     const count = Math.min(touches.length, 2);
+    if (zoomable && count < 2) { gesture.current = null; return; }
     if (!gesture.current || gesture.current.count !== count) { gesture.current = { x, y, distance, count, viewport: view }; return; }
     const start = gesture.current;
+    if (zoomable) {
+      const value = start.viewport.max - (start.y - origin.current.y - g.top) / (g.bottom - g.top) * (start.viewport.max - start.viewport.min);
+      if (distance && start.distance) moveCamera(zoomValueViewport(start.viewport, distance / start.distance, bounds, value));
+      return;
+    }
     const shifted = panViewport(start.viewport, x - start.x, y - start.y, g.right - g.left, g.bottom - g.top, bounds);
     moveCamera(distance && start.distance ? zoomViewport(shifted, distance / start.distance, bounds, { at: shifted.start + (x - origin.current.x - g.left) / (g.right - g.left) * (shifted.end - shifted.start), value: shifted.max - (y - origin.current.y - g.top) / (g.bottom - g.top) * (shifted.max - shifted.min) }) : shifted);
   };
@@ -136,18 +144,18 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
     // Hidden tabs can briefly report zero width. Keep their last usable plot.
     if (measured >= 84) setWidth(measured);
   }} style={{ gap: 8 }}>
-    <View ref={surface} accessible accessibilityLabel={`Stock chart. Latest ${money(points.at(-1)!.value)}.${selectable ? ' Touch and drag to inspect chart values.' : explorable ? ' Drag horizontally or vertically to move the chart. Pinch or use the mouse wheel to zoom.' : ''}`}
+    <View ref={surface} accessible accessibilityLabel={`Stock chart. Latest ${money(points.at(-1)!.value)}.${zoomable ? ' Pinch to zoom the milestone lines.' : selectable ? ' Touch and drag to inspect chart values.' : explorable ? ' Drag horizontally or vertically to move the chart. Pinch or use the mouse wheel to zoom.' : ''}`}
       onTouchStart={e => { const touch = e.nativeEvent.touches[0]; if (touch) touchStart.current = { x: touch.pageX, y: touch.pageY }; }}
-      onStartShouldSetResponder={e => selectable || zoomable || navigating}
-      onMoveShouldSetResponder={e => selectable || zoomable || navigating && shouldPanChart(e.nativeEvent.pageX - touchStart.current.x, e.nativeEvent.pageY - touchStart.current.y, e.nativeEvent.touches.length)}
+      onStartShouldSetResponder={e => selectable || navigating || zoomable && e.nativeEvent.touches.length > 1}
+      onMoveShouldSetResponder={e => selectable || zoomable && e.nativeEvent.touches.length > 1 || navigating && shouldPanChart(e.nativeEvent.pageX - touchStart.current.x, e.nativeEvent.pageY - touchStart.current.y, e.nativeEvent.touches.length)}
       style={Platform.OS === 'web' ? { touchAction: selectable || navigating ? 'none' : 'pan-y' } as ViewStyle : undefined} onResponderTerminationRequest={() => !selectable && !navigating}
       onResponderGrant={e => {
         const { pageX, pageY } = e.nativeEvent;
         surface.current?.measureInWindow((x, y) => { origin.current = { x, y }; if (selectable) selectAt(pageX - x, pageY - y); });
-        if (navigating) pinch(e);
+        if (navigating || zoomable) pinch(e);
       }}
-      onResponderStart={e => { if (navigating) pinch(e); }}
-      onResponderMove={e => { if (navigating) pinch(e); else if (selectable) selectAt(e.nativeEvent.pageX - origin.current.x, e.nativeEvent.pageY - origin.current.y); }}
+      onResponderStart={e => { if (navigating || zoomable) pinch(e); }}
+      onResponderMove={e => { if (navigating || zoomable) pinch(e); else if (selectable) selectAt(e.nativeEvent.pageX - origin.current.x, e.nativeEvent.pageY - origin.current.y); }}
       onResponderRelease={() => { gesture.current = null; }} onResponderTerminate={() => { gesture.current = null; setSelection(null); }}>
       <Svg width="100%" height={g.height} viewBox={`0 0 ${width} ${g.height}`} fontFamily="Arial">
         <Defs><LinearGradient id={`${plotId}area`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={accent} stopOpacity={hero ? .11 : .25} /><Stop offset="1" stopColor={accent} stopOpacity=".01" /></LinearGradient><RadialGradient id={`${plotId}glow`}><Stop offset="0" stopColor={accent} stopOpacity=".7" /><Stop offset="1" stopColor={accent} stopOpacity="0" /></RadialGradient><ClipPath id={plotId}><Rect x={g.left} y={g.top} width={g.right - g.left} height={g.bottom - g.top} /></ClipPath></Defs>
@@ -181,7 +189,12 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
       </Svg>
       {selectable && point && <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: g.top + 6, left: Math.max(4, Math.min(width - Math.min(205, width - 16) - 4, point.x + 12 + 205 <= width ? point.x + 12 : point.x - Math.min(205, width - 16) - 12)), width: Math.min(205, width - 16), padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.background }}><Text style={[styles.buttonText, { fontSize: 15 }]}>{money(point.value)}</Text><Text style={styles.small}>{new Date(point.at).toLocaleString(undefined, { timeZone: zone })}</Text></View>}
     </View>
-    {zoomable && <View style={styles.row}><Button label="Zoom in" onPress={() => setCamera(zoomViewport(view, 1.6, bounds, points.at(-1)))}>+</Button><Button label="Zoom out" onPress={() => setCamera(zoomViewport(view, 1 / 1.6, bounds, points.at(-1)))}>−</Button><Button onPress={() => setCamera(null)}>Reset</Button><Button onPress={() => setCamera(bounds)}>All goals</Button></View>}
+    {zoomable && <View style={styles.row}>
+      <Button label="Zoom in" onPress={() => setCamera(zoomValueViewport(view, 1.6, bounds, points.at(-1)!.value))}>+</Button>
+      <Button label="Zoom out" onPress={() => setCamera(zoomValueViewport(view, 1 / 1.6, bounds, points.at(-1)!.value))}>−</Button>
+      <Button onPress={() => setCamera(null)}>Reset</Button>
+      <Button primary onPress={() => setCamera(restoreChartAxes(bounds, overview, true, false))}>All milestones</Button>
+    </View>}
   </View></View>;
 }
 export function Radar({ counts }: { counts: Record<Axis, { completed: number; planned: number }> }) {

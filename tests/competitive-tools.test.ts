@@ -46,7 +46,7 @@ test('in-app test controls use the normal API without changing real progress or 
     assert.equal(bot.name, 'Test Alex');
     const accountCount = service.db.prepare('SELECT COUNT(*) AS count FROM accounts').get()!.count;
     assert.equal(accountCount, 2); // Opponents never become real accounts.
-    now += 3600000;
+    now += 10 * 60_000;
     assert.equal((await call('/start', { requestId: randomUUID(), community })).status, 200);
     now += 1000;
     assert.equal((await action('add-player')).status, 400);

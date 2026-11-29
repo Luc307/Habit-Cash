@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Divider, Button, Copy, Field, FieldError, Heading, Icon, Screen, useTheme } from '../components/ui';
+import { Divider, Button, Copy, Field, FieldError, Heading, Icon, Input, Screen, useTheme } from '../components/ui';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { validUsername } from '../domain/username';
@@ -88,7 +88,7 @@ export default function Account() {
         <Field label="Account name" value={nameDraft} onChangeText={value => { setNameDraft(value); setNameError(''); }} autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={24} editable={!disabled} />
         <Copy small>3–24 letters, numbers or underscores. The name must be unique. Use your new name the next time you sign in.</Copy>
         {nameError ? <Text accessibilityRole="alert" style={styles.small}>{nameError}</Text> : null}
-        <View style={styles.row}><Button disabled={disabled || !validUsername(nameDraft)} onPress={async () => { const error = await account.rename(nameDraft); if (error) setNameError(error); else setEditingName(false); }}>Save name</Button><Button quiet disabled={disabled} onPress={() => { setEditingName(false); setNameError(''); }}>Cancel</Button></View>
+        <View style={styles.row}><Button primary disabled={disabled || !validUsername(nameDraft)} onPress={async () => { const error = await account.rename(nameDraft); if (error) setNameError(error); else setEditingName(false); }}>Save name</Button><Button quiet disabled={disabled} onPress={() => { setEditingName(false); setNameError(''); }}>Cancel</Button></View>
       </View>}
       {photoOptions && <View style={[styles.row, { justifyContent: 'flex-end' }]}>
         <Button disabled={disabled} onPress={() => { void changePhoto(); }}>{state?.profilePicture ? 'Change photo' : 'Upload photo'}</Button>
@@ -103,7 +103,7 @@ export default function Account() {
         <Copy>Password</Copy>
         {attempted && <FieldError>{passwordError}</FieldError>}
         <View>
-          <TextInput accessibilityLabel="Password" value={password} onChangeText={value => { setPassword(value); setSignInError(''); }} secureTextEntry={!visible} autoComplete="current-password" autoCapitalize="none" autoCorrect={false} maxLength={50} editable={!account.busy} returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor={colors.mint} style={[styles.input, accountStyles.passwordInput]} />
+          <Input accessibilityLabel="Password" aria-invalid={!!(attempted && passwordError) || undefined} value={password} onChangeText={value => { setPassword(value); setSignInError(''); }} secureTextEntry={!visible} autoComplete="current-password" autoCapitalize="none" autoCorrect={false} maxLength={50} editable={!account.busy} returnKeyType="go" onSubmitEditing={() => { void submit(); }} style={accountStyles.passwordInput} />
           <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} accessibilityState={{ disabled: account.busy }} disabled={account.busy} onPress={() => { feedback('tap'); setVisible(value => !value); }} style={({ pressed }) => [styles.control, accountStyles.passwordToggle, { opacity: account.busy ? .45 : pressed ? .65 : 1 }]}>
             <Svg width={22} height={22} viewBox="0 0 24 24" aria-hidden={true}>
               <Path d="M2 12C6 4 18 4 22 12C18 20 6 20 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12" fill="none" stroke={colors.text} strokeWidth={1.7} strokeLinejoin="round" />
@@ -113,7 +113,7 @@ export default function Account() {
         </View>
       </View>
       <FieldError>{accessError}</FieldError>
-      <Button disabled={disabled} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
+      <Button primary disabled={disabled} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
       <View style={accountStyles.accessInfo}>
         <Text style={[styles.small, accountStyles.subtle]}>{deletionMode ? 'Use your existing account name and password. There is no password recovery.' : 'New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores. New passwords need 12–50 characters; existing passwords still work. There is no password recovery.'}</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>

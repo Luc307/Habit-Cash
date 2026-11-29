@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { setStringAsync } from 'expo-clipboard';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
-import type { Community } from '../domain/competitive';
+import { isSimulatedOpponent, type Community } from '../domain/competitive';
 import { activeRun, money } from '../domain/model';
 import { competitionImpact, competitionPlacement } from '../domain/competition-result';
 import { timeLeft } from '../domain/time-left';
@@ -32,6 +32,7 @@ export function CommunityPanel({ community }: { community: Community }) {
   const snapshot = state?.competitive?.snapshot, run = state && activeRun(state), binding = state?.competitive?.binding;
   const current = snapshot?.community?.id === community.id;
   const lobby = community.status === 'lobby', active = community.status === 'active';
+  const practice = community.players.some(player => isSimulatedOpponent(player.id));
   const creator = snapshot?.user.id === community.creator;
   const players = community.players.filter(player => !player.left);
   const accent = readableColor(colors.accent, colors.background);
@@ -50,6 +51,9 @@ export function CommunityPanel({ community }: { community: Community }) {
         <Text style={styles.small}>Ends {new Intl.DateTimeFormat(undefined, { timeZone: state?.zone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(community.endsAt!)}</Text>
       </View>}
       {community.testing && <Copy small>Private test round · Saved stock unchanged.</Copy>}
+      {practice && (lobby || active) && <Text accessibilityLiveRegion="polite" style={[styles.small, { textAlign: 'center' }]}>{lobby
+        ? 'Start with this simulated opponent for a practice round with no stock rewards or penalties.'
+        : 'Practice round with a simulated opponent. Results carry no stock rewards or penalties.'}</Text>}
       {lobby && !community.testing && <>
         <View style={panelStyles.invite}>
           <Text selectable accessibilityLabel={`Community code: ${community.code}`} style={panelStyles.code}>{community.code}</Text>
@@ -79,11 +83,11 @@ export function CommunityPanel({ community }: { community: Community }) {
     })}</View>
     {community.status === 'finished' && snapshot && <Copy>{competitionImpact(community, snapshot.user.id, snapshot.effects).title}</Copy>}
     {current && (lobby || active) && <View style={panelStyles.actions}>
-      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} primary style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite at least one more player to start.'}</Copy>}</>}
+      {lobby && creator && <><Button label="Start round" disabled={disabled || players.length < 2} primary style={panelStyles.action} onPress={() => { void perform('/start'); }}>Start round</Button>{players.length < 2 && <Copy small>{community.testing ? 'Add a test opponent below to start.' : 'Invite another player or wait for a simulated opponent.'}</Copy>}</>}
 
       <View style={{ flex: 1, gap: 8 }}>
         {confirm === 'leave' ? <>
-          <Text accessibilityLiveRegion="polite" style={styles.small}>{community.testing ? 'Leave this test community? Your saved stock stays unchanged.' : active ? 'Leave? Your stock loses 10%.' : creator ? 'Leave and close this lobby?' : 'Leave this community?'}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.small}>{community.testing ? 'Leave this test community? Your saved stock stays unchanged.' : active ? practice ? 'Leave this practice round? There is no stock penalty.' : 'Leave? Your stock loses 10%.' : creator ? 'Leave and close this lobby?' : 'Leave this community?'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}>
             <Button quiet disabled={account.busy || saving} style={{ flex: 1, alignItems: 'center' }} onPress={() => setConfirm(null)}>Cancel</Button>
             <Button disabled={disabled} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.dangerSurface, borderColor: colors.divider }} onPress={() => { void perform('/leave'); }}>Leave</Button>

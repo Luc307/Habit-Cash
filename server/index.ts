@@ -159,7 +159,7 @@ if (require.main === module) {
       !process.env.COMPETITIVE_ORIGINS?.trim())) {
     throw new Error('Playtest requires a strong dashboard password, dedicated database, port and origin.');
   }
-  const service = new CompetitiveService(process.env.COMPETITIVE_DB ?? 'competitive.sqlite', Date.now, !!playtestCredential);
+  const service = new CompetitiveService(process.env.COMPETITIVE_DB ?? 'competitive.sqlite');
   const production = process.env.NODE_ENV === 'production';
   const server = createApi(service, (process.env.COMPETITIVE_ORIGINS ?? 'http://localhost:8081').split(','), production, production, playtestCredential);
   server.requestTimeout = 15000; server.headersTimeout = 10000;

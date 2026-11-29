@@ -96,9 +96,9 @@ test('written feedback is private, retry-safe, limited and removed with consent'
   } finally { await new Promise<void>(resolve => api.close(() => resolve())); service.db.close(); }
 });
 
-test('playtest fills empty seats late and keeps simulation scores out of real evidence and ratings', async () => {
+test('the default service fills empty seats late and keeps practice rounds out of ratings and stock', async () => {
   let now = Date.UTC(2026, 10, 17, 12);
-  const service = new CompetitiveService(':memory:', () => now, true);
+  const service = new CompetitiveService(':memory:', () => now);
   try {
     const a = await service.authenticate({ username: 'playtester', password: 'test-password' }, true);
     const user = a.user.id;
@@ -126,5 +126,22 @@ test('playtest fills empty seats late and keeps simulation scores out of real ev
     assert((finished.movements?.length ?? 0) >= 2);
     assert.equal(service.ranked.rating(user), 0);
     assert.equal(service.snapshot(user).effects.length, 0);
+  } finally { service.db.close(); }
+});
+
+test('a real Community join replaces the practice seat before the round starts', async () => {
+  let now = Date.UTC(2026, 10, 17, 12);
+  const service = new CompetitiveService(':memory:', () => now);
+  try {
+    const host = (await service.authenticate({ username: 'practice_host', password: 'test-password' }, true)).user.id;
+    const guest = (await service.authenticate({ username: 'practice_guest', password: 'test-password' }, true)).user.id;
+    service.transaction(() => service.command(host, '/create', { requestId: 'practice-create', name: 'Practice lobby', duration: 1 }));
+    now += 28 * 60_000;
+    service.transaction(() => service.finalize());
+    const lobby = service.snapshot(host).community!;
+    assert.equal(lobby.players.length, 2);
+    assert(lobby.players.some(player => /Simulated/.test(player.name)));
+    service.transaction(() => service.command(guest, '/join', { requestId: 'practice-join', code: lobby.code }));
+    assert.deepEqual(service.snapshot(host).community!.players.map(player => player.id), [host, guest]);
   } finally { service.db.close(); }
 });

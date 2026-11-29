@@ -80,8 +80,8 @@ function GoalDetail({ state, now, goal }: { state: State; now: number; goal: Per
       {linked.length === 0 && <>
         <Copy>Link an existing habit so its check-ins count toward this goal.</Copy>
         {habits.length
-          ? <Button onPress={edit}>Link habits</Button>
-          : <Button onPress={() => router.navigate('/habits')}>Create a habit in Plan</Button>}
+          ? <Button primary onPress={edit}>Link habits</Button>
+          : <Button primary onPress={() => router.navigate('/habits')}>Create a habit in Plan</Button>}
       </>}
     </View>
 
@@ -136,7 +136,7 @@ function GoalAmount({ goalId, amount }: { goalId: string; amount: GoalProgress }
     }}>Update amount</Button> : <>
       <Field label={amount.unit ? 'Amount so far (' + amount.unit + ')' : 'Amount so far'} value={draft.value} onChangeText={value => { setDraft({ ...draft, value }); setError(''); }} keyboardType="decimal-pad" maxLength={12} editable={!busy} error={error} />
       <View style={styles.row}>
-        <Button disabled={busy} onPress={() => void save()}>Save amount</Button>
+        <Button primary disabled={busy} onPress={() => void save()}>Save amount</Button>
         <Button quiet style={layout.compactButton} disabled={busy} onPress={() => setDraft(null)}>Cancel</Button>
       </View>
     </>}

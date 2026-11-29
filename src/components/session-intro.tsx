@@ -100,7 +100,7 @@ export function SessionIntro({ children, ready, preview = false, enabled = true 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [enabled, preview, ready, state?.tourCompleted, visible]);
 
-  return <WaveCanvas opening={playing ? progress : undefined}>
+  return <WaveCanvas opening={playing ? progress : undefined} hideWordmark={visible}>
     <View testID="opening-content" style={styles.frame} aria-hidden={visible} accessibilityElementsHidden={visible}
       importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}>
       <PageEntranceEnabled.Provider value={!visible}>

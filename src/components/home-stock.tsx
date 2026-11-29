@@ -4,7 +4,7 @@ import { money } from '../domain/model';
 import { stockFrame, stockTransition } from '../domain/stock-transition';
 import { Chart, type Point } from './charts';
 import { useReducedMotion } from './motion';
-import { coolBlue } from './app-palette';
+import { actionPurple, coolBlue } from './app-palette';
 import { Icon } from './ui';
 import type { TickFace } from './tick';
 
@@ -77,7 +77,7 @@ export function HomeStock({
   const price = money(frame.value).replace('$ ', '$');
   const remaining = nextGoal ? money(Math.max(0, nextGoal.value - frame.value)).replace('$ ', '$') : '';
   const goal = nextGoal ? `Next goal · ${nextGoal.title}` : 'All stock goals complete';
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. ${goal}. ${nextGoal ? `${money(Math.max(0, nextGoal.value - value))} to go. ` : ''}Open stock chart`}
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Stock value ${money(value)}. ${goal}. ${nextGoal ? `${money(Math.max(0, nextGoal.value - value))} to go. ` : ''}Open stock milestones`}
     onPress={onOpen} style={({ pressed }) => ({ opacity: pressed ? .84 : 1, paddingTop: 18, paddingBottom: 11 })}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Text testID="home-stock-value" accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1}
@@ -98,7 +98,7 @@ export function HomeStock({
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, paddingTop: 10 }}>
       <Text style={{ flexGrow: 1, flexShrink: 1, color: coolBlue, fontSize: 13, lineHeight: 20 }}>{goal}</Text>
-      {nextGoal && <Text style={{ color: '#FFB89E', fontSize: 13, fontWeight: '700', lineHeight: 20, fontVariant: ['tabular-nums'] }}>{remaining} to go</Text>}
+      {nextGoal && <Text style={{ color: actionPurple, backgroundColor: '#E9D7FF', borderRadius: 10, paddingHorizontal: 8, overflow: 'hidden', fontSize: 13, fontWeight: '700', lineHeight: 20, fontVariant: ['tabular-nums'] }}>{remaining} to go</Text>}
     </View>
   </Pressable>;
 }

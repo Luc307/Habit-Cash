@@ -4,7 +4,7 @@ import { Animated, Keyboard, Platform, Pressable, Text, View, useWindowDimension
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePageEntrance } from '../../components/motion';
 import { useFeedback } from '../../components/feedback';
-import { Icon, useTheme } from '../../components/ui';
+import { Icon, tabBarGutter, useTheme } from '../../components/ui';
 import { glassInk, glassWhite, GlassSurface } from '../../components/glass-surface';
 import { SwipePager, type TabController } from '../../components/swipe-pager';
 import { useStore } from '../../data/store';
@@ -34,9 +34,10 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
   const ranked = useRanked();
   const padding = 4;
   const gap = 2;
-  const margin = Math.max(12, (width - 426) / 2);
+  const safeWidth = width - insets.left - insets.right;
+  const margin = Math.max(12, (safeWidth - 426) / 2);
   // Match the row's padding and gaps, including after viewport rotation.
-  const tabWidth = (width - margin * 2 - padding * 2 - (tabs.length - 1) * gap) / tabs.length;
+  const tabWidth = (safeWidth - margin * 2 - padding * 2 - (tabs.length - 1) * gap) / tabs.length;
   const position = Platform.OS === 'web' && !stored
     ? tabIndex * (tabWidth + gap)
     : scrollX.interpolate({ inputRange: [0, width * (tabs.length - 1)], outputRange: [0, (tabWidth + gap) * (tabs.length - 1)], extrapolate: 'clamp' });
@@ -47,7 +48,10 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
     return () => { show.remove(); hide.remove(); };
   }, []);
   if (keyboard) return null;
-  return <Animated.View accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[{ position: 'absolute', zIndex: 10, left: margin, right: margin, bottom: Math.max(insets.bottom, 12), borderRadius: 32, boxShadow: '0 8px 22px #00000026' }, arrival(0)]}>
+  return <Animated.View accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[{
+    position: 'absolute', zIndex: 10, left: insets.left + margin, right: insets.right + margin, bottom: insets.bottom + tabBarGutter,
+    borderRadius: 32, boxShadow: '0 8px 22px #00000026',
+  }, arrival(0)]}>
     <GlassSurface interactive style={{ borderRadius: 32, padding, flexDirection: 'row', gap }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: padding, top: padding, bottom: padding, width: tabWidth, borderRadius: 25, borderCurve: 'continuous', backgroundColor: `${colors.accent}20`, borderWidth: 1, borderColor: `${colors.accent}33`, transform: [{ translateX: position }] }} />
       {tabs.map(({ name, title, icon }) => {

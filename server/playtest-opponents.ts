@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import { isSimulatedOpponent } from '../src/domain/competitive';
 
 const simulatedNames = ['Maya', 'Theo', 'Nora', 'Jules', 'Iris', 'Owen'];
-export const simulatedPlayer = (user: string) => user.startsWith('simulation:');
+export { isSimulatedOpponent as simulatedPlayer };
 
 export function simulationValue(seed: string, minimum: number, maximum: number) {
   return minimum + createHash('sha256').update(seed).digest().readUInt32LE() % (maximum - minimum + 1);
@@ -14,7 +15,7 @@ export function simulatedName(user: string) {
 }
 
 export function simulatedRankedMovements(user: string, starts: number, ends: number, now: number) {
-  if (!simulatedPlayer(user)) return [];
+  if (!isSimulatedOpponent(user)) return [];
   return Array.from({ length: simulationValue(user, 1, 4) }, (_, index) => {
     const seed = `${user}:${index}`;
     const at = starts + Math.floor((ends - starts) * simulationValue(seed, 18, 91) / 100);

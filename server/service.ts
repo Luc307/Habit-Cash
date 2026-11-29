@@ -32,7 +32,7 @@ export class CompetitiveService {
   readonly db: DatabaseSync;
   readonly ranked: RankedService;
   readonly safety: SafetyService;
-  constructor(path = ':memory:', readonly clock = Date.now, readonly playtest = false) {
+  constructor(path = ':memory:', readonly clock = Date.now) {
     this.db = new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, salt TEXT NOT NULL, password TEXT NOT NULL, course TEXT NOT NULL);
@@ -43,7 +43,7 @@ export class CompetitiveService {
       CREATE UNIQUE INDEX IF NOT EXISTS one_open_membership ON memberships(user) WHERE open=1;
       CREATE TABLE IF NOT EXISTS events(user TEXT NOT NULL, id TEXT NOT NULL, receipt TEXT NOT NULL, PRIMARY KEY(user,id));
       CREATE TABLE IF NOT EXISTS commands(user TEXT NOT NULL, id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(user,id));`);
-    this.ranked = new RankedService(this.db, this.clock, this.playtest);
+    this.ranked = new RankedService(this.db, this.clock);
     this.safety = new SafetyService(this.db, this.clock);
     this.transaction(() => {
       const columns = this.db.prepare('PRAGMA table_info(accounts)').all() as { name: string }[];
@@ -178,7 +178,7 @@ export class CompetitiveService {
     const now = this.clock();
     for (const row of this.db.prepare('SELECT json FROM communities').all() as { json: string }[]) {
       const round: Round = JSON.parse(row.json);
-      if (this.playtest && !round.testing) this.fillPlaytestCommunity(round, now);
+      if (!round.testing) this.updateCommunityOpponents(round, now);
       if (round.status !== 'active') continue;
       if (round.members.filter(m => m.left === null).length < 2) round.endsAt = Math.min(round.endsAt!, now);
       if (round.endsAt! > now) continue;
@@ -196,7 +196,7 @@ export class CompetitiveService {
     }
   }
 
-  private fillPlaytestCommunity(round: Round, now: number) {
+  private updateCommunityOpponents(round: Round, now: number) {
     if (round.status === 'lobby' && round.members.length === 1 &&
         now - round.members[0].joined >= simulationValue(round.id, 22, 27) * 60_000) {
       const user = `simulation:${round.id}:0`;
@@ -273,7 +273,7 @@ export class CompetitiveService {
       const round = this.byCode(input.code);
       if (round.testing) throw new ApiError('Test communities are private. Create your own from Developer tools.', 403);
       if (round.status !== 'lobby') throw new ApiError('This round has already started or closed.', 409);
-      if (this.playtest) round.members = round.members.filter(member => !simulatedPlayer(member.user));
+      round.members = round.members.filter(member => !simulatedPlayer(member.user));
       if (round.members.some(m => m.user === user)) throw new ApiError('You cannot rejoin this round.', 409);
       if (round.members.length >= 20) throw new ApiError('This community is full (20 players).', 409);
       if (round.members.some(member => blocked(this.db, user, member.user))) throw new ApiError('This community is unavailable because of a player block.', 403);

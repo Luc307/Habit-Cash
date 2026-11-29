@@ -11,7 +11,7 @@ export function EditorActions({ busy, saveDisabled, saveLabel, onSave, onDelete 
   const { colors } = useTheme();
   const button = { flex: 1, alignItems: 'center' as const };
   return <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 12 }}>
-    <Button style={button} disabled={busy || saveDisabled} onPress={onSave}>{saveLabel}</Button>
+    <Button primary style={button} disabled={busy || saveDisabled} onPress={onSave}>{saveLabel}</Button>
     {onDelete && <Button
       style={{ ...button, backgroundColor: colors.dangerSurface, borderColor: colors.divider }}
       disabled={busy} onPress={onDelete}>Delete</Button>}

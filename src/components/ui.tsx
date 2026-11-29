@@ -1,6 +1,6 @@
-import { router, useIsFocused, usePathname, type Href } from 'expo-router';
-import { Children, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
-import { ActivityIndicator, Animated, Image, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type ScrollView, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { router, useIsFocused, type Href } from 'expo-router';
+import { Children, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { ActivityIndicator, Animated, Image, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useStore } from '../data/store';
@@ -10,8 +10,8 @@ import { useFeedback } from './feedback';
 import { useTheme } from './theme';
 import { glassInk, glassWhite, GlassSurface } from './glass-surface';
 import { usePageEntrance, useReducedMotion } from './motion';
-import { nightInk } from './app-palette';
-import { WaveLayout, waveHeight } from './wave-seam';
+import { actionPurple, nightInk } from './app-palette';
+import { headerRowHeight, headerTopPadding, screenGutter, WaveLayout, waveHeight, wordmarkStyle } from './wave-seam';
 import { TickPerch, type TickFace } from './tick';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -20,6 +20,7 @@ export function Copy({ children, small = false }: { children: ReactNode; small?:
 export function Heading({ children }: { children: ReactNode }) { const { styles } = useTheme(); return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Divider({ tight = false }: { tight?: boolean }) { const { styles } = useTheme(); return <View style={[styles.divider, tight && { marginVertical: 0 }]} />; }
 export function Button({ children, onPress, selected, disabled, quiet = false, primary = false, accentColor, solid, label, style }: { children: ReactNode; onPress: () => void; selected?: boolean; disabled?: boolean; quiet?: boolean; primary?: boolean; accentColor?: string; solid?: { background: string; text: string }; label?: string; style?: ViewStyle }) { const { colors, styles, isDark, isDocument } = useTheme();
+  const fill = solid ?? (primary && !isDocument && !accentColor ? { background: actionPurple, text: '#FFFFFF' } : undefined);
   const feedback = useFeedback();
   const reduced = useReducedMotion();
   const [pressed, setPressed] = useState(false);
@@ -41,22 +42,21 @@ export function Button({ children, onPress, selected, disabled, quiet = false, p
   return <AnimatedPressable accessibilityRole="button" accessibilityLabel={label} aria-pressed={selected}
     accessibilityState={{ disabled: !!disabled, ...(selected !== undefined ? { selected } : {}) }} disabled={disabled}
     onPressIn={() => press(true)} onPressOut={() => press(false)} onPress={() => { feedback('tap'); onPress(); }}
-    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14 }, style, isDocument && !solid && { paddingHorizontal: 0 }, {
-      backgroundColor: solid?.background ?? 'transparent', borderWidth: 0, boxShadow: 'none', borderRadius: 999, overflow: 'visible',
+    style={[styles.button, quiet && { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14 }, style, isDocument && !fill && { paddingHorizontal: 0 }, {
+      backgroundColor: fill?.background ?? 'transparent', borderWidth: 0, boxShadow: 'none', borderRadius: 999, overflow: 'visible',
       opacity: disabled ? .45 : 1,
       transform: [{ scale: pressure.interpolate({ inputRange: [0, 1], outputRange: [1, .965] }) }],
     }]}>
-    {!isDocument && !solid && <GlassSurface interactive tinted={primary || selected} tintColor={accentColor} selected={pressed} style={StyleSheet.absoluteFill} />}
+    {!isDocument && !fill && <GlassSurface interactive tinted={primary || selected} tintColor={accentColor} selected={pressed} style={StyleSheet.absoluteFill} />}
     <Text style={[styles.buttonText,
-      solid ? { color: solid.text, textAlign: 'center' }
+      fill ? { color: fill.text, textAlign: 'center' }
         : isDocument ? { color: colors.text, textDecorationLine: 'underline' }
         : { color: primary || selected ? accentColor ?? colors.accent : isDark ? glassWhite : glassInk, textAlign: 'center' },
       (primary || selected) && { fontWeight: '700' }]}>{children}</Text>
   </AnimatedPressable>;
 }
 export function CreateButton({ onPress }: { onPress: () => void }) {
-  const { colors } = useTheme();
-  return <Button primary solid={{ background: colors.selected, text: colors.accent }}
+  return <Button primary
     style={{ alignSelf: 'center', width: '60%', minHeight: 58 }} onPress={onPress}>Create</Button>;
 }
 export function FieldError({ children }: { children?: string }) {
@@ -76,7 +76,23 @@ function InlineMessage({ text, style }: { text: string; style: TextStyle[] }) {
   }, [opacity, reduced]);
   return <Animated.Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[...style, { opacity }]}>{text}</Animated.Text>;
 }
-export function Field({ label, labelStyle, error, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle; error?: string }) { const { colors, styles } = useTheme(); return <View style={{ gap: 8 }}><Text style={[styles.text, labelStyle]}>{label}</Text><FieldError>{error}</FieldError><TextInput accessibilityLabel={label} aria-invalid={!!error || undefined} placeholderTextColor={colors.secondary} selectionColor={colors.mint} style={styles.input} {...props} /></View>; }
+export function Input({ style, onFocus, onBlur, 'aria-invalid': invalid, ...props }: TextInputProps & { 'aria-invalid'?: boolean }) {
+  const { colors, styles } = useTheme();
+  const [focused, setFocused] = useState(false);
+  const borderColor = focused ? colors.mint : invalid ? colors.highlight : undefined;
+  return <TextInput placeholderTextColor={colors.secondary} selectionColor={colors.mint} underlineColorAndroid="transparent" aria-invalid={invalid} {...props}
+    onFocus={event => { setFocused(true); onFocus?.(event); }}
+    onBlur={event => { setFocused(false); onBlur?.(event); }}
+    style={[styles.input, style, borderColor && { borderColor }]} />;
+}
+export function Field({ label, labelStyle, error, ...props }: TextInputProps & { label: string; labelStyle?: TextStyle; error?: string }) {
+  const { styles } = useTheme();
+  return <View style={{ gap: 8 }}>
+    <Text style={[styles.text, labelStyle]}>{label}</Text>
+    <FieldError>{error}</FieldError>
+    <Input accessibilityLabel={label} aria-invalid={!!error || undefined} {...props} />
+  </View>;
+}
 type ScreenProps = {
   children?: ReactNode;
   title?: string;
@@ -85,38 +101,51 @@ type ScreenProps = {
   fill?: boolean;
   showAccount?: boolean;
   scrollEnabled?: boolean;
+  bounces?: boolean;
   scrollRef?: Ref<ScrollView>;
   hero?: ReactNode;
   overlay?: ReactNode;
   viewportRef?: Ref<View>;
   tick?: { perch: Ref<View>; face: TickFace; hidden: boolean; active: boolean };
-  onScrollOffsetChange?: () => void;
+  onScrollOffsetChange?: (offset: number) => void;
   onWorkspaceLayout?: (event: LayoutChangeEvent) => void;
   workspaceSpacing?: number;
 };
 
+export const tabBarGutter = 16;
+
 export function Screen({
   children, title, back = false, backFallback = '/', fill = false, showAccount = true, scrollEnabled = true,
-  scrollRef, hero, overlay, viewportRef, tick, onScrollOffsetChange, onWorkspaceLayout, workspaceSpacing,
+  bounces, scrollRef, hero, overlay, viewportRef, tick, onScrollOffsetChange, onWorkspaceLayout, workspaceSpacing,
 }: ScreenProps) {
   const { colors, styles, isDocument } = useTheme();
   const { bottom, top } = useSafeAreaInsets();
   const { state, error, busy, retry, clearError } = useStore();
   const focused = useIsFocused();
   const wave = useContext(WaveLayout);
-  const reportWave = isDocument ? null : wave;
+  const sharedHeader = isDocument || !showAccount ? null : wave;
   const headerHeight = useRef(0);
   const offset = useRef(0);
   useLayoutEffect(() => {
-    if (focused && headerHeight.current > 0) reportWave?.(top + headerHeight.current - offset.current, true);
-  }, [focused, reportWave, top]);
+    if (focused && headerHeight.current > 0) sharedHeader?.place({ bottom: top + headerHeight.current, scrollOffset: offset, back });
+  }, [back, focused, sharedHeader, top]);
+  const observeScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const nextOffset = Math.max(0, event.nativeEvent.contentOffset.y);
+    if (Platform.OS === 'web' && focused) sharedHeader?.scrollY.setValue(nextOffset);
+    if (nextOffset !== offset.current) onScrollOffsetChange?.(nextOffset);
+    offset.current = nextOffset;
+  }, [focused, onScrollOffsetChange, sharedHeader]);
+  const nativeScroll = useMemo(() => Platform.OS !== 'web' && focused && sharedHeader
+    // Animated.event stores the listener and invokes it only when the scroll view emits an event.
+    // eslint-disable-next-line react-hooks/refs
+    ? Animated.event([{ nativeEvent: { contentOffset: { y: sharedHeader.scrollY } } }], { useNativeDriver: true, listener: observeScroll })
+    : null, [focused, observeScroll, sharedHeader]);
   const account = useCompetitive();
-  const accountPage = usePathname() === '/account';
   const needsAttention = account.conflict || (!!state?.cloud && (!account.signedIn || account.offline || !!account.error));
   const profile = account.signedIn ? state?.profilePicture : undefined;
   const arrival = usePageEntrance(!isDocument && (!!state || !!error));
   const { width } = useWindowDimensions();
-  const gutter = width < 360 ? 18 : 26;
+  const gutter = screenGutter(width);
   let stage = 1;
   const sections = Children.toArray(children).map(child => {
     if (isValidElement<ComponentProps<typeof View>>(child) && child.type === View) {
@@ -134,29 +163,24 @@ export function Screen({
     return child;
   });
   const control: ViewStyle = {
-    width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    width: 44, minHeight: headerRowHeight, alignItems: 'center', justifyContent: 'center',
     borderRadius: 22,
   };
 
-  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: isDocument ? colors.background : reportWave ? 'transparent' : nightInk }}>
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: isDocument ? colors.background : sharedHeader ? 'transparent' : nightInk }}>
     {isDocument && focused && <StatusBar barStyle='dark-content' backgroundColor={colors.background} />}
     <View ref={viewportRef} collapsable={viewportRef ? false : undefined} style={{ flex: 1 }}>
       <Animated.ScrollView ref={scrollRef} style={{ flex: 1, minHeight: 0 }} scrollEnabled={scrollEnabled}
-        scrollEventThrottle={16} onScroll={event => {
-          const nextOffset = Math.max(0, event.nativeEvent.contentOffset.y);
-          if (nextOffset !== offset.current) onScrollOffsetChange?.();
-          offset.current = nextOffset;
-          if (focused && headerHeight.current > 0) reportWave?.(top + headerHeight.current - offset.current, false);
-        }}
+        scrollEventThrottle={1} onScroll={nativeScroll ?? observeScroll} bounces={bounces} alwaysBounceVertical={bounces === false ? false : undefined}
         nestedScrollEnabled showsVerticalScrollIndicator={false}
         automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={(fill || isDocument) && { flexGrow: 1 }}>
-        <View style={{ backgroundColor: isDocument ? colors.background : reportWave ? 'transparent' : nightInk }}
+        <View style={{ backgroundColor: isDocument ? colors.background : sharedHeader ? 'transparent' : nightInk }}
           onLayout={({ nativeEvent: { layout } }) => {
             headerHeight.current = layout.height;
-            if (focused && layout.height > 0) reportWave?.(top + layout.height - offset.current, true);
+            if (focused && layout.height > 0) sharedHeader?.place({ bottom: top + layout.height, scrollOffset: offset, back });
           }}>
-          <Animated.View style={[styles.content, { paddingHorizontal: gutter, paddingTop: 14, paddingBottom: hero ? 5 : 12, gap: 11 }, arrival(0)]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 }}>
+          <Animated.View style={[styles.content, { paddingHorizontal: gutter, paddingTop: headerTopPadding, paddingBottom: hero ? 5 : 12, gap: 11 }, arrival(0)]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: headerRowHeight }}>
               {back && <Pressable accessibilityRole="button" accessibilityLabel="Go back"
                 onPress={() => router.canGoBack() ? router.back() : router.replace(backFallback)}
                 style={({ pressed }) => [control, isDocument && { width: 'auto', flexDirection: 'row', gap: 3 }, { opacity: pressed ? .7 : 1 }]}>
@@ -164,12 +188,11 @@ export function Screen({
                 <View style={{ transform: [{ rotate: '180deg' }] }}><Icon name="Chevron" color={isDocument ? colors.text : glassWhite} size={20} /></View>
                 {isDocument && <Text style={styles.text}>Back</Text>}
               </Pressable>}
-              {!isDocument && <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <TickPerch anchor={tick?.perch} active={!!tick?.active} face={tick?.face} hidden={tick?.hidden} />
-                <Text style={{ color: '#FFF9F1', fontSize: 17, fontWeight: '800', flexShrink: 1 }}>Habit Cash</Text>
+              {!isDocument && <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, justifyContent: back ? 'flex-end' : 'flex-start' }}>
+                {!back && <TickPerch anchor={tick?.perch} active={!!tick?.active} face={tick?.face} hidden={tick?.hidden} />}
+                {!sharedHeader && <Text style={[wordmarkStyle, { flexShrink: 1 }]}>Habit Cash</Text>}
               </View>}
-              {!isDocument && showAccount && <Pressable accessibilityRole="button" accessibilityLabel={accountPage ? 'Account' : needsAttention ? 'Account needs your attention' : 'Open your account'}
-                accessibilityState={accountPage ? { selected: true } : undefined}
+              {!isDocument && !back && showAccount && <Pressable accessibilityRole="button" accessibilityLabel={needsAttention ? 'Account needs your attention' : 'Open your account'}
                 onPress={() => router.navigate('/account')} style={({ pressed }) => [control, { opacity: pressed ? .7 : 1 }]}>
                 <GlassSurface interactive onDark style={StyleSheet.absoluteFill} />
                 {profile ? <Image source={{ uri: profile }} style={{ width: 42, height: 42, borderRadius: 21 }} /> : <Icon name="Account" color={glassWhite} />}
@@ -184,11 +207,11 @@ export function Screen({
           </Animated.View>
         </View>
         {!isDocument && <View pointerEvents="none" style={{ height: waveHeight }} />}
-        <View style={{ flexGrow: fill || isDocument ? 1 : undefined, backgroundColor: !reportWave || isDocument ? colors.background : undefined }}>
+        <View style={{ flexGrow: fill || isDocument ? 1 : undefined, backgroundColor: sharedHeader ? undefined : colors.background }}>
         <View onLayout={onWorkspaceLayout} style={[styles.content, {
           flexGrow: fill ? 1 : undefined, paddingHorizontal: gutter, paddingTop: workspaceSpacing ?? (isDocument ? 12 : hero ? 28 : 22),
           gap: workspaceSpacing ?? (hero ? 22 : 28),
-          paddingBottom: back ? Math.max(bottom, 18) + 24 : Math.max(bottom, 12) + 96,
+          paddingBottom: back ? Math.max(bottom, 18) + 24 : bottom + tabBarGutter + 96,
         }]}>
           {error ? <View accessibilityRole="alert" style={styles.tile}><Copy>{error}</Copy><View style={styles.row}><Button onPress={retry}>Retry</Button><Button quiet onPress={clearError}>Dismiss</Button></View></View> : null}
           {!state ? <View style={{ gap: 15 }}><ActivityIndicator color={colors.mint} /><Copy>Opening your data…</Copy></View> : sections}

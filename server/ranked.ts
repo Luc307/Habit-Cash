@@ -14,7 +14,7 @@ type QueuedPlayer = { user: string; joined: number; rating: number };
 
 export class RankedService {
   private sending = false;
-  constructor(readonly db: DatabaseSync, readonly clock: () => number, readonly playtest = false) {
+  constructor(readonly db: DatabaseSync, readonly clock: () => number) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS ranked_profiles(user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, rating INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS ranked_queue(user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, challenge TEXT NOT NULL, joined INTEGER NOT NULL);
@@ -236,7 +236,7 @@ export class RankedService {
     }
   }
 
-  private fillPlaytestMatches(now: number) {
+  private fillPracticeMatches(now: number) {
     const queue = this.db.prepare('SELECT q.user,q.joined,coalesce(p.rating,0) AS rating FROM ranked_queue q LEFT JOIN ranked_profiles p ON p.user=q.user ORDER BY q.joined').all() as QueuedPlayer[];
     while (queue.length) {
       const first = queue.shift()!;
@@ -255,7 +255,8 @@ export class RankedService {
     const now = this.clock();
     // A search expires after 30 minutes so absent players cannot start a match days later.
     this.db.prepare('DELETE FROM ranked_queue WHERE joined<=?').run(now - 30 * 60 * 1000);
-    if (this.playtest) { this.pair(); this.fillPlaytestMatches(now); }
+    this.pair();
+    this.fillPracticeMatches(now);
     this.db.prepare("UPDATE ranked_matches SET status='review' WHERE status='active' AND ends<=?").run(now);
     const due = this.db.prepare("SELECT * FROM ranked_matches WHERE status='review' AND review_ends<=?").all(now) as MatchRow[];
     for (const match of due) {

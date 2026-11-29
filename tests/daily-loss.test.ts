@@ -83,6 +83,7 @@ test('empty days lose 5%; completing low-reward plans offsets the floor without 
 
 test('random movements include rises and falls, repeat exactly, and settle to the budget', () => {
   const state = setup(), run = state.runs[0];
+  run.id = 'stock-swings';
   const result = replay(state, START + DAY)[run.id];
   const changes = result.points.slice(1).map((p, i) => p.value - result.points[i].value);
   assert.ok(changes.some(v => v > 0)); assert.ok(changes.some(v => v < 0));

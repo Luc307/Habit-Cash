@@ -2,11 +2,12 @@ import { createContext, createElement, useContext, useEffect, useState, useSyncE
 import { Appearance, Platform, StyleSheet, useColorScheme } from 'react-native';
 import { resolveAppearance } from '../domain/appearance';
 import { useStore } from '../data/store';
+import { actionPurple } from './app-palette';
 
 const darkColors = {
   controlSurface: '#20324D', controlBorder: '#526A8A', controlShadow: '0 2px 5px #00000033',
   background: '#101A2D', surface: '#182741', text: '#F7FAFF', secondary: '#B4C2D8',
-  divider: '#334563', grid: '#2A3B56', accent: '#E5AEF1', mint: '#94B7FF',
+  divider: '#334563', grid: '#2A3B56', accent: '#D1AAFF', mint: '#94B7FF',
   highlight: '#FF8899', danger: '#FFB0BA', dangerSurface: '#4A2435', orange: '#FFB283',
   goal: '#F6CA70', goalGlow: '#F0AD36',
   empty: '#23334F', glass: 'rgba(18,29,49,0.82)', selected: '#362943',
@@ -15,7 +16,7 @@ export type ThemeColors = typeof darkColors;
 const lightColors: ThemeColors = {
   controlSurface: '#FAFCFF', controlBorder: '#9BAFC8', controlShadow: '0 2px 5px #18274114',
   background: '#EFF6FF', surface: '#FAFCFF', text: '#121D31', secondary: '#495E7B',
-  divider: '#CEDDF0', grid: '#DBE6F4', accent: '#7C306F', mint: '#2452C2',
+  divider: '#CEDDF0', grid: '#DBE6F4', accent: actionPurple, mint: '#2452C2',
   highlight: '#B22B3D', danger: '#9C273B', dangerSurface: '#FBE2E7', empty: '#E0EAF7',
   goal: '#765F39', goalGlow: '#C8BBA3',
   glass: 'rgba(250,252,255,0.82)', selected: '#F1E2F4', orange: '#9B4018',
@@ -42,7 +43,10 @@ function createStyles(colors: ThemeColors) {
     small: { color: colors.secondary, fontSize: 13, lineHeight: 20 },
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
     tile: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider, gap: 12 },
-    input: { color: colors.text, borderBottomColor: colors.divider, borderBottomWidth: 1, paddingVertical: 12, fontSize: 17, minHeight: 48 },
+    input: {
+      color: colors.text, backgroundColor: colors.surface, borderColor: colors.secondary, borderWidth: 1, borderRadius: 12,
+      paddingHorizontal: 14, paddingVertical: 12, fontSize: 17, minHeight: 48,
+    },
     button: { minHeight: 46, maxWidth: '100%', alignSelf: 'flex-start', paddingHorizontal: 18, paddingVertical: 10, justifyContent: 'center', borderRadius: 999 },
     buttonText: { color: colors.text, fontSize: 15, fontWeight: '600' },
     divider: { height: 1, backgroundColor: colors.divider, marginVertical: 10 },
