@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, StyleSheet, AppState, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,13 +7,13 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { useRanked } from '../data/ranked';
-import { CHALLENGES, rankedStart, type EvidencePhoto, type RankedEvidence, type RankedMatch, type RankedSnapshot } from '../domain/ranked';
+import { CHALLENGES, rankFor, rankedStart, type EvidencePhoto, type RankedEvidence, type RankedMatch, type RankedSnapshot } from '../domain/ranked';
 import { rankedCommunity, rankedObjectives } from '../domain/ranked-progress';
 import { isSimulatedOpponent } from '../domain/competitive';
 import { complete, done, versionAt, type Completion } from '../domain/model';
 import { CategoryIcon } from './action-card';
 import { readableColor } from './color';
-import { Button, Copy, Divider, Icon, Screen, useTheme } from './ui';
+import { Button, Copy, Divider, Icon, useTheme } from './ui';
 import { LeagueBadge } from './league-badge';
 import { LeagueJourney, LeagueOverview } from './league-journey';
 import { CompetitiveChart } from './competitive-chart';
@@ -37,7 +37,7 @@ async function preparePhoto(asset: ImagePickerAsset) {
   } finally { context.release(); }
 }
 
-export function RankedPanel({ switcher, requestedResult, back }: { switcher: ReactNode; requestedResult?: string; back?: boolean }) {
+export function RankedPanel({ requestedResult }: { requestedResult?: string }) {
   const { styles, colors } = useTheme(), account = useCompetitive(), { state, update, act: saveObjective } = useStore();
   const ranked = useRanked();
   const [testSnapshot, setTestSnapshot] = useState<RankedSnapshot | null>(null);
@@ -189,8 +189,7 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Upload failed. Try again.'); }
     finally { uploadLock.current = false; setProcessing(false); }
   };
-  const emblem = <CompetitionEmblem name="Competitive" onShortcut={snapshot ? openTools : undefined} />;
-  if (!snapshot) return <CompetitionTab title="Compete" switcher={switcher} back={back} compact emblem={emblem} summary={ranked.error || 'Loading ranked play…'}>
+  if (!snapshot) return <CompetitionTab title="Ranked" emblem={<CompetitionEmblem name="Competitive" />} summary={ranked.error || 'Loading ranked play…'}>
     {ranked.error ? <Button onPress={() => { void ranked.refresh(); }}>Retry</Button> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}
   </CompetitionTab>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
@@ -198,19 +197,18 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
   const hoursLeft = Math.max(0, Math.ceil(((deadline ?? now) - now) / 3600000));
   const summary = testSnapshot ? 'Test mode' : snapshot.queue ? 'We’ll notify you when opponents are found.' : 'Three players per ranked match';
   return <>
-    {!match && <CompetitionTab title="Compete" switcher={switcher} back={back} compact summary={summary}
+    {!match && <CompetitionTab title={rankFor(snapshot.rating).name} summary={summary}
       emblem={<LeagueOverview rating={snapshot.rating} onShortcut={openTools} onPress={() => setJourney(true)} />}>
+      <Button disabled={disabled || !!testSnapshot} primary={!snapshot.queue} style={{ alignSelf: 'stretch' }} onPress={() => {
+        if (!snapshot.queue) void ranked.enableNotifications();
+        void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
+      }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
       {ranked.error ? <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text numberOfLines={2} style={[styles.small, { flex: 1 }]}>{ranked.error}</Text>
         <Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button>
       </View> : null}
-      <Button disabled={disabled || !!testSnapshot} primary={!snapshot.queue} style={{ alignSelf: 'center' }} onPress={() => {
-        if (!snapshot.queue) void ranked.enableNotifications();
-        void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
-      }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
     </CompetitionTab>}
-    {match && <Screen title="Compete" back={back}>
-      {switcher}
+    {match && <View style={{ gap: 28 }}>
       {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
       <View style={{ gap: 8, paddingTop: 8 }}>
         <Text accessibilityRole="header" style={styles.heading}>{testSnapshot ? 'Ranked test match' : practice ? 'Ranked practice match' : 'Ranked match'}</Text>
@@ -277,7 +275,7 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
         {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
       </View>
       </>}
-    </Screen>}
+    </View>}
     {dialog === 'tools' && !result && <CompetitionDialog title="Ranked test tools" onClose={() => setDialog(null)}>
       <RankedDevTools testing={!!testSnapshot} match={testSnapshot?.match ?? null} disabled={disabled} lobby={!!testSnapshot?.match && now < testSnapshot.match.startsAt} onCreateLobby={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, rankedStart(now))); } }} onStart={() => setTestSnapshot(current => current ? rankedTestStart(current, now) : current)} onCreate={() => { if (owner) { setTestResultDismissed(false); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setTestSnapshot(rankedTestMatch(owner, snapshot.rating, now)); } }} onProgress={user => setTestSnapshot(current => current ? rankedTestProgress(current, user, now) : current)} onFinish={() => { setTestSnapshot(current => current ? rankedTestFinish(current) : current); setTestPhotos({}); setTestCompletions([]); }} onReset={() => { setTestSnapshot(null); setTestPhotos({}); setTestCompletions([]); setDraft(null); setSelected(null); setNotice(''); }} />
     </CompetitionDialog>}

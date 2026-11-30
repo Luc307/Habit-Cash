@@ -1,11 +1,12 @@
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Platform, Pressable, Text } from 'react-native';
 import { Screen, useTheme } from './ui';
 import { GlassSurface } from './glass-surface';
 import { CompetitionAccess } from './competition-access';
 import { Communities } from './communities';
 import { RankedPanel } from './ranked-panel';
+import { motionEasing, useReducedMotion } from './motion';
 import { useAnalyticsPreference, isPlaytest, recordAnalytics } from '../data/analytics';
 import { useCompetitive } from '../data/competitive';
 import { useRanked } from '../data/ranked';
@@ -30,6 +31,34 @@ function CompeteContent({ linkedMode }: { linkedMode?: CompetitionMode }) {
   const local = account.signedIn ? state?.competitive : undefined;
   const explicit = linkedMode ?? (mode === 'ranked' || mode === 'community' ? mode : null);
   const selected = choice ?? explicit ?? preferredCompetitionMode(local?.snapshot?.community, ranked.snapshot, now);
+  const awaitingRanked = account.signedIn && !ranked.snapshot && !ranked.error && !choice && !explicit
+    && local?.snapshot?.community?.status !== 'active';
+  const nextMode = awaitingRanked ? null : selected;
+  const [visibleMode, setVisibleMode] = useState(nextMode);
+  const [visibility] = useState(() => new Animated.Value(1));
+  const reduced = useReducedMotion();
+  const switching = visibleMode !== nextMode;
+  const animateSwitch = !!choice && !reduced && focused;
+  if (!animateSwitch && switching) setVisibleMode(nextMode);
+
+  useLayoutEffect(() => {
+    if (!animateSwitch) {
+      visibility.setValue(1);
+      return;
+    }
+    const animation = Animated.timing(visibility, {
+      toValue: switching ? 0 : 1,
+      duration: switching ? 110 : 180,
+      easing: switching ? Easing.in(Easing.quad) : motionEasing,
+      useNativeDriver: Platform.OS !== 'web',
+      isInteraction: false,
+    });
+    animation.start(({ finished }) => {
+      if (finished && switching) setVisibleMode(nextMode);
+    });
+    return () => animation.stop();
+  }, [animateSwitch, nextMode, switching, visibility]);
+
   const communityUnread = !!pendingCompetitionResult(local);
   const rankedUnread = !!(ranked.unreadMatchId || ranked.unreadResultIds.length);
   useEffect(() => {
@@ -60,12 +89,13 @@ function CompeteContent({ linkedMode }: { linkedMode?: CompetitionMode }) {
     })}
   </GlassSurface>;
 
-  const awaitingRanked = account.signedIn && !ranked.snapshot && !ranked.error && !choice && !explicit
-    && local?.snapshot?.community?.status !== 'active';
-  if (awaitingRanked) return <Screen title="Compete" back={!!linkedMode}>
+  return <Screen title="Compete" back={!!linkedMode} workspaceSpacing={20}>
     {switcher}
-    <ActivityIndicator accessibilityLabel="Loading rounds" color={colors.accent} />
+    <Animated.View pointerEvents={switching ? 'none' : 'auto'} aria-hidden={switching} importantForAccessibility={switching ? 'no-hide-descendants' : 'auto'}
+      style={{ opacity: visibility, transform: [{ translateY: visibility.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
+      {visibleMode === 'community' ? <Communities /> : visibleMode === 'ranked'
+        ? <RankedPanel key={local?.account} requestedResult={result} />
+        : <ActivityIndicator accessibilityLabel="Loading rounds" color={colors.accent} />}
+    </Animated.View>
   </Screen>;
-  if (selected === 'community') return <Communities switcher={switcher} back={!!linkedMode} />;
-  return <RankedPanel key={local?.account} switcher={switcher} requestedResult={result} back={!!linkedMode} />;
 }

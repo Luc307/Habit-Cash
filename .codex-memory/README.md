@@ -22,6 +22,8 @@ Completed tasks leave the task lists after their planning day and a five-minute 
 
 Compete opens an ongoing match or Community round directly after the account accepts the content rules. New players see the rules and Agree on Compete, including through direct links that skip the first-use overlay. The two mode buttons keep the other mode accessible in the same tab. Old /communities and /competitive links open the matching mode. Hold the entry emblem or press Shift+D on web to open test tools.
 
+Compete keeps one screen and mode selector mounted. The no-round Community and Ranked views share emblem, heading, caption and action spacing. Only the mode content fades down and rises into place when switched. Reduced motion swaps it immediately.
+
 Browser push uses signed-in browser subscriptions and the VAPID key in the production database. Daily reminders use the account planning zone and synced check-ins. See the Oracle recovery section in TECHNICAL.md.
 
 Home motivation appears as a five-second missed-day message alongside Tick’s warm reaction. Overdue tasks lead today's flat list and show Overdue beside the type. Inline errors use red above the affected field or action.
