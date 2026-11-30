@@ -34,7 +34,7 @@ Habit Cash turns habit and task check-ins into movements on a fictional stock ch
 
 ## Visual and interaction rules
 
-- Navy and ice blue frame the app. Use strong violet for primary actions and selected controls. Keep the orange Tick and semantic error and warning colors. Theme values live in [theme.ts](src/components/theme.ts) and [app-palette.ts](src/components/app-palette.ts).
+- Navy and ice blue frame the app. Use strong violet for primary actions and blue for selected backgrounds. In dark mode, use a lighter navy workspace below the wave. Keep the orange Tick and semantic error and warning colors. Theme values live in [theme.ts](src/components/theme.ts) and [app-palette.ts](src/components/app-palette.ts).
 - Use flat workspace sections, compact headings and meaningful dividers. Glass belongs on controls. Policy pages use a white reading surface with underlined actions.
 - Preserve keyboard operation, visible focus, readable text at increased sizes, edge clearance, and spoken control names. Reduced motion keeps routine check-ins on Home and uses still poses or short fades for celebrations.
 - Confirm check-ins after local persistence. Tick uses the committed stock values. Passive chart movement, sync and failed saves leave Tick at rest.

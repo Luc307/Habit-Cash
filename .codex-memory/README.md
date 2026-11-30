@@ -62,7 +62,7 @@ Home, Plan, Progress, Goals and Compete use labeled icon navigation with accessi
 
 Review the moving divider, Home handoff, Liquid Glass, VoiceOver, keyboard and safe areas on physical devices.
 
-The workspace uses ice blue and navy with a deep violet primary action accent. Tick remains orange. Plan and Goals share a centered 60% Create button. Progress opens with seven days per habit and expandable history. Account and Safety and privacy confirm sign-out and account deletion through a second press on the same button. A signed-out device with a linked account offers local account removal on both screens. New Community invite codes have six uppercase letters or digits. Older codes remain valid.
+The workspace uses ice blue and navy with a deep violet primary action accent. Selected backgrounds are blue. The dark workspace uses a lighter navy below the wave. Tick remains orange. Plan and Goals share a centered 60% Create button. Progress opens with seven days per habit and expandable history. Account and Safety and privacy confirm sign-out and account deletion through a second press on the same button. A signed-out device with a linked account offers local account removal on both screens. New Community invite codes have six uppercase letters or digits. Older codes remain valid.
 
 Luc plans browser distribution for Habit Cash. App Store and Google Play publication are outside the current release plan. Use the source-tagged browser playtest for unpaid outreach. See [playtest recruiting](../TECHNICAL.md#first-recruitment-wave).
 
