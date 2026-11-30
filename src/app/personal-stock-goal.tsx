@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { EditorActions } from '../components/editor-actions';
-import { Button, Confirm, Copy, Divider, Field, Heading, Screen, useTheme } from '../components/ui';
+import { useFeedback } from '../components/feedback';
+import { Button, Confirm, Copy, Divider, Field, Heading, Icon, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
 import { id, type State } from '../domain/model';
 import { deletePersonalGoal, GOAL_UNIT_MAX_LENGTH, PERSONAL_GOAL_MAX_LENGTH, parseGoalAmount, personalGoalHabits, personalGoals, savePersonalGoal, type PersonalGoal } from '../domain/personal-stock-goal';
@@ -15,6 +16,7 @@ function leave() {
 function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
   const { busy, act } = useStore();
   const { colors, styles } = useTheme();
+  const feedback = useFeedback();
   const saving = useRef(false);
   const draftId = useRef<string>(undefined);
   const left = useRef(false);
@@ -68,12 +70,34 @@ function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
     <View style={{ gap: 10 }}>
       <Heading>Link habits</Heading>
       <Copy small>{habits.length ? 'Select the habits that help you reach this goal.' : 'Create a habit in Plan, then return here to link it.'}</Copy>
-      {habits.length > 0 && <View style={styles.row}>
-        {habits.map(habit => <Button key={habit.id} quiet style={{ minHeight: 48, maxWidth: '100%' }}
-          selected={selected.includes(habit.id)} disabled={busy}
-          onPress={() => setSelected(ids => ids.includes(habit.id) ? ids.filter(id => id !== habit.id) : [...ids, habit.id])}>
-          {habit.title}
-        </Button>)}
+      {habits.length > 0 && <View>
+        {habits.map(habit => {
+          const checked = selected.includes(habit.id);
+          const archived = habit.versions.at(-1)?.archived;
+          const type = habit.kind === 'quit' ? (archived ? 'Archived Quit' : 'Quit') : archived ? 'Archived habit' : undefined;
+          const toggle = () => {
+            feedback('tap');
+            setSelected(ids => ids.includes(habit.id) ? ids.filter(id => id !== habit.id) : [...ids, habit.id]);
+          };
+          const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+            if (event.key !== ' ') return;
+            event.preventDefault();
+            if (!busy && !event.repeat) toggle();
+          };
+          return <Pressable key={habit.id} accessibilityRole="checkbox" aria-checked={checked} accessibilityState={{ checked, disabled: busy }}
+            disabled={busy} onPress={toggle} {...(Platform.OS === 'web' && { onKeyDown })}
+            style={({ pressed }) => [layout.habitOption, { borderBottomColor: colors.divider,
+              backgroundColor: pressed || checked ? colors.selected : 'transparent', opacity: busy ? .5 : 1 }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.text}>{habit.title}</Text>
+              {type && <Copy small>{type}</Copy>}
+            </View>
+            <View style={[layout.checkbox, { borderColor: checked ? colors.accent : colors.controlBorder,
+              backgroundColor: checked ? colors.accent : 'transparent' }]}>
+              {checked && <Icon name="Check" size={16} color={colors.background} />}
+            </View>
+          </Pressable>;
+        })}
       </View>}
     </View>
     <Divider />
@@ -97,6 +121,12 @@ function GoalEditor({ state, goal }: { state: State; goal?: PersonalGoal }) {
       onSave={() => void save()} onDelete={goal ? () => setRemoving(true) : undefined} />}
   </View>;
 }
+
+const layout = StyleSheet.create({
+  habitOption: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8,
+    paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  checkbox: { width: 22, height: 22, borderWidth: 1, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+});
 
 export default function PersonalStockGoal() {
   const { id } = useLocalSearchParams<{ id?: string }>();

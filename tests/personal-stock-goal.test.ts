@@ -4,7 +4,7 @@ import { parseBackup } from '../src/data/validate';
 import { accountData, accountFingerprint, competitionPlanning } from '../src/domain/account';
 import { localRunOffer } from '../src/domain/competitive';
 import { complete, emptyState, replay, saveItem, startRun, undo } from '../src/domain/model';
-import { deletePersonalGoal, latestStockGain, personalGoals, personalGoalWeek, parseGoalAmount, primaryPersonalGoal, savePersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
+import { deletePersonalGoal, latestStockGain, personalGoalHabits, personalGoals, personalGoalWeek, parseGoalAmount, primaryPersonalGoal, savePersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
 
 const MONDAY = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 86_400_000;
@@ -50,6 +50,29 @@ test('weekly goal progress counts linked habit check-ins by planning date', () =
   undo(state, state.completions[3].id, MONDAY + DAY + 1);
   assert.equal(personalGoalWeek(state, goal.habits, '2026-11-17').checkIns, 1);
   assert.equal(personalGoalWeek(state, goal.habits, '2026-11-23').checkIns, 0);
+});
+
+test('goals can link older archived habits and Quit objectives, but only credit Quit milestones', () => {
+  const state = setup();
+  const [running, stretching] = state.items;
+  const run = state.runs[0];
+  const checkIn = complete(state, running.id, MONDAY)!;
+  running.versions.push({ ...running.versions[0], from: '2026-11-17', archived: true });
+  stretching.deleted = true;
+  saveItem(state, { title: 'Quit smoking', kind: 'quit', category: 'mind', days: [1], due: null }, MONDAY);
+  saveItem(state, { title: 'Buy shoes', kind: 'task', category: 'mind', days: [], due: null }, MONDAY);
+  const [, , quit, task] = state.items;
+  assert.deepEqual(personalGoalHabits(state.items).map(item => item.id), [running.id, quit.id]);
+  const goal = savePersonalGoal(state, 'Get fit', [running.id, stretching.id, quit.id, task.id]);
+  assert.deepEqual(goal.habits, [running.id, quit.id]);
+  state.completions.push(
+    { ...checkIn, id: 'relapse', item: quit.id, kind: 'quit', quitOutcome: 'relapse' },
+    { ...checkIn, id: 'milestone', item: quit.id, kind: 'quit', quitOutcome: 'milestone' },
+  );
+  const week = personalGoalWeek(state, goal.habits, '2026-11-16', run.id, { [checkIn.id]: 10, relapse: 100, milestone: 20 });
+  assert.equal(week.checkIns, 2);
+  assert.deepEqual(week.byHabit.get(quit.id), { checkIns: 1, stockGain: 20 });
+  assert.equal(week.stockGain, 30);
 });
 
 test('independent goals round-trip, update and delete by ID, and stay out of competition planning', () => {

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GoalTargetProgress } from '../components/goal-target-progress';
-import { Button, Copy, Field, Heading, Icon, Screen, useTheme } from '../components/ui';
+import { Button, Copy, Field, Heading, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
 import { activeRun, boundaryFor, dateAt, money, replay, weekday, type State } from '../domain/model';
 import { parseGoalAmount, personalGoalHabits, personalGoals, personalGoalWeek, primaryPersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount, type GoalProgress, type PersonalGoal } from '../domain/personal-stock-goal';
@@ -36,8 +36,14 @@ function GoalDetail({ state, now, goal }: { state: State; now: number; goal: Per
   const linkedIds = new Set(linked.map(habit => habit.id));
   const creditedInactive = state.items.filter(item => week.byHabit.has(item.id) && !linkedIds.has(item.id));
   const habitRows = [...linked, ...creditedInactive];
+  const isPrimary = primaryPersonalGoal(state)?.id === goal.id;
 
-  return <Screen title={goal.title} back backFallback="/goals" workspaceSpacing={32}>
+  return <Screen title={goal.title} back backFallback="/goals" workspaceSpacing={20}>
+    <View style={[styles.row, layout.actions]}>
+      {isPrimary && <Text accessibilityLiveRegion="polite" style={[styles.small, { color: colors.accent }]}>Primary goal</Text>}
+      <Button quiet onPress={edit} style={layout.editButton}>Edit goal</Button>
+    </View>
+
     {goal.progress && <View style={layout.section}>
       <Heading>Amount target</Heading>
       <GoalAmount goalId={goal.id} amount={goal.progress} />
@@ -45,20 +51,14 @@ function GoalDetail({ state, now, goal }: { state: State; now: number; goal: Per
 
     <View style={layout.section}>
       <Heading>This week</Heading>
-      <View style={[styles.tile, layout.section]}>
-        <Text style={styles.subheading}>{checkIns(week.checkIns)}</Text>
+      <View style={[layout.weekSummary, { backgroundColor: colors.selected }]}>
+        <View style={[styles.row, layout.weekTotals]}>
+          <Text style={styles.subheading}>{checkIns(week.checkIns)}</Text>
+          <Copy small>{week.stockGain >= .01 ? `+${stock(week.stockGain)} stock earned`
+            : week.stockGain > 0 ? 'Under $0.01 stock earned' : 'No stock earned yet'}</Copy>
+        </View>
         <WeekStrip days={week.days} today={(weekday(today) + 6) % 7} />
       </View>
-    </View>
-
-    <View style={styles.row}>
-      {state.primaryPersonalGoalId === goal.id
-        ? <Text accessibilityLiveRegion="polite" style={[styles.buttonText, { color: colors.accent }]}>Primary goal</Text>
-        : <Button quiet disabled={busy} style={layout.compactButton}
-          onPress={() => void act(next => setPrimaryPersonalGoal(next, goal.id))}>
-          {primaryPersonalGoal(state)?.id === goal.id ? 'Keep as primary goal' : 'Set as primary goal'}
-        </Button>}
-      <Button quiet onPress={edit} style={layout.compactButton}>Edit goal</Button>
     </View>
 
     <View style={layout.section}>
@@ -68,10 +68,11 @@ function GoalDetail({ state, now, goal }: { state: State; now: number; goal: Per
           {habitRows.map(habit => {
             const progress = week.byHabit.get(habit.id);
             const gain = progress?.stockGain ?? 0;
+            const status = habit.deleted ? 'Inactive' : habit.versions.at(-1)?.archived ? 'Archived' : habit.kind === 'quit' ? 'Quit' : undefined;
             return <View key={habit.id} style={[styles.row, layout.habit, { borderBottomColor: colors.divider }]}>
               <View style={layout.grow}>
                 <Text style={styles.text}>{habit.title}</Text>
-                <Copy small>{checkIns(progress?.checkIns ?? 0)} this week{!linkedIds.has(habit.id) && ' · Inactive'}</Copy>
+                <Copy small>{checkIns(progress?.checkIns ?? 0)} this week{status && ` · ${status}`}</Copy>
               </View>
               {gain > 0 && <Text style={[styles.buttonText, { color: colors.accent }]}>{gain >= .01 ? `+${stock(gain)}` : 'Under $0.01'} stock</Text>}
             </View>;
@@ -85,17 +86,10 @@ function GoalDetail({ state, now, goal }: { state: State; now: number; goal: Per
       </>}
     </View>
 
-    <View style={layout.section}>
-      <Heading>Stock earned this week</Heading>
-      <View style={layout.stock}>
-        <Icon name="Tracking" size={20} color={colors.accent} />
-        <View style={layout.grow}>
-          <Text style={styles.text}>{week.stockGain >= .01 ? '+' + stock(week.stockGain) + ' earned by linked habits'
-            : week.stockGain > 0 ? 'Linked habits earned under $0.01' : 'No stock earned by linked habits yet'}</Text>
-          {result && <Copy small>Fictional stock value · {stock(result.value)}</Copy>}
-        </View>
-      </View>
-    </View>
+    {state.primaryPersonalGoalId !== goal.id && <Button quiet disabled={busy} style={layout.startButton}
+      onPress={() => void act(next => setPrimaryPersonalGoal(next, goal.id))}>
+      {isPrimary ? 'Keep as primary goal' : 'Set as primary goal'}
+    </Button>}
   </Screen>;
 }
 
@@ -109,7 +103,7 @@ function WeekStrip({ days, today }: { days: number[]; today: number }) {
         <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.small, current && { color: colors.text, fontWeight: '700' }]}>{day.slice(0, 3)}</Text>
         <View style={[layout.dayCount, {
           borderColor: current ? colors.text : count ? colors.accent : colors.divider,
-          backgroundColor: count ? colors.selected : index > today ? 'transparent' : colors.empty,
+          backgroundColor: count ? colors.controlSurface : 'transparent',
         }]}>
           {count > 0 && <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.buttonText, { fontVariant: ['tabular-nums'] }]}>{count}</Text>}
         </View>
@@ -130,7 +124,7 @@ function GoalAmount({ goalId, amount }: { goalId: string; amount: GoalProgress }
   };
   return <View style={layout.section}>
     <GoalTargetProgress amount={amount} showRemaining />
-    {draft === null ? <Button quiet style={{ ...layout.compactButton, alignSelf: 'flex-start' }} onPress={() => {
+    {draft === null ? <Button quiet style={layout.startButton} onPress={() => {
       setError('');
       setDraft({ value: String(amount.current / 100), original: amount });
     }}>Update amount</Button> : <>
@@ -144,12 +138,16 @@ function GoalAmount({ goalId, amount }: { goalId: string; amount: GoalProgress }
 }
 
 const layout = StyleSheet.create({
-  section: { gap: 14 },
+  section: { gap: 10 },
+  actions: { justifyContent: 'space-between' },
+  editButton: { minHeight: 48, marginLeft: 'auto' },
+  startButton: { alignSelf: 'flex-start', minHeight: 48 },
   grow: { flex: 1, minWidth: 0 },
   compactButton: { minHeight: 48 },
+  weekSummary: { borderRadius: 16, padding: 14, gap: 14 },
+  weekTotals: { justifyContent: 'space-between', gap: 4 },
   week: { flexDirection: 'row', gap: 4 },
   day: { alignItems: 'center', flex: 1, minWidth: 0, gap: 5 },
   dayCount: { width: '100%', minHeight: 34, borderWidth: 1, borderRadius: 7, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2, paddingVertical: 4 },
-  stock: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  habit: { paddingVertical: 14, borderBottomWidth: 1 },
+  habit: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
 });

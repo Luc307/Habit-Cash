@@ -25,7 +25,7 @@ export function validEuroProgress(value: unknown): value is EuroProgress {
 }
 
 export function personalGoalHabits(items: State['items']) {
-  return items.filter(item => item.kind === 'habit' && !item.deleted && !item.versions.at(-1)?.archived);
+  return items.filter(item => item.kind !== 'task' && !item.deleted);
 }
 
 export function validGoalProgress(value: unknown): value is GoalProgress {
@@ -125,7 +125,9 @@ export function personalGoalWeek(state: State, habits: readonly string[], today:
   for (const completion of state.completions) {
     if (completion.undone !== null || completion.date < monday || completion.date > today) continue;
     const habit = linked.get(completion.item);
-    if (!habit || (completion.kind ?? versionAt(habit.versions, completion.date)?.kind ?? habit.kind) !== 'habit') continue;
+    if (!habit) continue;
+    const kind = completion.kind ?? versionAt(habit.versions, completion.date)?.kind ?? habit.kind;
+    if (kind !== 'habit' && !(kind === 'quit' && completion.quitOutcome === 'milestone')) continue;
     days[(weekday(completion.date) + 6) % 7]++;
     const gain = completion.run === run ? Math.max(0, gains?.[completion.id] ?? 0) : 0;
     const totals = byHabit.get(habit.id);

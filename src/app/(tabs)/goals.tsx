@@ -19,7 +19,7 @@ export default function Goals() {
   const today = dateAt(now, state.zone, boundaryFor(state));
   const ordered = primary ? [primary, ...goals.filter(goal => goal.id !== primary.id)] : [];
 
-  return <Screen title="Goals" workspaceSpacing={primary ? 30 : 38}>
+  return <Screen title="Goals" workspaceSpacing={primary ? 24 : 38}>
     {!primary && <View style={layout.empty}>
       <Icon name="Goals" size={84} color={colors.accent} />
       <Text accessibilityRole="header" style={[styles.title, layout.emptyTitle]}>No goals yet</Text>
@@ -27,22 +27,24 @@ export default function Goals() {
         Set a goal and link habits that move you toward it.
       </Text>
     </View>}
-    {ordered.map((goal, index) => {
-      const isPrimary = index === 0;
-      const tag = isPrimary ? 'Primary Goal' : 'Secondary Goal';
-      const checkIns = goal.progress ? 0 : personalGoalWeek(state, goal.habits, today).checkIns;
-      return <View key={goal.id} style={[layout.goal, { borderBottomColor: colors.divider },
-        !isPrimary && layout.secondary]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`View ${tag.toLowerCase()}: ${goal.title}`}
+    {primary && <View style={layout.list}>
+      {ordered.map(goal => {
+        const isPrimary = goal.id === primary.id;
+        const checkIns = goal.progress ? 0 : personalGoalWeek(state, goal.habits, today).checkIns;
+        return <Pressable key={goal.id} accessibilityRole="button"
           onPress={() => openGoal(goal.id)}
-          style={({ pressed }) => [layout.titleArea, { opacity: pressed ? .65 : 1 }]}>
-          <Text style={[styles.heading, layout.title, !isPrimary && layout.secondaryTitle]}>{goal.title}</Text>
-          <Text style={[styles.small, layout.tag, { color: colors.orange }]}>{tag}</Text>
+          style={({ pressed }) => [layout.goal, isPrimary ? [layout.primary, { backgroundColor: colors.selected }]
+            : { borderBottomColor: colors.divider, borderBottomWidth: StyleSheet.hairlineWidth }, { opacity: pressed ? .7 : 1 }]}>
+          <View style={layout.goalContent}>
+            <Text style={isPrimary ? styles.subheading : styles.buttonText}>{goal.title}</Text>
+            {isPrimary && <Text style={[styles.small, { color: colors.accent }]}>Primary goal</Text>}
+            {goal.progress ? <GoalTargetProgress amount={goal.progress} />
+              : <Copy small>{checkIns} {checkIns === 1 ? 'check-in' : 'check-ins'} this week</Copy>}
+          </View>
+          <Icon name="Chevron" size={20} color={isPrimary ? colors.accent : colors.secondary} />
         </Pressable>
-        {goal.progress ? <GoalTargetProgress amount={goal.progress} />
-          : <Copy small>{checkIns} {checkIns === 1 ? 'check-in' : 'check-ins'} this week</Copy>}
-      </View>;
-    })}
+      })}
+    </View>}
     <CreateButton onPress={addGoal} />
   </Screen>;
 }
@@ -51,10 +53,8 @@ const layout = StyleSheet.create({
   empty: { alignItems: 'center', gap: 12, paddingTop: 12 },
   emptyTitle: { textAlign: 'center', fontSize: 38, letterSpacing: -1 },
   emptyCopy: { textAlign: 'center', maxWidth: 290 },
-  goal: { gap: 14, paddingBottom: 22, borderBottomWidth: StyleSheet.hairlineWidth },
-  secondary: { width: '92%', alignSelf: 'center' },
-  titleArea: { minHeight: 44, gap: 4 },
-  title: { marginTop: 0, textAlign: 'center', fontSize: 40, letterSpacing: -1.1 },
-  secondaryTitle: { fontSize: 29, letterSpacing: -.6 },
-  tag: { alignSelf: 'flex-end', fontWeight: '600' },
+  list: { gap: 4 },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, paddingVertical: 14, paddingHorizontal: 16 },
+  primary: { borderRadius: 16, paddingVertical: 18, marginBottom: 4 },
+  goalContent: { flex: 1, minWidth: 0, gap: 5 },
 });
