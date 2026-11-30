@@ -193,7 +193,7 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
       <Button label="Zoom in" onPress={() => setCamera(zoomValueViewport(view, 1.6, bounds, points.at(-1)!.value))}>+</Button>
       <Button label="Zoom out" onPress={() => setCamera(zoomValueViewport(view, 1 / 1.6, bounds, points.at(-1)!.value))}>−</Button>
       <Button onPress={() => setCamera(null)}>Reset</Button>
-      <Button primary onPress={() => setCamera(restoreChartAxes(bounds, overview, true, false))}>All milestones</Button>
+      <Button onPress={() => setCamera(restoreChartAxes(bounds, overview, true, false))}>All milestones</Button>
     </View>}
   </View></View>;
 }
