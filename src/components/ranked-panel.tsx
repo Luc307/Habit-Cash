@@ -194,6 +194,8 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
     {ranked.error ? <Button onPress={() => { void ranked.refresh(); }}>Retry</Button> : <ActivityIndicator accessibilityLabel="Loading competitive" color={colors.accent} />}
   </CompetitionTab>;
   const feed = [...(match?.evidence ?? [])].sort((a, b) => b.at - a.at || b.slot - a.slot);
+  const deadline = match?.status === 'review' ? match.reviewEndsAt : match?.endsAt;
+  const hoursLeft = Math.max(0, Math.ceil(((deadline ?? now) - now) / 3600000));
   const summary = testSnapshot ? 'Test mode' : snapshot.queue ? 'We’ll notify you when opponents are found.' : 'Three players per ranked match';
   return <>
     {!match && <CompetitionTab title="Compete" switcher={switcher} back={back} compact summary={summary}
@@ -207,60 +209,73 @@ export function RankedPanel({ switcher, requestedResult, back }: { switcher: Rea
         void act(snapshot.queue ? '/ranked/cancel' : '/ranked/queue');
       }}>{snapshot.queue ? 'Cancel search' : 'Find opponents'}</Button>
     </CompetitionTab>}
-    {match && <Screen title="Compete" back={back} workspaceSpacing={34}>
+    {match && <Screen title="Compete" back={back}>
       {switcher}
       {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
-      <View style={{ gap: 8 }}>
-        <Text accessibilityRole="header" style={[styles.title, { fontSize: 44, letterSpacing: -1.2, textAlign: 'center' }]}>{testSnapshot ? 'Ranked test match' : practice ? 'Ranked practice match' : 'Ranked match'}</Text>
-        {practice && <Text style={[styles.small, { textAlign: 'center' }]}>This match includes simulated opponents. Your Elo stays the same.</Text>}
+      <View style={{ gap: 8, paddingTop: 8 }}>
+        <Text accessibilityRole="header" style={styles.heading}>{testSnapshot ? 'Ranked test match' : practice ? 'Ranked practice match' : 'Ranked match'}</Text>
+        {lobby ? <View style={{ gap: 4 }}>
+          <Text style={styles.small}>Round starts in</Text>
+          <Text accessibilityLabel={`${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts`} style={[styles.heading, { color: colors.accent, fontSize: 38, marginTop: 0, fontVariant: ['tabular-nums'] }]}>{countdown(match.startsAt - now)}</Text>
+          <Text style={styles.small}>Starting {stamp(match.startsAt)}</Text>
+        </View> : <Text style={styles.small}>{match.status === 'review' ? 'Flagging ends' : 'Round ends'} {stamp(deadline ?? match.endsAt)} � {hoursLeft} {hoursLeft === 1 ? 'hour' : 'hours'} left</Text>}
+        {practice && <Text style={styles.small}>Includes simulated opponents. Your Elo stays the same.</Text>}
       </View>
       {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
       {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
       {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}
-      {lobby ? <View style={{ alignItems: 'center', gap: 8, paddingBottom: 16 }}>
-        <Text accessibilityRole="header" style={styles.subheading}>Round starts in</Text>
-        <Text accessibilityLabel={`${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts`} style={[styles.heading, { color: colors.accent, fontSize: 38, textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{countdown(match.startsAt - now)}</Text>
-        <Text style={[styles.small, { textAlign: 'center' }]}>Starting {stamp(match.startsAt)}</Text>
-      </View> : <Text style={[styles.text, { color: colors.secondary, textAlign: 'center', fontWeight: '600', fontVariant: ['tabular-nums'] }]}>{match.status === 'review' ? 'Flagging ends' : 'Ending'} {stamp(match.status === 'review' ? match.reviewEndsAt : match.endsAt)} · {new Intl.NumberFormat().format(Math.max(0, Math.ceil(((match.status === 'review' ? match.reviewEndsAt : match.endsAt) - now) / 3600000)))} hours left</Text>}
-      <Divider tight />
-      {!lobby && <CompetitiveChart community={rankedCommunity(match, now)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />}
-      <Text accessibilityRole="header" style={styles.subheading}>{lobby ? 'Players' : 'Leaderboard'}</Text>
-      <View>{match.players.map((player, index) => <View key={player.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12, borderBottomWidth: index < match.players.length - 1 ? 1 : 0, borderBottomColor: colors.divider }}>
-        <Text style={styles.buttonText}>{lobby ? index + 1 : player.rank ?? 1 + match.players.filter(other => other.score > player.score).length}.</Text>
-        <View style={{ flex: 1, gap: 5 }}><Text style={styles.buttonText}>{player.name}{player.id === owner && player.name !== 'You' ? ' · You' : ''}{player.left ? ' · Left' : ''}</Text><LeagueBadge rating={player.rating} /></View>
-        {!lobby && <Text style={[styles.subheading, { fontVariant: ['tabular-nums'] }]}>+{player.score}%</Text>}
-      </View>)}</View>
+      <View style={{ gap: 12 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>{lobby ? 'Players' : 'Leaderboard'}</Text>
+        <View>{match.players.map((player, index) => {
+          const isYou = player.id === owner;
+          return <View key={player.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider }}>
+            <Text style={[styles.buttonText, { minWidth: 28, color: isYou ? colors.accent : colors.secondary, fontVariant: ['tabular-nums'] }]}>{lobby ? index + 1 : player.rank ?? 1 + match.players.filter(other => other.score > player.score).length}.</Text>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Text style={styles.buttonText}>{player.name}{isYou && player.name !== 'You' ? ' � You' : ''}{player.left ? ' � Left' : ''}</Text>
+              <LeagueBadge rating={player.rating} />
+            </View>
+            {!lobby && <Text style={[styles.subheading, { color: isYou ? colors.accent : colors.text, fontVariant: ['tabular-nums'] }]}>+{player.score}%</Text>}
+          </View>;
+        })}</View>
+        {!lobby && <CompetitiveChart community={rankedCommunity(match, now)} zone={Intl.DateTimeFormat().resolvedOptions().timeZone} localUserId={owner} growthOnly />}
+      </View>
       {!lobby && <>
-      <Divider tight />
-      <Text accessibilityRole="header" style={styles.subheading}>Your objectives</Text>
-      <Copy small>{practice
-        ? realOpponent
-          ? 'Photos earn practice progress. The other real player can see your photo and objective name. Uploading also completes an unchecked objective.'
-          : 'Photos earn practice progress. Uploading also completes an unchecked objective.'
-        : 'Photos earn competition progress and share the objective name with both opponents. Uploading also completes an unchecked objective.'}</Copy>
-      {!objectives.length && <Copy small>Add a habit or task in Plan to see objectives here.</Copy>}
-      {objectives.map(({ key, date, item, completion, blocked }) => {
-        const evidence = completion && match.evidence.find(e => e.user === owner && e.completion === completion.id);
-        const version = versionAt(item.versions, date);
-        const ink = readableColor(colors.accent, colors.surface), active = !!completion;
-        const status = blocked ?? (evidence ? evidence.status === 'rejected' ? 'Flagged · Credit removed' : 'Counts in competition' : completion ? 'Completed · Photo needed' : 'Not completed');
-        return <View key={key} style={[styles.tile, { padding: 12, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
-          <View style={{ opacity: active ? 1 : .4 }}><CategoryIcon categoryId={version?.category} /></View>
-          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text style={[styles.buttonText, { color: active ? colors.text : colors.secondary }]}>{item.title}</Text>
-            <Text style={styles.small}>{(version?.kind ?? item.kind) === 'habit' ? 'Habit' : (version?.kind ?? item.kind) === 'quit' ? 'Quit milestone' : 'Task'}</Text>
-            <Text style={[styles.small, { color: evidence?.status === 'accepted' ? ink : colors.secondary }]}>{status}</Text>
-          </View>
-          <Text style={[styles.buttonText, { color: active ? ink : colors.secondary }]}>+{completion?.reward ?? version?.reward ?? 5}%</Text>
-          {evidence ? <EvidenceImage key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} thumbnail /> : <Pressable accessibilityRole="button" accessibilityLabel={`Photo options for ${item.title}, ${status}`} accessibilityState={{ disabled: disabled || !canUpload || !!blocked, expanded: selected === key }} disabled={disabled || !canUpload || !!blocked} onPress={() => { setSelected(key); setDraft(null); setNotice(''); }} style={[styles.control, { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: canUpload && !blocked ? 1 : .4 }]}><Icon name="Camera" color={active ? ink : colors.secondary} /></Pressable>}
-        </View>;
-      })}
-      {focused && selected && canUpload && <EvidenceComposer title={selectedObjective?.item.title ?? 'Photo evidence'} photo={draft?.match === match.id ? draft.photo : undefined} busy={processing || ranked.busy} disabled={disabled} error={notice || ranked.error} code={match.challenge !== 'habits' ? `${me?.code}-${slot}` : undefined} onClose={() => { setSelected(null); setDraft(null); setNotice(''); }} onCapture={camera => { void capture(camera); }} onReplace={() => setDraft(null)} onUpload={() => { void uploadEvidence(); }} />}
-      <Divider tight />
-      <Text accessibilityRole="header" style={styles.subheading}>Feed</Text>
-      {!feed.length && <Copy small>Uploaded evidence appears here, newest first.</Copy>}
-      {feed.slice(0, feedCount).map(evidence => <EvidencePost key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} match={match} owner={owner} disabled={disabled || !!me?.left || now >= match.reviewEndsAt} onFlag={() => { void act('/ranked/vote', { evidence: evidence.id, valid: !!evidence.flagged }); }} />)}
-      {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
+      <View style={{ gap: 12 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Your objectives</Text>
+        <Copy small>{practice
+          ? realOpponent
+            ? 'Photos earn practice progress. The other real player can see your photo and objective name. Uploading also completes an unchecked objective.'
+            : 'Photos earn practice progress. Uploading also completes an unchecked objective.'
+          : 'Photos earn competition progress and share the objective name with both opponents. Uploading also completes an unchecked objective.'}</Copy>
+        {!objectives.length && <Copy small>Add a habit or task in Plan to see objectives here.</Copy>}
+        {objectives.map(({ key, date, item, completion, blocked }) => {
+          const evidence = completion && match.evidence.find(e => e.user === owner && e.completion === completion.id);
+          const version = versionAt(item.versions, date);
+          const ink = readableColor(colors.accent, colors.surface), active = !!completion;
+          const status = blocked ?? (evidence ? evidence.status === 'rejected' ? 'Flagged · Credit removed' : 'Counts in competition' : completion ? 'Completed · Photo needed' : 'Not completed');
+          return <View key={key} style={[styles.tile, { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+            <View style={{ opacity: active ? 1 : .4 }}><CategoryIcon categoryId={version?.category} /></View>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Text style={[styles.buttonText, { color: active ? colors.text : colors.secondary }]}>{item.title}</Text>
+              <Text style={styles.small}>{(version?.kind ?? item.kind) === 'habit' ? 'Habit' : (version?.kind ?? item.kind) === 'quit' ? 'Quit milestone' : 'Task'}</Text>
+              <Text style={[styles.small, { color: evidence?.status === 'accepted' ? ink : colors.secondary }]}>{status}</Text>
+            </View>
+            <Text style={[styles.buttonText, { color: active ? ink : colors.secondary }]}>+{completion?.reward ?? version?.reward ?? 5}%</Text>
+            {evidence ? <EvidenceImage key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} thumbnail /> : <Pressable accessibilityRole="button" accessibilityLabel={`Photo options for ${item.title}, ${status}`} accessibilityState={{ disabled: disabled || !canUpload || !!blocked, expanded: selected === key }} disabled={disabled || !canUpload || !!blocked} onPress={() => { setSelected(key); setDraft(null); setNotice(''); }} style={[styles.control, { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: canUpload && !blocked ? 1 : .4 }]}><Icon name="Camera" color={active ? ink : colors.secondary} /></Pressable>}
+          </View>;
+        })}
+        {focused && selected && canUpload && <EvidenceComposer title={selectedObjective?.item.title ?? 'Photo evidence'} photo={draft?.match === match.id ? draft.photo : undefined} busy={processing || ranked.busy} disabled={disabled} error={notice || ranked.error} code={match.challenge !== 'habits' ? `${me?.code}-${slot}` : undefined} onClose={() => { setSelected(null); setDraft(null); setNotice(''); }} onCapture={camera => { void capture(camera); }} onReplace={() => setDraft(null)} onUpload={() => { void uploadEvidence(); }} />}
+      </View>
+      <View style={{ gap: 20 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Match feed</Text>
+        {!feed.length && <View style={{ backgroundColor: colors.surface, borderRadius: 20, alignItems: 'center', padding: 24, gap: 8 }}>
+          <Icon name="Camera" color={colors.accent} size={26} />
+          <Text style={styles.buttonText}>No evidence yet</Text>
+          <Text style={[styles.small, { textAlign: 'center' }]}>Photos from completed objectives will appear here.</Text>
+        </View>}
+        {feed.slice(0, feedCount).map(evidence => <EvidencePost key={evidence.id} evidence={evidence} preview={testPhotos[evidence.id]} match={match} owner={owner} disabled={disabled || !!me?.left || now >= match.reviewEndsAt} onFlag={() => { void act('/ranked/vote', { evidence: evidence.id, valid: !!evidence.flagged }); }} />)}
+        {feed.length > feedCount && <Button quiet onPress={() => setFeedCount(count => count + 10)}>Load more</Button>}
+      </View>
       </>}
     </Screen>}
     {dialog === 'tools' && !result && <CompetitionDialog title="Ranked test tools" onClose={() => setDialog(null)}>
@@ -329,20 +344,44 @@ function EvidenceImage({ evidence, preview, thumbnail = false }: { evidence: Ran
     // Only reload when evidence changes or Retry is tapped.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [evidence.id, preview, retry]);
-  const size = thumbnail ? { width: 48, height: 48, borderRadius: 10 } as const : { width: '100%' as const, aspectRatio: 4 / 3, borderRadius: 12 };
-  return preview || photo ? <Image accessibilityLabel={evidence.caption || 'Uploaded objective evidence'} source={{ uri: preview || photo }} resizeMode={thumbnail ? 'cover' : 'contain'} style={[size, { backgroundColor: colors.surface, opacity: evidence.status === 'rejected' ? .35 : 1 }]} /> : <View style={[size, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 8 }]}>{error ? thumbnail ? <Icon name="Camera" color={colors.secondary} /> : <><Text style={styles.small}>{error}</Text><Button quiet onPress={() => setRetry(value => value + 1)}>Retry photo</Button></> : <ActivityIndicator accessibilityLabel="Loading evidence photo" color={colors.accent} />}</View>;
+  const size = thumbnail ? { width: 48, height: 48, borderRadius: 10 } as const : { width: '100%' as const, aspectRatio: 4 / 3 };
+  return preview || photo ? <Image accessibilityLabel={evidence.caption || 'Uploaded objective evidence'} source={{ uri: preview || photo }} resizeMode={thumbnail ? 'cover' : 'contain'} style={[size, { backgroundColor: colors.empty, opacity: evidence.status === 'rejected' ? .35 : 1 }]} /> : <View style={[size, { backgroundColor: colors.empty, alignItems: 'center', justifyContent: 'center', paddingHorizontal: thumbnail ? 0 : 16, gap: 8 }]}>{error ? thumbnail ? <Icon name="Camera" color={colors.secondary} /> : <><Text style={styles.small}>{error}</Text><Button quiet onPress={() => setRetry(value => value + 1)}>Retry photo</Button></> : <ActivityIndicator accessibilityLabel="Loading evidence photo" color={colors.accent} />}</View>;
 }
 
 function EvidencePost({ evidence, preview, match, owner, disabled, onFlag }: { evidence: RankedEvidence; preview?: string; match: RankedMatch; owner?: string; disabled: boolean; onFlag: () => void }) {
   const { colors, styles } = useTheme();
-  const player = match.players.find(player => player.id === evidence.user), rejected = evidence.status === 'rejected';
+  const player = match.players.find(player => player.id === evidence.user);
+  const rejected = evidence.status === 'rejected';
+  const ownPost = evidence.user === owner;
+  const canFlag = !disabled && !ownPost;
   const completed = stamp(evidence.completedAt ?? evidence.at), uploaded = stamp(evidence.at);
-  return <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider, paddingBottom: 18, gap: 12 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ flex: 1, gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.buttonText}>{player?.name}{evidence.user === owner && player?.name !== 'You' ? ' · You' : ''}</Text><Text style={styles.small}>{evidence.caption || 'Completed objective'}</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${evidence.flagged ? 'Remove flag' : 'Flag evidence'}, ${evidence.flags} of 2 flags`} accessibilityState={{ disabled: disabled || evidence.user === owner, selected: evidence.flagged }} disabled={disabled || evidence.user === owner} onPress={onFlag} style={[styles.control, { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 }]}><Icon name="Flag" color={evidence.flagged ? colors.danger : colors.secondary} size={19} /><Text style={[styles.small, { color: evidence.flagged ? colors.danger : colors.secondary }]}>{evidence.flags}/2</Text></Pressable>
+  return <View style={{ backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.divider, borderRadius: 20, overflow: 'hidden' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: 16 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, gap: 5 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>{evidence.caption || 'Completed objective'}</Text>
+        <Text style={styles.small}>{player?.name ?? 'Player'}{ownPost && player?.name !== 'You' ? ' � You' : ''}</Text>
+      </View>
+      <Text accessibilityLabel={rejected ? 'Credit removed' : `+${evidence.reward ?? 1}% competition progress`} style={[styles.buttonText, { color: rejected ? colors.danger : colors.accent, backgroundColor: rejected ? colors.dangerSurface : colors.selected, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }]}>
+        {rejected ? 'Credit removed' : `+${evidence.reward ?? 1}%`}
+      </Text>
     </View>
     <EvidenceImage evidence={evidence} preview={preview} />
-    <View style={{ gap: 4, opacity: rejected ? .5 : 1 }}><Text style={styles.small}>{completed === uploaded ? `Completed and uploaded ${uploaded}` : `Completed ${completed}\nUploaded ${uploaded}`}</Text><Text style={[styles.small, { color: rejected ? colors.secondary : colors.accent }]}>{rejected ? 'Flagged by both opponents · Credit removed' : `+${evidence.reward ?? 1}% competition progress`}</Text></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 16, paddingVertical: 10 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140 }}>
+        <Text style={styles.small}>{completed === uploaded ? `Completed and uploaded ${uploaded}` : `Completed ${completed}\nUploaded ${uploaded}`}</Text>
+        {rejected && <Text style={[styles.small, { color: colors.danger }]}>Flagged by both opponents</Text>}
+      </View>
+      {(canFlag || evidence.flags > 0) && <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${canFlag ? evidence.flagged ? 'Remove flag, ' : 'Flag evidence, ' : ''}${evidence.flags} of 2 flags`}
+        accessibilityState={{ disabled: !canFlag, selected: evidence.flagged }}
+        disabled={!canFlag}
+        onPress={onFlag}
+        style={({ pressed }) => ({ minHeight: 48, minWidth: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? .65 : 1 })}
+      >
+        <Icon name="Flag" color={evidence.flagged ? colors.danger : colors.secondary} size={17} />
+        <Text style={[styles.small, { color: evidence.flagged ? colors.danger : colors.secondary }]}>{evidence.flags}/2</Text>
+      </Pressable>}
+    </View>
   </View>;
 }
