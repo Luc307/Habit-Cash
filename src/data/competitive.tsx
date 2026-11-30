@@ -135,7 +135,7 @@ export function CompetitiveProvider({ children }: { children: ReactNode }) {
 
       if (result.token && result.snapshot) {
         const owner = stateRef.current?.cloud?.account;
-        if (owner && owner !== result.snapshot.user.id) throw Error('Sign out of your previous account first.');
+        if (owner && owner !== result.snapshot.user.id) throw Error('This device still has data from another account. Remove the previous account from this device, then try again.');
         await saveSession(result.token); token.current = result.token;
         await saveSnapshot(result.snapshot);
         authenticated = true;

@@ -4,24 +4,35 @@ import { useCompetitive } from '../data/competitive';
 import { useStore } from '../data/store';
 import { Button, Confirm, Copy, FieldError } from './ui';
 
+export function RemovePreviousAccount({ onRemoved }: { onRemoved?: () => void }) {
+  const account = useCompetitive();
+  const { state, busy } = useStore();
+  const [removeOwner, setRemoveOwner] = useState<string | null>(null);
+  const owner = state?.cloud?.account ?? state?.competitive?.account;
+  const disabled = busy || account.busy;
+
+  if (!account.ready || account.signedIn || !owner) return null;
+  return removeOwner === owner
+    ? <Confirm title="Remove the previous account from this device?" action="Remove from this device" disabled={disabled}
+        onCancel={() => setRemoveOwner(null)} onConfirm={async () => {
+          if (await account.removeDeviceAccount(owner)) {
+            setRemoveOwner(null);
+            onRemoved?.();
+          }
+        }}>This clears the previous account’s data on this device, including unsynced changes. Export a backup in Safety and privacy to keep a copy. The server account stays intact.</Confirm>
+    : <Button solid={{ background: '#FFDFC4', text: '#652C10' }}
+        style={{ alignSelf: 'stretch', minHeight: 52 }}
+        disabled={disabled} onPress={() => setRemoveOwner(owner)}>Remove previous account from this device</Button>;
+}
+
 export function AccountSyncControls() {
   const account = useCompetitive();
   const { state, busy } = useStore();
   const [retrying, setRetrying] = useState(false);
   const [choice, setChoice] = useState<'account' | 'device' | null>(null);
-  const [removeOwner, setRemoveOwner] = useState<string | null>(null);
-  const owner = state?.cloud?.account ?? state?.competitive?.account;
   const disabled = busy || account.busy || retrying;
 
-  if (!account.ready) return null;
-  if (!account.signedIn) {
-    if (!owner) return null;
-    return removeOwner ? <Confirm title="Remove the previous account from this device?" action="Remove from this device"
-      onCancel={() => setRemoveOwner(null)} onConfirm={async () => {
-        if (await account.removeDeviceAccount(removeOwner)) setRemoveOwner(null);
-      }}>This clears the previous account’s data on this device, including unsynced changes. Export a backup above to keep a copy. The server account stays intact.</Confirm>
-      : <Button quiet disabled={disabled} onPress={() => setRemoveOwner(owner)}>Remove previous account from this device</Button>;
-  }
+  if (!account.ready || !account.signedIn) return null;
   const problem = account.error || (account.offline ? 'Could not sync while offline.' : '');
   return <View style={{ gap: 10 }}>
     {state?.cloud?.syncedAt && !problem && !account.conflict

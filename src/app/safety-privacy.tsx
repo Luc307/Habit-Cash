@@ -1,21 +1,13 @@
 import { Link, type Href } from 'expo-router';
-import { type ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { AccountSyncControls } from '../components/account-sync-controls';
+import { AccountSyncControls, RemovePreviousAccount } from '../components/account-sync-controls';
 import { AccountSessionActions } from '../components/account-session-actions';
 import { DeviceDataControls } from '../components/device-data-controls';
 import { SafetyCenter } from '../components/safety-controls';
 import { DocumentTheme } from '../components/theme';
-import { Screen, useTheme } from '../components/ui';
+import { Copy, FieldError, Screen, useTheme } from '../components/ui';
 import { analyticsAvailable, isPlaytest } from '../data/analytics';
-
-function Section({ title, first = false, children }: { title: string; first?: boolean; children: ReactNode }) {
-  const { colors, styles } = useTheme();
-  return <View style={{ gap: 10, ...(!first && { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 20 }) }}>
-    <Text accessibilityRole="header" style={styles.subheading}>{title}</Text>
-    {children}
-  </View>;
-}
+import { useCompetitive } from '../data/competitive';
 
 function DocumentLink({ href, children }: { href: Href; children: string }) {
   const { styles } = useTheme();
@@ -24,24 +16,50 @@ function DocumentLink({ href, children }: { href: Href; children: string }) {
 
 export default function SafetyPrivacy() {
   return <DocumentTheme><Screen title="Safety and privacy" back backFallback="/account">
-    <Section title="Your data" first>
-      <DeviceDataControls />
-      <AccountSyncControls />
-      <DocumentLink href="/privacy">Privacy policy</DocumentLink>
-    </Section>
-    <Section title="Community safety">
-      <DocumentLink href="/content-rules">Content rules</DocumentLink>
-      <SafetyCenter />
-    </Section>
-    <Section title="Help and terms">
-      <DocumentLink href="/support">Support and privacy requests</DocumentLink>
-      <DocumentLink href="/terms">Terms of use</DocumentLink>
-      <DocumentLink href="/settings">App information</DocumentLink>
-      {analyticsAvailable && isPlaytest && <DocumentLink href="/playtest-feedback">Give playtest feedback</DocumentLink>}
-    </Section>
-    <Section title="Account access">
-      <AccountSessionActions />
-      <DocumentLink href="/delete-account">What happens when you delete your account</DocumentLink>
-    </Section>
+    <PrivacyContent />
   </Screen></DocumentTheme>;
+}
+
+function PrivacyContent() {
+  const { colors, styles } = useTheme();
+  const account = useCompetitive();
+  return <>
+    <View style={{ gap: 20 }}>
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Your data</Text>
+        <Copy>Tracking stays on this device unless you sign in to sync it. Deleting your account permanently removes your server account and synced data. Export a backup first to keep a copy.</Copy>
+        <DocumentLink href="/privacy">Privacy policy</DocumentLink>
+      </View>
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Community safety</Text>
+        <Copy>Safety reports go privately to moderation. Blocking hides shared content between you and the other player.</Copy>
+        <DocumentLink href="/content-rules">Content rules</DocumentLink>
+      </View>
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Help and terms</Text>
+        <DocumentLink href="/terms">Terms of use</DocumentLink>
+        <DocumentLink href="/settings">App information</DocumentLink>
+      </View>
+    </View>
+    <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, backgroundColor: colors.empty, padding: 16, gap: 24 }}>
+      <Text accessibilityRole="header" style={styles.heading}>Actions</Text>
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Backups and sync</Text>
+        <DeviceDataControls />
+        <AccountSyncControls />
+      </View>
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Reporting and support</Text>
+        <SafetyCenter />
+        <DocumentLink href="/support">Support and privacy requests</DocumentLink>
+        {analyticsAvailable && isPlaytest && <DocumentLink href="/playtest-feedback">Give playtest feedback</DocumentLink>}
+      </View>
+      <View style={{ gap: 12 }}>
+        <Text accessibilityRole="header" style={styles.subheading}>Account access</Text>
+        {!account.signedIn && <FieldError>{account.error}</FieldError>}
+        <RemovePreviousAccount />
+        <AccountSessionActions />
+      </View>
+    </View>
+  </>;
 }

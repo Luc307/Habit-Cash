@@ -37,7 +37,6 @@ function SafetySession({ owner }: { owner?: string }) {
   };
   if (!owner) return <Copy small>Sign in to report a player or manage blocks.</Copy>;
   return <View style={{ gap: 8 }}>
-    <Copy small>Safety reports are private and separate from scoring disputes.</Copy>
     <Button quiet disabled={!data} onPress={() => { setReporting(!reporting); setTarget(null); }}>Report a player or photo</Button>
     {reporting && data && !target && <>
       <Field label="Find a player by account name" value={search} onChangeText={setSearch} maxLength={24} autoCapitalize="none" autoCorrect={false} />

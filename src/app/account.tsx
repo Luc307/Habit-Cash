@@ -14,6 +14,7 @@ import { LeagueBadge } from '../components/league-badge';
 import { AnalyticsChoice } from '../components/analytics-choice';
 import { BrowserNotificationSettings } from '../components/browser-notification-settings';
 import { AccountSessionActions } from '../components/account-session-actions';
+import { RemovePreviousAccount } from '../components/account-sync-controls';
 import { SettingRow, SettingSwitch } from '../components/setting-row';
 
 export default function Account() {
@@ -114,6 +115,7 @@ export default function Account() {
       </View>
       <FieldError>{accessError}</FieldError>
       <Button primary disabled={disabled} onPress={() => { void submit(); }}>{account.busy ? 'Please wait…' : deletionMode ? 'Sign in to delete account' : 'Continue'}</Button>
+      <RemovePreviousAccount onRemoved={() => setSignInError('')} />
       <View style={accountStyles.accessInfo}>
         <Text style={[styles.small, accountStyles.subtle]}>{deletionMode ? 'Use your existing account name and password. There is no password recovery.' : 'New account names create an account. Existing names sign in. Use 3–24 letters, numbers or underscores. New passwords need 12–50 characters; existing passwords still work. There is no password recovery.'}</Text>
         <Text style={[styles.small, accountStyles.subtle]}>You can keep tracking without an account.</Text>
@@ -132,9 +134,9 @@ export default function Account() {
       </SettingRow>
       <BrowserNotificationSettings zone={state?.zone} />
     </View>}
-    <View style={{ gap: 8 }}>
-      <Button quiet onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
+    <View style={{ gap: 12 }}>
       {account.signedIn && (account.error || account.offline || account.conflict) && <Copy small>Sync needs attention.</Copy>}
+      <Button quiet style={{ alignSelf: 'center' }} onPress={() => router.push('/safety-privacy')}>Safety and privacy</Button>
       <AccountSessionActions />
     </View>
   </Screen>;
