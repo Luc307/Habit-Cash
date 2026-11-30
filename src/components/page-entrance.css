@@ -3,11 +3,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes habit-cash-page {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 [role="tab"]:focus-visible {
   outline: 2px solid #5689EA;
   outline-offset: -3px;

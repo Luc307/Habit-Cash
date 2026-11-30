@@ -14,8 +14,8 @@ import { Tick } from './tick';
 export { OpeningVisible } from './opening-context';
 export const MissedHabitReturnDay = createContext<string | null>(null);
 
-export function SessionIntro({ children, ready, preview = false, enabled = true }: {
-  children: ReactNode; ready: boolean; preview?: boolean; enabled?: boolean;
+export function SessionIntro({ children, ready, preview = false, enabled = true, suspended = false, hideWordmark = false }: {
+  children: ReactNode; ready: boolean; preview?: boolean; enabled?: boolean; suspended?: boolean; hideWordmark?: boolean;
 }) {
   const [opening, setOpening] = useState<'pending' | 'return' | 'preview' | null>('pending');
   const [returnDay, setReturnDay] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function SessionIntro({ children, ready, preview = false, enabled = true 
   }, []);
 
   useEffect(() => {
-    if (!ready || !pending.current || !foreground) return;
+    if (suspended || !ready || !pending.current || !foreground) return;
     const check = requestAnimationFrame(() => {
       if (!active.current || !pending.current) return;
       pending.current = false;
@@ -61,7 +61,7 @@ export function SessionIntro({ children, ready, preview = false, enabled = true 
       setOpening(enabled && needsDailyIntro(state, now, closedAt) ? 'return' : null);
     });
     return () => cancelAnimationFrame(check);
-  }, [enabled, foreground, preview, ready, state, update]);
+  }, [enabled, foreground, preview, ready, state, suspended, update]);
 
   // Register the foreground check even when a public web route bypasses the scene.
   useEffect(() => {
@@ -74,13 +74,13 @@ export function SessionIntro({ children, ready, preview = false, enabled = true 
       else {
         const closedAt = Date.now();
         backgroundAt.current = closedAt;
-        void update(saved => { if (saved.tourCompleted) saved.introClosedAt = closedAt; });
+        if (!suspended) void update(saved => { if (saved.tourCompleted) saved.introClosedAt = closedAt; });
         setOpening(null);
       }
       setForeground(next);
     });
     return () => subscription.remove();
-  }, [preview, update]);
+  }, [preview, suspended, update]);
 
   useEffect(() => {
     if (!foreground || opening !== 'return' || pathname === '/') return;
@@ -100,7 +100,7 @@ export function SessionIntro({ children, ready, preview = false, enabled = true 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [enabled, preview, ready, state?.tourCompleted, visible]);
 
-  return <WaveCanvas opening={playing ? progress : undefined} hideWordmark={visible}>
+  return <WaveCanvas opening={playing ? progress : undefined} hideWordmark={visible || hideWordmark}>
     <View testID="opening-content" style={styles.frame} aria-hidden={visible} accessibilityElementsHidden={visible}
       importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'} pointerEvents={visible ? 'none' : 'auto'}>
       <PageEntranceEnabled.Provider value={!visible}>

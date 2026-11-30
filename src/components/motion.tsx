@@ -9,10 +9,10 @@ export const openingHandoffMs = 80;
 export const checkInSettleMs = 1100;
 export const motionDuration = 220;
 export const motionEasing = Easing.out(Easing.cubic);
+export const pageExitDuration = 160;
+export const pageTravel = 16;
 
 const openingDuration = 570;
-const pageLift = 390;
-const pageStagger = 28;
 const openingStagger = 56;
 const openingEasing = Easing.bezier(.16, 1, .3, 1);
 
@@ -59,11 +59,11 @@ export function usePageEntrance(ready: boolean, count = 6, openingDelay = 0) {
     const staged = opening !== previousOpening.current;
     previousOpening.current = opening;
     setFromOpening(staged);
-    if (reduced || Platform.OS === 'web') return;
+    if (!staged || reduced || Platform.OS === 'web') return;
     groups.forEach(progress => progress.setValue(0));
     const animations = groups.map((progress, index) => Animated.timing(progress, {
-      toValue: 1, duration: staged ? openingDuration : pageLift,
-      delay: staged ? openingDelay + index * openingStagger : index ? 88 + index * pageStagger : 0,
+      toValue: 1, duration: openingDuration,
+      delay: openingDelay + index * openingStagger,
       easing: openingEasing,
       useNativeDriver: true, isInteraction: false,
     }));
@@ -78,20 +78,18 @@ export function usePageEntrance(ready: boolean, count = 6, openingDelay = 0) {
   return (index: number) => {
     if (!ready || !focused) return undefined;
     if (!enabled) return { opacity: 0 };
-    if (reduced) return undefined;
+    if (reduced || !fromOpening) return undefined;
     const group = Math.min(index, groups.length - 1);
     if (Platform.OS === 'web') {
       const style: Pick<ViewStyle, 'opacity'> & { animation: string } = {
-        animation: fromOpening
-          ? `habit-cash-opening ${openingDuration}ms cubic-bezier(.16,1,.3,1) ${openingDelay + group * openingStagger}ms backwards`
-          : `habit-cash-page ${pageLift}ms cubic-bezier(.16,1,.3,1) ${group ? 88 + group * pageStagger : 0}ms backwards`,
+        animation: `habit-cash-opening ${openingDuration}ms cubic-bezier(.16,1,.3,1) ${openingDelay + group * openingStagger}ms backwards`,
       };
       return style;
     }
     const progress = groups[group];
     return {
       ...(Platform.OS !== 'ios' && { opacity: progress }),
-      transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [fromOpening ? 52 : index ? 32 : 11, 0] }) }],
+      transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [52, 0] }) }],
     };
   };
 }

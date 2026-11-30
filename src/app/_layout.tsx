@@ -18,7 +18,6 @@ import { AppStack } from '../components/app-stack';
 import { FirstUseTourProvider } from '../components/first-use-tour';
 import { shouldShowIntroOnRoute } from '../domain/first-use-intro';
 import { Playtest } from '../components/playtest';
-import { WaveCanvas } from '../components/wave-seam';
 import { nightInk } from '../components/app-palette';
 
 function SaveFeedback({ error }: { error: string }) {
@@ -37,7 +36,7 @@ function AppExperience() {
   }, [pathname, analytics.status]);
   const competitionEntry = ['/compete', '/competitive', '/communities', '/community'].includes(pathname);
   const introPreview = pathname === '/intro-preview' || pathname === '/introduction-preview';
-  const showIntro = !['/playtest-feedback', '/playtest-preview'].includes(pathname) && shouldShowIntroOnRoute(Platform.OS, pathname);
+  const showIntro = !introPreview && !['/playtest-feedback', '/playtest-preview'].includes(pathname) && shouldShowIntroOnRoute(Platform.OS, pathname);
   const { state, error } = useStore();
   const ready = (!!state || !!error) && (!isPlaytest || !['loading', 'ask'].includes(analytics.status));
   const { colors, isDark } = useTheme();
@@ -52,9 +51,11 @@ function AppExperience() {
     <StatusBar barStyle="light-content" backgroundColor={nightInk} />
     <SaveFeedback error={error} />
     <Playtest />
-    {introPreview
-      ? pathname === '/intro-preview' ? <AppStack /> : <WaveCanvas><AppStack /></WaveCanvas>
-      : <SessionIntro ready={ready} enabled={showIntro}><FirstUseTourProvider enabled={showIntro && !competitionEntry && (!isPlaytest || ready)}><ProgressCelebration><AppStack /></ProgressCelebration></FirstUseTourProvider></SessionIntro>}
+    <SessionIntro ready={ready} enabled={showIntro} suspended={introPreview} hideWordmark={pathname === '/intro-preview'}>
+      <FirstUseTourProvider enabled={showIntro && !competitionEntry && (!isPlaytest || ready)}>
+        <ProgressCelebration enabled={!introPreview}><AppStack /></ProgressCelebration>
+      </FirstUseTourProvider>
+    </SessionIntro>
   </FeedbackProvider>;
 }
 

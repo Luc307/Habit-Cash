@@ -22,7 +22,7 @@ const sparks = Array.from({ length: 14 }, (_, i) => {
   return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, color: i % 3 ? '#FFAC76' : coolBlue };
 });
 
-export function ProgressCelebration({ children }: { children: ReactNode }) {
+export function ProgressCelebration({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const { state, celebration: earned, dismissCelebration: dismissEarned } = useStore();
   const [preview, setPreview] = useState<Celebration | null>(null);
   const celebration = preview ?? earned;
@@ -46,7 +46,7 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
   const perfect = celebration?.kind === 'perfect';
   const time = perfect ? vectorTime : motionTime;
   const [settled, setSettled] = useState<typeof earned>(null);
-  const ready = !opening && personalScreens.has(path) && state?.tourCompleted === true;
+  const ready = enabled && !opening && personalScreens.has(path) && state?.tourCompleted === true;
   const presentCheckIn = !!checkIn && (checkIn.awards.length > 0 || (path === '/' && !reduced));
   const visible = ready && !!celebration && (!checkIn || presentCheckIn) && (!!preview || reduced || quit || settled === earned);
 
@@ -60,8 +60,8 @@ export function ProgressCelebration({ children }: { children: ReactNode }) {
     return () => { clearTimeout(timer); subscription.remove(); };
   }, [ready, earned, reduced, settled, dismissEarned, path, presentCheckIn]);
   useEffect(() => {
-    if (earned?.kind === 'check-in' && !presentCheckIn) dismissEarned(earned);
-  }, [earned, presentCheckIn, dismissEarned]);
+    if (enabled && earned?.kind === 'check-in' && !presentCheckIn) dismissEarned(earned);
+  }, [enabled, earned, presentCheckIn, dismissEarned]);
   useEffect(() => {
     if (Platform.OS !== 'web' || !ready || celebration) return;
     const onKey = (event: KeyboardEvent) => {

@@ -71,3 +71,5 @@ TECHNICAL.md consolidates the feature inventory and operating procedures. The au
 Empty Goals centers the first-goal action. Ranked shows the rating inside the league sheet and only scrolls the landing screen when the content needs more room.
 
 Automatic practice opponents work in production and Playtest regardless of source link. People get priority. A real Community join replaces the simulated seat before the round starts. Practice outcomes leave Elo and personal stock alone.
+
+Routine navigation fades outgoing content down and lifts incoming content into place. Web subpages and the main tabs share a 16-point travel. Native subpages use the platform stack's fade from below. Reduced motion switches directly. The return opening keeps its own staggered reveal.

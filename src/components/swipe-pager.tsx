@@ -1,9 +1,38 @@
 import { TabSlot, type useTabsWithChildren } from 'expo-router/ui';
-import { useEffect } from 'react';
-import { Animated, Platform, View } from 'react-native';
-import { useReducedMotion } from './motion';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, StyleSheet } from 'react-native';
+import { motionDuration, motionEasing, pageExitDuration, pageTravel, useReducedMotion } from './motion';
 
 export type TabController = Pick<ReturnType<typeof useTabsWithChildren>, 'state' | 'navigation' | 'descriptors'>;
+
+function TabPage({ focused, reduced, children }: { focused: boolean; reduced: boolean; children: ReactNode }) {
+  const [visible, setVisible] = useState(focused);
+  const [progress] = useState(() => new Animated.Value(Number(focused)));
+  if (focused && !visible) setVisible(true);
+
+  useLayoutEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: Number(focused),
+      duration: reduced ? 0 : focused ? motionDuration : pageExitDuration,
+      easing: focused ? motionEasing : Easing.in(Easing.quad),
+      useNativeDriver: Platform.OS !== 'web',
+      isInteraction: false,
+    });
+    animation.start(({ finished }) => { if (finished && !focused) setVisible(false); });
+    return () => animation.stop();
+  }, [focused, progress, reduced]);
+
+  return <Animated.View
+    {...(Platform.OS === 'web' && { inert: !focused })}
+    pointerEvents={focused ? 'auto' : 'none'} accessibilityElementsHidden={!focused}
+    importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'} aria-hidden={!focused}
+    style={[StyleSheet.absoluteFill, {
+      display: (focused || (!reduced && visible)) ? 'flex' : 'none',
+      zIndex: Number(focused),
+      opacity: reduced ? Number(focused) : progress,
+      transform: [{ translateY: reduced ? 0 : progress.interpolate({ inputRange: [0, 1], outputRange: [pageTravel, 0] }) }],
+    }]}>{children}</Animated.View>;
+}
 
 /** Navigation buttons own tab changes; nested horizontal controls keep their gestures. */
 export function SwipePager({ tabIndex, width, scrollX }: { tabIndex: number; width: number; scrollX: Animated.Value }) {
@@ -16,8 +45,5 @@ export function SwipePager({ tabIndex, width, scrollX }: { tabIndex: number; wid
     return () => animation.stop();
   }, [tabIndex, width, scrollX, reduced]);
   return <TabSlot detachInactiveScreens={false} style={{ flex: 1 }} renderFn={(descriptor, { isFocused }) =>
-      <View key={descriptor.route.key} style={{ flex: 1, display: isFocused ? 'flex' : 'none' }} accessibilityElementsHidden={!isFocused}
-        importantForAccessibility={isFocused ? 'auto' : 'no-hide-descendants'} aria-hidden={!isFocused}>
-        {descriptor.render()}
-      </View>} />;
+    <TabPage focused={isFocused} reduced={reduced}>{descriptor.render()}</TabPage>} />;
 }
