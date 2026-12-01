@@ -76,13 +76,13 @@ export function SwipePager({ tabIndex, tabNames, width, position, onSwipe }: {
   const cancelTabSwipe = wave?.cancelTabSwipe;
   const swipe = useRef<{ x: number; y: number; index: number; direction?: SwipeDirection } | null>(null);
 
-  const clearSlide = useCallback((id: number, landed: number) => {
+  const clearSlide = useCallback((id: number) => {
     const completed = active.current;
     if (!completed || completed.id !== id) return;
     active.current = null;
-    wave?.finishTabSwipe(landed === completed.to);
+    cancelTabSwipe?.();
     setSlide(null);
-  }, [wave]);
+  }, [cancelTabSwipe]);
 
   useLayoutEffect(() => {
     const current = active.current;
@@ -117,11 +117,11 @@ export function SwipePager({ tabIndex, tabNames, width, position, onSwipe }: {
     const { id } = current;
     if (reduced) {
       position.set(landed);
-      clearSlide(id, landed);
+      clearSlide(id);
       return;
     }
     position.set(withTiming(landed, { duration: 205, easing: SlideEasing.out(SlideEasing.cubic) }, finished => {
-      if (finished) scheduleOnRN(clearSlide, id, landed);
+      if (finished) scheduleOnRN(clearSlide, id);
     }));
   };
 

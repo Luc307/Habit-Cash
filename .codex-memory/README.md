@@ -76,4 +76,4 @@ Routine navigation fades outgoing content down and lifts incoming content into p
 
 Horizontal swipes move one main tab at a time in the order Home, Plan, Progress, Goals, Compete. Home accepts a left swipe and Compete accepts a right swipe. Plan's filter row and interactive stock charts keep their own drag gestures.
 
-Dragging between main tabs reveals the adjacent page under the finger. The wave keeps its phase and bends between the measured, scroll-adjusted header heights. A completed Home–Plan swipe rebounds at the landing height. Reduced motion keeps the finger-controlled slide and settles immediately.
+Dragging between main tabs reveals the adjacent page under the finger. Home and Plan use the regular shared wave during the slide. Other tab swipes bend the wave between their scroll-adjusted header heights. Reduced motion keeps the finger-controlled slide and settles immediately.

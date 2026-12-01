@@ -14,7 +14,7 @@ function ease(value: number) {
   return value * value * (3 - 2 * value);
 }
 
-function wavePath(width: number, height: number, ratio: number, phase: number, left: number, right: number, rebound: number) {
+function wavePath(width: number, height: number, ratio: number, phase: number, left: number, right: number) {
   'worklet';
   const seam = width * (1 - ratio);
   const ramp = Math.min(64, width * .18, seam, width - seam);
@@ -28,21 +28,21 @@ function wavePath(width: number, height: number, ratio: number, phase: number, l
     const blend = ratio <= 0 ? 0 : ratio >= 1 ? 1 : ramp > 0
       ? ease(Math.max(0, Math.min(1, (x - seam + ramp) / (2 * ramp))))
       : Number(x >= seam);
-    const y = left + (right - left) * blend + crest * height / 44 + rebound;
+    const y = left + (right - left) * blend + crest * height / 44;
     d += `L${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}`;
   }
   return d + 'Z';
 }
 
-export function SwipeWave({ width, height, shape, position, phase, rebound }: {
+export function SwipeWave({ width, height, shape, position, phase }: {
   width: number; height: number; shape: SharedValue<TabWave | null>;
-  position: SharedValue<number>; phase: SharedValue<number>; rebound: SharedValue<number>;
+  position: SharedValue<number>; phase: SharedValue<number>;
 }) {
   const animatedProps = useAnimatedProps(() => {
     const wave = shape.value;
     if (!wave || width <= 0) return { d: '' };
     const ratio = Math.max(0, Math.min(1, position.value - wave.leftIndex));
-    return { d: wavePath(width, height, ratio, phase.value, wave.leftLevel, wave.rightLevel, rebound.value) };
+    return { d: wavePath(width, height, ratio, phase.value, wave.leftLevel, wave.rightLevel) };
   });
   return <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} {...decorativeSvgProps}>
     <WavePath testID="swipe-wave" fill={nightInk} animatedProps={animatedProps} />

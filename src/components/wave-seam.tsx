@@ -1,7 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated, {
-  cancelAnimation, Easing as WaveEasing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, type SharedValue,
+  cancelAnimation, Easing as WaveEasing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -22,7 +22,6 @@ type WaveControls = {
   place: (layout: HeaderLayout) => void;
   measureTab: (index: number, layout: HeaderLayout) => void;
   beginTabSwipe: (from: number, to: number) => void;
-  finishTabSwipe: (committed: boolean) => void;
   cancelTabSwipe: () => void;
   scrollY: Animated.Value;
   tabPosition: SharedValue<number>;
@@ -46,9 +45,8 @@ export function WaveCanvas({ children, opening, hideWordmark = false }: { childr
   const phase = useSharedValue(0);
   const tabPosition = useSharedValue(0);
   const tabWave = useSharedValue<TabWave | null>(null);
-  const rebound = useSharedValue(0);
   const tabHeaders = useRef(new Map<number, HeaderLayout>());
-  const tabSwipe = useRef<{ from: number; to: number; start: number; end: number } | null>(null);
+  const tabSwipe = useRef<{ from: number; to: number } | null>(null);
   const [level] = useState(() => new Animated.Value(116));
   const [scrollY] = useState(() => new Animated.Value(0));
   const [wordmarkSide] = useState(() => new Animated.Value(0));
@@ -73,40 +71,24 @@ export function WaveCanvas({ children, opening, hideWordmark = false }: { childr
   const cancelTabSwipe = useCallback(() => {
     tabSwipe.current = null;
     tabWave.set(null);
-    rebound.set(0);
-  }, [rebound, tabWave]);
+  }, [tabWave]);
 
   useEffect(() => { if (opening) cancelTabSwipe(); }, [cancelTabSwipe, opening]);
 
   const beginTabSwipe = useCallback((from: number, to: number) => {
     cancelTabSwipe();
+    // Home and Plan use the regular shared wave during their page slide.
+    if (Math.max(from, to) === 1) return;
     const source = tabHeaders.current.get(from);
     const destination = tabHeaders.current.get(to);
     if (!source || !destination) return;
     const start = Math.max(-waveHeight, source.bottom - source.scrollOffset.current);
     const end = Math.max(-waveHeight, destination.bottom - destination.scrollOffset.current);
-    tabSwipe.current = { from, to, start, end };
+    tabSwipe.current = { from, to };
     tabWave.set({
       leftIndex: Math.min(from, to), leftLevel: from < to ? start : end, rightLevel: from < to ? end : start,
     });
   }, [cancelTabSwipe, tabWave]);
-
-  const finishTabSwipe = useCallback((committed: boolean) => {
-    const swipe = tabSwipe.current;
-    tabSwipe.current = null;
-    if (!swipe || !committed || reduced || Math.max(swipe.from, swipe.to) !== 1) {
-      cancelTabSwipe();
-      return;
-    }
-    const change = swipe.end - swipe.start;
-    const overshoot = Math.sign(change || swipe.from - swipe.to) * Math.min(22, 12 + Math.abs(change) * .045);
-    rebound.set(withSequence(
-      withTiming(overshoot, { duration: 62, easing: WaveEasing.out(WaveEasing.quad) }),
-      withSpring(0, { stiffness: 560, damping: 22, mass: .64, energyThreshold: .009 }, finished => {
-        if (finished) tabWave.set(null);
-      }),
-    ));
-  }, [cancelTabSwipe, rebound, reduced, tabWave]);
 
   const place = useCallback((layout: HeaderLayout) => {
     const previous = activeHeader.current;
@@ -152,8 +134,8 @@ export function WaveCanvas({ children, opening, hideWordmark = false }: { childr
     });
   }, [level, reduced, scrollY, wordmarkSide]);
   const layout = useMemo(() => ({
-    place, measureTab, beginTabSwipe, finishTabSwipe, cancelTabSwipe, scrollY, tabPosition,
-  }), [place, measureTab, beginTabSwipe, finishTabSwipe, cancelTabSwipe, scrollY, tabPosition]);
+    place, measureTab, beginTabSwipe, cancelTabSwipe, scrollY, tabPosition,
+  }), [place, measureTab, beginTabSwipe, cancelTabSwipe, scrollY, tabPosition]);
 
   const offset = useMemo(() => scrollY.interpolate({
     inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: 'clamp',
@@ -194,7 +176,7 @@ export function WaveCanvas({ children, opening, hideWordmark = false }: { childr
             {edge()}
           </Animated.View>
         </Reanimated.View>
-        <SwipeWave width={size.width || width} height={waveHeight} shape={tabWave} position={tabPosition} phase={phase} rebound={rebound} />
+        <SwipeWave width={size.width || width} height={waveHeight} shape={tabWave} position={tabPosition} phase={phase} />
         {opening && <Animated.View testID="opening-lower-wave" style={[StyleSheet.absoluteFill, {
           opacity: opening.interpolate({ inputRange: [.32, .86], outputRange: [1, 0], extrapolate: 'clamp' }),
           transform: [{ translateY: opening.interpolate({
