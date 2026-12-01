@@ -4,7 +4,7 @@ import { parseBackup } from '../src/data/validate';
 import { accountData, accountFingerprint, competitionPlanning } from '../src/domain/account';
 import { localRunOffer } from '../src/domain/competitive';
 import { complete, emptyState, replay, saveItem, startRun, undo } from '../src/domain/model';
-import { deletePersonalGoal, latestStockGain, personalGoalHabits, personalGoals, personalGoalWeek, parseGoalAmount, primaryPersonalGoal, savePersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount } from '../src/domain/personal-stock-goal';
+import { deletePersonalGoal, GOAL_NOTES_MAX_LENGTH, latestStockGain, personalGoalHabits, personalGoals, personalGoalWeek, parseGoalAmount, primaryPersonalGoal, savePersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount, updatePersonalGoalNotes } from '../src/domain/personal-stock-goal';
 
 const MONDAY = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 86_400_000;
@@ -123,6 +123,22 @@ test('legacy euro goal keeps its ID and exact amount until first goal edit', () 
   updatePersonalGoalAmount(state, legacy.id, 25_075);
   assert.equal(state.personalGoal, undefined);
   assert.deepEqual(personalGoals(state), [{ ...legacy, progress: { target: 100_000, current: 25_075, unit: '€' } }]);
+});
+
+test('goal notes survive ordinary edits and backups, and stay private', () => {
+  const state = setup();
+  state.personalGoal = { title: 'Save', habits: [], euro: { target: 100_000, current: 12_550 } };
+  const id = 'legacy-goal';
+  const notes = 'Set aside a little each week.\n\nReview on Sunday.\nCheck the budget and adjust next month’s target if needed.';
+  updatePersonalGoalNotes(state, id, ` ${notes}\n`, '');
+  const goal = personalGoals(state)[0];
+  assert.equal(savePersonalGoal(state, 'Save each week', [], goal.progress, { id }).notes, notes);
+  assert.equal(personalGoals(parseBackup(JSON.stringify(accountData(state))))[0].notes, notes);
+  assert.equal(competitionPlanning(state).personalGoals, undefined);
+  assert.throws(() => updatePersonalGoalNotes(state, id, 'Old draft', ''), /notes changed/);
+  assert.throws(() => updatePersonalGoalNotes(state, id, 'x'.repeat(GOAL_NOTES_MAX_LENGTH + 1), notes), /characters/);
+  updatePersonalGoalNotes(state, id, '  ', notes);
+  assert.equal(personalGoals(parseBackup(JSON.stringify(state)))[0].notes, null);
 });
 
 test('goal week attributes only linked habits and only gains from the displayed stock run', () => {

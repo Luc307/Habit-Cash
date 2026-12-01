@@ -39,6 +39,12 @@ export class AccountService {
       }));
       delete state.personalGoal;
     }
+    // Older clients omit notes. An explicit null clears them.
+    const previousGoals = new Map(current.state?.personalGoals?.map(goal => [goal.id, goal]));
+    for (const goal of state.personalGoals ?? []) {
+      const previousNotes = previousGoals.get(goal.id)?.notes;
+      if (goal.notes === undefined && previousNotes !== undefined) goal.notes = previousNotes;
+    }
     const previousPrimary = current.state?.primaryPersonalGoalId;
     const uploaded = input.state;
     // New clients send null for automatic selection. Old clients omit the field.

@@ -2,7 +2,7 @@ import { validProfilePicture } from '../domain/profile-picture';
 import { CATEGORIES, AVAILABLE_CATEGORY_COLORS } from '../domain/categories';
 import { AXES, boundaryFor, validPercent, dateAt, dayStart, addDays, validDate, versionAt, type State } from '../domain/model';
 import { GOALS, stockGoalRuns } from '../domain/goals';
-import { PERSONAL_GOAL_MAX_LENGTH, validEuroProgress, validGoalProgress, type LegacyPersonalGoal, type PersonalGoal } from '../domain/personal-stock-goal';
+import { GOAL_NOTES_MAX_LENGTH, PERSONAL_GOAL_MAX_LENGTH, validEuroProgress, validGoalProgress, type LegacyPersonalGoal, type PersonalGoal } from '../domain/personal-stock-goal';
 
 export function parseBackup(text: string): State {
   if (text.length > 20_000_000) throw Error('Backup exceeds 20 MB.');
@@ -35,10 +35,12 @@ export function parseBackup(text: string): State {
   if (s.personalGoals !== undefined) {
     const goals = s.personalGoals;
     if (!Array.isArray(goals) || goals.some(goal => !validGoal(goal) || !string(goal.id)
-      || (goal.progress !== undefined && !validGoalProgress(goal.progress))) || !unique(goals)) fail();
-    personalGoals = (goals as PersonalGoal[]).map(({ id, title, habits, progress }) => ({
+      || (goal.progress !== undefined && !validGoalProgress(goal.progress))
+      || (goal.notes != null && (typeof goal.notes !== 'string' || goal.notes.length > GOAL_NOTES_MAX_LENGTH))) || !unique(goals)) fail();
+    personalGoals = (goals as PersonalGoal[]).map(({ id, title, habits, progress, notes }) => ({
       id, title: title.trim(), habits,
       ...(progress && { progress: { target: progress.target, current: progress.current, unit: progress.unit.trim() } }),
+      ...(notes !== undefined && { notes: notes?.trim() || null }),
     }));
   }
   let personalGoal: LegacyPersonalGoal | undefined;

@@ -5,7 +5,7 @@ import { GoalTargetProgress } from '../components/goal-target-progress';
 import { Button, Copy, Field, Heading, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
 import { activeRun, boundaryFor, dateAt, money, replay, weekday, type State } from '../domain/model';
-import { parseGoalAmount, personalGoalHabits, personalGoals, personalGoalWeek, primaryPersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount, type GoalProgress, type PersonalGoal } from '../domain/personal-stock-goal';
+import { GOAL_NOTES_MAX_LENGTH, parseGoalAmount, personalGoalHabits, personalGoals, personalGoalWeek, primaryPersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount, updatePersonalGoalNotes, type GoalProgress, type PersonalGoal } from '../domain/personal-stock-goal';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const checkIns = (count: number) => count === 1 ? '1 check-in' : count + ' check-ins';
@@ -90,7 +90,36 @@ function GoalDetail({ state, now, goal }: { state: State; now: number; goal: Per
       onPress={() => void act(next => setPrimaryPersonalGoal(next, goal.id))}>
       {isPrimary ? 'Keep as primary goal' : 'Set as primary goal'}
     </Button>}
+    <GoalNotes goal={goal} />
   </Screen>;
+}
+
+function GoalNotes({ goal }: { goal: PersonalGoal }) {
+  const { busy, act } = useStore();
+  const { colors, styles } = useTheme();
+  const [draft, setDraft] = useState<{ value: string; original: string } | null>(null);
+  const notes = goal.notes ?? '';
+
+  async function save() {
+    if (draft && await act(state => updatePersonalGoalNotes(state, goal.id, draft.value, draft.original))) setDraft(null);
+  }
+
+  return <View style={[layout.section, layout.notes, { borderTopColor: colors.divider }]}>
+    <Heading>Notes</Heading>
+    {draft === null ? <>
+      {notes !== '' && <Text selectable style={styles.text}>{notes}</Text>}
+      <Button quiet disabled={busy} style={layout.startButton} onPress={() => setDraft({ value: notes, original: notes })}>
+        {notes ? 'Edit notes' : 'Add notes'}
+      </Button>
+    </> : <>
+      <Field label="Goal notes" placeholder="Write a note…" multiline autoFocus maxLength={GOAL_NOTES_MAX_LENGTH}
+        style={layout.notesInput} value={draft.value} onChangeText={value => setDraft({ ...draft, value })} editable={!busy} />
+      <View style={styles.row}>
+        <Button primary disabled={busy} onPress={() => void save()}>Save notes</Button>
+        <Button quiet disabled={busy} onPress={() => setDraft(null)}>Cancel</Button>
+      </View>
+    </>}
+  </View>;
 }
 
 function WeekStrip({ days, today }: { days: number[]; today: number }) {
@@ -150,4 +179,6 @@ const layout = StyleSheet.create({
   day: { alignItems: 'center', flex: 1, minWidth: 0, gap: 5 },
   dayCount: { width: '100%', minHeight: 34, borderWidth: 1, borderRadius: 7, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2, paddingVertical: 4 },
   habit: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  notes: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
+  notesInput: { minHeight: 116, textAlignVertical: 'top' },
 });

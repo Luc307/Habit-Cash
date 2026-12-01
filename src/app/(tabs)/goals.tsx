@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useId, useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { GoalTargetProgress } from '../../components/goal-target-progress';
 import { Copy, CreateButton, Icon, Screen, useTheme } from '../../components/ui';
 import { useStore } from '../../data/store';
@@ -40,6 +42,7 @@ export default function Goals() {
             {isPrimary && <Text style={[styles.small, { color: colors.accent }]}>Primary goal</Text>}
             {goal.progress ? <GoalTargetProgress amount={goal.progress} />
               : <Copy small>{checkIns} {checkIns === 1 ? 'check-in' : 'check-ins'} this week</Copy>}
+            {goal.notes && <NotesPreview text={goal.notes} surface={isPrimary ? colors.selected : colors.background} />}
           </View>
           <Icon name="Chevron" size={20} color={isPrimary ? colors.accent : colors.secondary} />
         </Pressable>
@@ -47,6 +50,31 @@ export default function Goals() {
     </View>}
     <CreateButton onPress={addGoal} />
   </Screen>;
+}
+
+const previewLineHeight = 20;
+
+function NotesPreview({ text, surface }: { text: string; surface: string }) {
+  const { styles } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const [height, setHeight] = useState(0);
+  const gradient = useId();
+  const lineHeight = previewLineHeight * fontScale;
+  return <View style={layout.notes} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
+    <Text numberOfLines={4} style={[styles.small, layout.notesText]}>{text}</Text>
+    {height > lineHeight * 3.5 && <View pointerEvents="none" aria-hidden style={[layout.notesFade, { height: lineHeight }]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={gradient} x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0" stopColor={surface} stopOpacity={0} />
+            <Stop offset="0.55" stopColor={surface} stopOpacity={0.8} />
+            <Stop offset="1" stopColor={surface} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${gradient})`} />
+      </Svg>
+    </View>}
+  </View>;
 }
 
 const layout = StyleSheet.create({
@@ -57,4 +85,7 @@ const layout = StyleSheet.create({
   goal: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, paddingVertical: 14, paddingHorizontal: 16 },
   primary: { borderRadius: 16, paddingVertical: 18, marginBottom: 4 },
   goalContent: { flex: 1, minWidth: 0, gap: 5 },
+  notes: { marginTop: 4, position: 'relative' },
+  notesText: { lineHeight: previewLineHeight, includeFontPadding: false },
+  notesFade: { position: 'absolute', bottom: 0, left: 0, right: 0 },
 });

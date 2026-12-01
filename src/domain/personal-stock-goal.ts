@@ -1,12 +1,13 @@
 import { addDays, id, versionAt, weekday, type Completion, type State } from './model';
 
 export const PERSONAL_GOAL_MAX_LENGTH = 80;
+export const GOAL_NOTES_MAX_LENGTH = 4000;
 export const GOAL_UNIT_MAX_LENGTH = 24;
 
 export type EuroProgress = { target: number; current: number };
 export type LegacyPersonalGoal = { title: string; habits: string[]; euro?: EuroProgress };
 export type GoalProgress = EuroProgress & { unit: string };
-export type PersonalGoal = { id: string; title: string; habits: string[]; progress?: GoalProgress };
+export type PersonalGoal = { id: string; title: string; habits: string[]; progress?: GoalProgress; notes?: string | null };
 export type StockGain = { title: string; gain: number };
 
 const maxAmount = 1_000_000_000;
@@ -82,6 +83,7 @@ export function savePersonalGoal(state: State, name: string, habits: string[], p
     title,
     habits: [...new Set(habits)].filter(habit => allowed.has(habit)),
     ...(progress && { progress: { ...progress, unit: progress.unit.trim() } }),
+    ...(previous?.notes !== undefined && { notes: previous.notes }),
   };
   writeGoals(state, previous ? goals.map(item => item.id === goal.id ? goal : item) : [goal, ...goals]);
   return goal;
@@ -100,6 +102,17 @@ export function updatePersonalGoalAmount(state: State, goalId: string, current: 
   const progress = { ...goal.progress, current };
   if (!validGoalProgress(progress)) throw Error('Enter a valid amount.');
   writeGoals(state, goals.map(item => item.id === goalId ? { ...item, progress } : item));
+}
+
+export function updatePersonalGoalNotes(state: State, goalId: string, text: string, original: string) {
+  const goals = personalGoals(state);
+  const goal = goals.find(item => item.id === goalId);
+  if (!goal) throw Error('This goal no longer exists.');
+  const notes = text.trim() || null;
+  if (notes === (goal.notes ?? null)) return;
+  if ((goal.notes ?? '') !== original) throw Error('These notes changed. Reopen the notes editor to load the latest version.');
+  if (notes && notes.length > GOAL_NOTES_MAX_LENGTH) throw Error(`Keep goal notes within ${GOAL_NOTES_MAX_LENGTH} characters.`);
+  writeGoals(state, goals.map(item => item.id === goalId ? { ...item, notes } : item));
 }
 
 export function latestStockGain(state: State, run: string, gains: Record<string, number>, items?: readonly string[]): StockGain | undefined {
