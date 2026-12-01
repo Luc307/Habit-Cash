@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GoalTargetProgress } from '../components/goal-target-progress';
-import { Button, Copy, Field, Heading, Screen, useTheme } from '../components/ui';
+import { Button, Copy, Field, Heading, Input, Screen, useTheme } from '../components/ui';
 import { useStore } from '../data/store';
 import { activeRun, boundaryFor, dateAt, money, replay, weekday, type State } from '../domain/model';
 import { GOAL_NOTES_MAX_LENGTH, parseGoalAmount, personalGoalHabits, personalGoals, personalGoalWeek, primaryPersonalGoal, setPrimaryPersonalGoal, updatePersonalGoalAmount, updatePersonalGoalNotes, type GoalProgress, type PersonalGoal } from '../domain/personal-stock-goal';
@@ -65,11 +65,13 @@ function GoalDetail({ state, now, goal }: { state: State; now: number; goal: Per
       <Heading>Linked habits</Heading>
       {habitRows.length > 0 &&
         <View>
-          {habitRows.map(habit => {
+          {habitRows.map((habit, index) => {
             const progress = week.byHabit.get(habit.id);
             const gain = progress?.stockGain ?? 0;
             const status = habit.deleted ? 'Inactive' : habit.versions.at(-1)?.archived ? 'Archived' : habit.kind === 'quit' ? 'Quit' : undefined;
-            return <View key={habit.id} style={[styles.row, layout.habit, { borderBottomColor: colors.divider }]}>
+            return <View key={habit.id} style={[styles.row, layout.habit, index < habitRows.length - 1 && {
+              borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider,
+            }]}>
               <View style={layout.grow}>
                 <Text style={styles.text}>{habit.title}</Text>
                 <Copy small>{checkIns(progress?.checkIns ?? 0)} this week{status && ` · ${status}`}</Copy>
@@ -106,19 +108,17 @@ function GoalNotes({ goal }: { goal: PersonalGoal }) {
 
   return <View style={[layout.section, layout.notes, { borderTopColor: colors.divider }]}>
     <Heading>Notes</Heading>
-    {draft === null ? <>
-      {notes !== '' && <Text selectable style={styles.text}>{notes}</Text>}
-      <Button quiet disabled={busy} style={layout.startButton} onPress={() => setDraft({ value: notes, original: notes })}>
-        {notes ? 'Edit notes' : 'Add notes'}
-      </Button>
-    </> : <>
-      <Field label="Goal notes" placeholder="Write a note…" multiline autoFocus maxLength={GOAL_NOTES_MAX_LENGTH}
-        style={layout.notesInput} value={draft.value} onChangeText={value => setDraft({ ...draft, value })} editable={!busy} />
+    <Input accessibilityLabel="Goal notes" placeholder="Write a note…" multiline maxLength={GOAL_NOTES_MAX_LENGTH}
+      style={layout.notesInput} value={draft?.value ?? notes} editable={!busy} onChangeText={value => {
+        const original = draft?.original ?? notes;
+        setDraft(value === original ? null : { value, original });
+      }} />
+    {draft !== null && (
       <View style={styles.row}>
         <Button primary disabled={busy} onPress={() => void save()}>Save notes</Button>
         <Button quiet disabled={busy} onPress={() => setDraft(null)}>Cancel</Button>
       </View>
-    </>}
+    )}
   </View>;
 }
 
@@ -178,7 +178,7 @@ const layout = StyleSheet.create({
   week: { flexDirection: 'row', gap: 4 },
   day: { alignItems: 'center', flex: 1, minWidth: 0, gap: 5 },
   dayCount: { width: '100%', minHeight: 34, borderWidth: 1, borderRadius: 7, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2, paddingVertical: 4 },
-  habit: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  habit: { paddingVertical: 12 },
   notes: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
   notesInput: { minHeight: 116, textAlignVertical: 'top' },
 });

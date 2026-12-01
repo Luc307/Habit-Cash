@@ -6,7 +6,7 @@ import { actionPurple } from './app-palette';
 
 const darkColors = {
   controlSurface: '#344A6B', controlBorder: '#526A8A', controlShadow: '0 2px 5px #00000033',
-  background: '#263755', surface: '#304463', text: '#F7FAFF', secondary: '#B4C2D8',
+  background: '#101A2D', surface: '#304463', text: '#F7FAFF', secondary: '#B4C2D8',
   divider: '#4C6284', grid: '#405575', accent: '#D1AAFF', mint: '#94B7FF',
   highlight: '#FF8899', danger: '#FFB0BA', dangerSurface: '#4A2435', orange: '#FFB283',
   goal: '#F6CA70', goalGlow: '#F0AD36',
