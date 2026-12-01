@@ -1,12 +1,14 @@
 import { TabList, TabTrigger, useTabsWithChildren } from 'expo-router/ui';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Animated, Keyboard, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePageEntrance } from '../../components/motion';
 import { useFeedback } from '../../components/feedback';
 import { Icon, tabBarGutter, useTheme } from '../../components/ui';
 import { glassInk, glassWhite, GlassSurface } from '../../components/glass-surface';
 import { SwipePager, type TabController } from '../../components/swipe-pager';
+import { WaveLayout } from '../../components/wave-seam';
 import { useStore } from '../../data/store';
 import { useCompetitive } from '../../data/competitive';
 import { useRanked } from '../../data/ranked';
@@ -20,10 +22,12 @@ const tabs = [
   { name: 'compete', title: 'Compete', icon: 'Competitive' },
 ] as const;
 
+const tabNames = tabs.map(tab => tab.name);
+
 type TabRoute = TabController['state']['routes'][number];
 
-function GlassTabs({ state, navigation, scrollX, tabIndex, onTabPress }: TabController & {
-  scrollX: Animated.Value; tabIndex: number; onTabPress: (route: TabRoute) => void;
+function GlassTabs({ state, navigation, position, tabIndex, onTabPress }: TabController & {
+  position: SharedValue<number>; tabIndex: number; onTabPress: (route: TabRoute) => boolean;
 }) {
   const { colors, isDark } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
@@ -41,9 +45,10 @@ function GlassTabs({ state, navigation, scrollX, tabIndex, onTabPress }: TabCont
   const margin = Math.max(12, (safeWidth - 426) / 2);
   // Match the row's padding and gaps, including after viewport rotation.
   const tabWidth = (safeWidth - margin * 2 - padding * 2 - (tabs.length - 1) * gap) / tabs.length;
-  const position = Platform.OS === 'web' && !stored
-    ? tabIndex * (tabWidth + gap)
-    : scrollX.interpolate({ inputRange: [0, width * (tabs.length - 1)], outputRange: [0, (tabWidth + gap) * (tabs.length - 1)], extrapolate: 'clamp' });
+  const staticWeb = Platform.OS === 'web' && !stored;
+  const markerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(0, Math.min(tabs.length - 1, position.value)) * (tabWidth + gap) }],
+  }));
   const communityReady = account.signedIn && !!pendingCompetitionResult(stored?.competitive);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
@@ -56,7 +61,7 @@ function GlassTabs({ state, navigation, scrollX, tabIndex, onTabPress }: TabCont
     borderRadius: 32, boxShadow: '0 8px 22px #00000026',
   }, arrival(0)]}>
     <GlassSurface interactive style={{ borderRadius: 32, padding, flexDirection: 'row', gap }}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: padding, top: padding, bottom: padding, width: tabWidth, borderRadius: 25, borderCurve: 'continuous', backgroundColor: `${colors.accent}20`, borderWidth: 1, borderColor: `${colors.accent}33`, transform: [{ translateX: position }] }} />
+      <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: padding, top: padding, bottom: padding, width: tabWidth, borderRadius: 25, borderCurve: 'continuous', backgroundColor: `${colors.accent}20`, borderWidth: 1, borderColor: `${colors.accent}33` }, staticWeb ? { transform: [{ translateX: tabIndex * (tabWidth + gap) }] } : markerStyle]} />
       {tabs.map(({ name, title, icon }) => {
         const route = state.routes.find(route => route.name === name);
         if (!route) return null;
@@ -87,19 +92,20 @@ export default function TabLayout() {
   const feedback = useFeedback();
   const { width } = useWindowDimensions();
   const tabIndex = Math.max(0, tabs.findIndex(tab => tab.name === state.routes[state.index]?.name));
-  const [scrollX] = useState(() => new Animated.Value(tabIndex * width));
+  const localPosition = useSharedValue(tabIndex);
+  const position = useContext(WaveLayout)?.tabPosition ?? localPosition;
   const pressTab = (route: TabRoute) => {
     feedback('tap');
     const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-    if (!event.defaultPrevented && route.key !== state.routes[state.index]?.key) {
-      navigation.navigate(route.name, route.name === 'compete' ? undefined : route.params);
-    }
+    if (event.defaultPrevented || route.key === state.routes[state.index]?.key) return false;
+    navigation.navigate(route.name, route.name === 'compete' ? undefined : route.params);
+    return true;
   };
   return <NavigationContent><View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: 'transparent' }}>
-    <SwipePager tabIndex={tabIndex} tabCount={tabs.length} width={width} scrollX={scrollX} onSwipe={index => {
+    <SwipePager tabIndex={tabIndex} tabNames={tabNames} width={width} position={position} onSwipe={index => {
       const route = state.routes.find(route => route.name === tabs[index]?.name);
-      if (route) pressTab(route);
+      return route ? pressTab(route) : false;
     }} />
-    <GlassTabs {...controller} scrollX={scrollX} tabIndex={tabIndex} onTabPress={pressTab} />
+    <GlassTabs {...controller} position={position} tabIndex={tabIndex} onTabPress={pressTab} />
   </View></NavigationContent>;
 }

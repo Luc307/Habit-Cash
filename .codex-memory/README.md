@@ -75,3 +75,5 @@ Automatic practice opponents work in production and Playtest regardless of sourc
 Routine navigation fades outgoing content down and lifts incoming content into place. Web subpages and the main tabs share a 16-point travel. Native subpages use the platform stack's fade from below. Reduced motion switches directly. The return opening keeps its own staggered reveal.
 
 Horizontal swipes move one main tab at a time in the order Home, Plan, Progress, Goals, Compete. Home accepts a left swipe and Compete accepts a right swipe. Plan's filter row and interactive stock charts keep their own drag gestures.
+
+Dragging between main tabs reveals the adjacent page under the finger. The wave keeps its phase and bends between the measured, scroll-adjusted header heights. A completed Home–Plan swipe rebounds at the landing height. Reduced motion keeps the finger-controlled slide and settles immediately.

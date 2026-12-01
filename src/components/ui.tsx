@@ -11,7 +11,7 @@ import { useTheme } from './theme';
 import { glassInk, glassWhite, GlassSurface } from './glass-surface';
 import { usePageEntrance, useReducedMotion } from './motion';
 import { actionPurple, nightInk } from './app-palette';
-import { headerRowHeight, headerTopPadding, screenGutter, WaveLayout, waveHeight, wordmarkStyle } from './wave-seam';
+import { headerRowHeight, headerTopPadding, screenGutter, WaveLayout, WaveTab, waveHeight, wordmarkStyle } from './wave-seam';
 import { TickPerch, type TickFace } from './tick';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -124,11 +124,18 @@ export function Screen({
   const focused = useIsFocused();
   const wave = useContext(WaveLayout);
   const sharedHeader = isDocument || !showAccount ? null : wave;
+  const waveTab = useContext(WaveTab);
   const headerHeight = useRef(0);
   const offset = useRef(0);
+  const placeHeader = useCallback((height: number) => {
+    if (!sharedHeader || height <= 0) return;
+    const layout = { bottom: top + height, scrollOffset: offset, back, tabIndex: waveTab };
+    if (waveTab !== null) sharedHeader.measureTab(waveTab, layout);
+    if (focused) sharedHeader.place(layout);
+  }, [back, focused, sharedHeader, top, waveTab]);
   useLayoutEffect(() => {
-    if (focused && headerHeight.current > 0) sharedHeader?.place({ bottom: top + headerHeight.current, scrollOffset: offset, back });
-  }, [back, focused, sharedHeader, top]);
+    placeHeader(headerHeight.current);
+  }, [placeHeader]);
   const observeScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const nextOffset = Math.max(0, event.nativeEvent.contentOffset.y);
     if (Platform.OS === 'web' && focused) sharedHeader?.scrollY.setValue(nextOffset);
@@ -177,7 +184,7 @@ export function Screen({
         <View style={{ backgroundColor: isDocument ? colors.background : sharedHeader ? 'transparent' : nightInk }}
           onLayout={({ nativeEvent: { layout } }) => {
             headerHeight.current = layout.height;
-            if (focused && layout.height > 0) sharedHeader?.place({ bottom: top + layout.height, scrollOffset: offset, back });
+            placeHeader(layout.height);
           }}>
           <Animated.View style={[styles.content, { paddingHorizontal: gutter, paddingTop: headerTopPadding, paddingBottom: hero ? 5 : 12, gap: 11 }, arrival(0)]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: headerRowHeight }}>
@@ -190,7 +197,7 @@ export function Screen({
               </Pressable>}
               {!isDocument && <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, justifyContent: back ? 'flex-end' : 'flex-start' }}>
                 {!back && <TickPerch anchor={tick?.perch} active={!!tick?.active} face={tick?.face} hidden={tick?.hidden} />}
-                {!sharedHeader && <Text style={[wordmarkStyle, { flexShrink: 1 }]}>Habit Cash</Text>}
+                {(!sharedHeader || waveTab !== null) && <Text testID={waveTab !== null && focused ? "app-wordmark" : undefined} numberOfLines={1} style={[wordmarkStyle, { flexShrink: 1 }]}>Habit Cash</Text>}
               </View>}
               {!isDocument && !back && showAccount && <Pressable accessibilityRole="button" accessibilityLabel={needsAttention ? 'Account needs your attention' : 'Open your account'}
                 onPress={() => router.navigate('/account')} style={({ pressed }) => [control, { opacity: pressed ? .7 : 1 }]}>
