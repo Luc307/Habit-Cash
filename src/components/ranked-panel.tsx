@@ -210,11 +210,10 @@ export function RankedPanel({ requestedResult }: { requestedResult?: string }) {
       </View> : null}
     </CompetitionTab>}
     {match && <View style={{ gap: 28 }}>
-      {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
       <View style={{ gap: 8, paddingTop: 8 }}>
-        <Text accessibilityRole="header" style={styles.subheading}>{lobby ? 'Waiting to start' : reviewing ? 'Evidence review' : 'Round in progress'}</Text>
+        {(lobby || reviewing) && <Text accessibilityRole="header" style={styles.subheading}>{lobby ? 'Waiting to start' : 'Evidence review'}</Text>}
         <View style={{ gap: 4 }}>
-          <Text accessibilityLabel={lobby ? `${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts` : undefined} style={[styles.heading, { color: colors.accent, fontSize: 38, marginTop: 0, fontVariant: ['tabular-nums'] }]}>
+          <Text accessibilityRole={lobby || reviewing ? undefined : "header"} accessibilityLabel={lobby ? `${Math.ceil((match.startsAt - now) / 1000)} seconds until round starts` : undefined} style={[styles.heading, { color: colors.accent, fontSize: 38, marginTop: 0, textAlign: lobby || reviewing ? 'left' : 'center', fontVariant: ['tabular-nums'] }]}>
             {lobby ? countdown(match.startsAt - now) : timeLeft((deadline ?? now) - now)}
           </Text>
           <Text style={[styles.text, { fontWeight: '600' }]}>{lobby ? 'Starts' : reviewing ? 'Flagging ends' : 'Round ends'} {stamp(deadline ?? now)}</Text>
@@ -222,6 +221,7 @@ export function RankedPanel({ requestedResult }: { requestedResult?: string }) {
         {testSnapshot && <Text style={styles.small}>Private test round.</Text>}
         {practice && <Text style={styles.small}>Practice with simulated opponents. Your Elo stays the same.</Text>}
       </View>
+      {waitingResult && <Button quiet onPress={() => router.setParams({ result: waitingResult.id })}>Results ready</Button>}
       {!selected && (ranked.busy || processing) && <ActivityIndicator accessibilityLabel={processing ? 'Preparing photo' : 'Saving competitive action'} color={colors.accent} />}
       {notice && !selected ? <Text accessibilityLiveRegion="polite" style={styles.small}>{notice}</Text> : null}
       {ranked.error && !selected ? <View accessibilityRole="alert" style={{ gap: 8 }}><Copy>{ranked.error}</Copy><Button quiet onPress={() => { void ranked.refresh(); }}>Refresh</Button></View> : null}

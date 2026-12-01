@@ -21,15 +21,15 @@ export function useDeveloperShortcut(open: () => void, enabled = true) {
 
 export function CompetitionTab({ title, emblem, summary, children }: { title: string; emblem: ReactNode; summary: string; children: ReactNode }) {
   const { colors, styles } = useTheme();
-  const { height, fontScale } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const lineHeight = height < 480 ? 19 : 24;
-  return <View style={{ alignItems: 'center', gap: 10 }}>
-    {emblem}
-    <Text accessibilityRole="header" style={[styles.title, { fontSize: 40, letterSpacing: -1.1, textAlign: 'center' }]}>{title}</Text>
-    <View style={{ minHeight: 2 * lineHeight * fontScale, justifyContent: 'center' }}>
+  return <View style={{ flexGrow: 1, alignItems: 'center', gap: 24 }}>
+    <View style={{ flexGrow: 1, width: '100%', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+      {emblem}
+      <Text accessibilityRole="header" style={[styles.title, { fontSize: 40, letterSpacing: -1.1, textAlign: 'center' }]}>{title}</Text>
       <Text style={[styles.text, { color: colors.secondary, textAlign: 'center', fontSize: height < 480 ? 14 : 17, lineHeight }]}>{summary}</Text>
     </View>
-    <View style={{ width: '100%', maxWidth: 240, gap: 14 }}>{children}</View>
+    <View style={{ width: '100%', maxWidth: 320, gap: 14 }}>{children}</View>
   </View>;
 }
 

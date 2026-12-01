@@ -89,10 +89,10 @@ function CompeteContent({ linkedMode }: { linkedMode?: CompetitionMode }) {
     })}
   </GlassSurface>;
 
-  return <Screen title="Compete" back={!!linkedMode} workspaceSpacing={20}>
+  return <Screen title="Compete" back={!!linkedMode} fill workspaceSpacing={20}>
     {switcher}
     <Animated.View pointerEvents={switching ? 'none' : 'auto'} aria-hidden={switching} importantForAccessibility={switching ? 'no-hide-descendants' : 'auto'}
-      style={{ opacity: visibility, transform: [{ translateY: visibility.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
+      style={{ flexGrow: 1, opacity: visibility, transform: [{ translateY: visibility.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
       {visibleMode === 'community' ? <Communities /> : visibleMode === 'ranked'
         ? <RankedPanel key={local?.account} requestedResult={result} />
         : <ActivityIndicator accessibilityLabel="Loading rounds" color={colors.accent} />}
