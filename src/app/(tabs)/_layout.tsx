@@ -20,12 +20,15 @@ const tabs = [
   { name: 'compete', title: 'Compete', icon: 'Competitive' },
 ] as const;
 
-function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { scrollX: Animated.Value; tabIndex: number }) {
+type TabRoute = TabController['state']['routes'][number];
+
+function GlassTabs({ state, navigation, scrollX, tabIndex, onTabPress }: TabController & {
+  scrollX: Animated.Value; tabIndex: number; onTabPress: (route: TabRoute) => void;
+}) {
   const { colors, isDark } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
-  const feedback = useFeedback();
   const { state: stored } = useStore();
   const arrival = usePageEntrance(!!stored, 1, 170);
   // Match the static web markup until local data loads and the viewport is available.
@@ -64,12 +67,7 @@ function GlassTabs({ state, navigation, scrollX, tabIndex }: TabController & { s
         const unread = resultsReady + Number(matchReady);
         const notice = [resultsReady ? 'results ready' : '', matchReady ? 'opponents found' : ''].filter(Boolean).join(', ');
         return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={unread ? `${title}, ${notice}` : title} accessibilityState={{ selected }} aria-selected={selected}
-          onPress={() => {
-            feedback('tap');
-            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (event.defaultPrevented) return;
-            if (!selected) navigation.navigate(route.name, route.name === 'compete' ? undefined : route.params);
-          }}
+          onPress={() => onTabPress(route)}
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 51, borderRadius: 25, gap: 2, justifyContent: 'center', alignItems: 'center', opacity: pressed ? .76 : 1, transform: [{ scale: pressed ? .94 : 1 }] })}>
           <Icon name={icon} color={tint} size={21} />
@@ -85,12 +83,23 @@ export default function TabLayout() {
     <TabTrigger name="index" href="/" /><TabTrigger name="habits" href="/habits" />
     <TabTrigger name="tracking" href="/tracking" /><TabTrigger name="goals" href="/goals" /><TabTrigger name="compete" href="/compete" />
   </TabList> });
-  const { NavigationContent, state } = controller;
+  const { NavigationContent, state, navigation } = controller;
+  const feedback = useFeedback();
   const { width } = useWindowDimensions();
   const tabIndex = Math.max(0, tabs.findIndex(tab => tab.name === state.routes[state.index]?.name));
   const [scrollX] = useState(() => new Animated.Value(tabIndex * width));
+  const pressTab = (route: TabRoute) => {
+    feedback('tap');
+    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (!event.defaultPrevented && route.key !== state.routes[state.index]?.key) {
+      navigation.navigate(route.name, route.name === 'compete' ? undefined : route.params);
+    }
+  };
   return <NavigationContent><View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: 'transparent' }}>
-    <SwipePager tabIndex={tabIndex} width={width} scrollX={scrollX} />
-    <GlassTabs {...controller} scrollX={scrollX} tabIndex={tabIndex} />
+    <SwipePager tabIndex={tabIndex} tabCount={tabs.length} width={width} scrollX={scrollX} onSwipe={index => {
+      const route = state.routes.find(route => route.name === tabs[index]?.name);
+      if (route) pressTab(route);
+    }} />
+    <GlassTabs {...controller} scrollX={scrollX} tabIndex={tabIndex} onTabPress={pressTab} />
   </View></NavigationContent>;
 }
