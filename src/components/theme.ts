@@ -5,12 +5,12 @@ import { useStore } from '../data/store';
 import { actionPurple } from './app-palette';
 
 const darkColors = {
-  controlSurface: '#20324D', controlBorder: '#526A8A', controlShadow: '0 2px 5px #00000033',
-  background: '#101A2D', surface: '#182741', text: '#F7FAFF', secondary: '#B4C2D8',
-  divider: '#334563', grid: '#2A3B56', accent: '#D1AAFF', mint: '#94B7FF',
+  controlSurface: '#344A6B', controlBorder: '#526A8A', controlShadow: '0 2px 5px #00000033',
+  background: '#263755', surface: '#304463', text: '#F7FAFF', secondary: '#B4C2D8',
+  divider: '#4C6284', grid: '#405575', accent: '#D1AAFF', mint: '#94B7FF',
   highlight: '#FF8899', danger: '#FFB0BA', dangerSurface: '#4A2435', orange: '#FFB283',
   goal: '#F6CA70', goalGlow: '#F0AD36',
-  empty: '#23334F', glass: 'rgba(18,29,49,0.82)', selected: '#362943',
+  empty: '#23334F', glass: 'rgba(18,29,49,0.82)', selected: '#2D466C',
 };
 export type ThemeColors = typeof darkColors;
 const lightColors: ThemeColors = {
@@ -19,7 +19,7 @@ const lightColors: ThemeColors = {
   divider: '#CEDDF0', grid: '#DBE6F4', accent: actionPurple, mint: '#2452C2',
   highlight: '#B22B3D', danger: '#9C273B', dangerSurface: '#FBE2E7', empty: '#E0EAF7',
   goal: '#765F39', goalGlow: '#C8BBA3',
-  glass: 'rgba(250,252,255,0.82)', selected: '#F1E2F4', orange: '#9B4018',
+  glass: 'rgba(250,252,255,0.82)', selected: '#DFEBFC', orange: '#9B4018',
 };
 export const goalDash = '5 8';
 export const goalStrokeLayers = [

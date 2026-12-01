@@ -40,17 +40,7 @@ Habit Cash turns habit and task check-ins into movements on a fictional stock ch
 - Confirm check-ins after local persistence. Tick uses the committed stock values. Passive chart movement, sync and failed saves leave Tick at rest.
 - Review native navigation, wave motion, text entry, and photo capture on physical devices after changes to the relevant surfaces.
 
-## Roadmap to €10,000 in gross revenue
-
-Working target for [issue #13](https://github.com/Luc307/Habit-Cash/issues/13). Browser distribution continues while Luc evaluates partner offers. There is no paid plan or ad system today.
-
-| When | Action | Decision |
-| --- | --- | --- |
-| This week | Invite 10 adults through separately tagged playtest links. Ask three people to share their screen through the first saved check-in. Check BrainSoft-Apps' existing application and ask about browser support, revenue share, distribution ownership and required store release in the next reply. | Fix any repeated first-check-in blocker. Pursue BrainSoft-Apps if its offer supports the browser strategy or justifies reopening the store decision. |
-| After 14 days | Review first saved check-ins, week-two returns and written feedback. Ask returning users which specific feature would be worth paying for. Offer an optional pilot signup with a stated one-time price, without collecting money for an unavailable product. | Treat five price-aware signups as a working pilot threshold. Below that, revise the offer or audience before building checkout. |
-| Paid pilot | After payment, age and launch requirements are settled, validate a small one-time browser offer with the first 20 actual purchases. Track refunds, support time and acquisition source. | At €25 per sale, 400 sales produce €10,000 gross before refunds, tax, fees or a publisher share. Set a net target separately if needed. Expand the channel that produces repeatable paid conversion. |
-
-BrainSoft-Apps is the first partner lead. NaviStack declined free playtest promotion and invited contact after a native app has a paid tier and paying users. Revisit NaviStack if the native route is approved and meets those conditions. [BrainSoft-Apps publishing](https://brainsoft-apps.com/publishing/)
+[Marketing roadmap](MARKETING.md) covers revenue, recruitment, and publisher outreach.
 
 ## Stock rules
 
@@ -270,7 +260,7 @@ Run [Deploy to Oracle](https://github.com/Luc307/Habit-Cash/actions/workflows/de
 
 ### Run the playtest
 
-Start with the [recruitment shortlist](#first-recruitment-wave). Check the dashboard after the first invitations to confirm participants can reach their first check-in. Written feedback is available from day one with optional sharing enabled. The survey has three questions and a final optional text field for general thoughts. It opens in the browser when a participant returns after 14 days with sharing still enabled.
+Start with the [recruitment shortlist](MARKETING.md#first-recruitment-wave). Check the dashboard after the first invitations to confirm participants can reach their first check-in. Written feedback is available from day one with optional sharing enabled. The survey has three questions and a final optional text field for general thoughts. It opens in the browser when a participant returns after 14 days with sharing still enabled.
 
 #### Measure the first wave
 
@@ -289,99 +279,3 @@ Start with the [recruitment shortlist](#first-recruitment-wave). Check the dashb
 | Day-one and later written feedback | Count submissions reviewed per source and build. Note that the dashboard lists the latest 100. Multiple submissions may come from one installation. |
 
 For each candidate improvement, record the affected step, the observed count and denominator, and the feedback that supports the proposed cause. Reproduce reported bugs before fixing them. Prioritize repeated problems and confirmed blockers. Check the same measure in the next wave. Leave the reason undetermined when the only evidence is a last recorded step.
-
-#### Publisher summary template
-
-Fill this in after the cohort matures and the numbers are verified. Keep the aggregate evidence privately available for review. Use participant quotes only with explicit permission for publisher use.
-
-> **Habit Cash browser playtest**
->
-> **Enrollment and measurement period (UTC)** [start, end, snapshot time]
->
-> **Sources and versions** [verified posts, source tags, release commits and deployment dates]
->
-> **Participation** [n measured opt-in browser installations, n with a complete 14-day window]
->
-> **First check-in** [n/N] recorded a successful habit or task check-in within 14 days.
->
-> **Week-two return** [n/N] recorded activity in week two.
->
-> **Where participants stopped** [step, n/N, supporting feedback if available]
->
-> **Feedback** [surveys received / eligible installations, written feedback submissions reviewed, themes]
->
-> **Product response** [confirmed issue, change made or proposed, release or open item, follow-up measure]
->
-> **Limits** [self-selection, opt-in browser installations as a proxy for people, repeat-device risk, source and version coverage, survey response bias]
->
-> **Evidence and permissions** [date of private aggregate snapshot, release manifest references, quote permission status]
-
-### First recruitment wave
-
-Start with Betabound and a small group of adults who have agreed to receive a personal invitation. Keep one source tag per channel and record the first confirmed public URL and UTC time for any public listing. No recruitment listing is confirmed public for this wave.
-
-#### Betabound
-
-**Status (2026-11-21)** Submitted once. The form confirmed receipt. Editorial review is pending. A signed-out search showed no public listing.
-
-The announcement is free and reviewed. Betabound asks for a working beta and an entry page that explains how to join and send feedback. The current entry uses “Playtest” in the signup dialog. Betabound's FAQ asks for an explicit beta label, so ask whether they accept that wording if the reviewer flags it. Use Luc's approved contact address for editorial follow-up. [Announcement form](https://betabound.com/announce/) · [Developer FAQ](https://betabound.com/product-developer-faq/)
-
-**Product** Habit Cash
-
-**Form choices** Web · Personal/Home · Open · Now
-
-**Brief description** Check off a real habit and watch it move a fictional stock chart in this free, 14-day browser beta.
-
-**Beta URL** https://play.130-61-72-172.sslip.io/?source=betabound
-
-**Tester requirements** Adults 18+ with a mobile or desktop browser. Try one everyday routine at your own pace for up to 14 days.
-
-> Habit Cash makes a routine visible on a fictional stock chart. Pick one habit you already want to do and try logging it for up to 14 days. We’re looking for adults 18+ who can tell us what was confusing at the first check-in and what made them come back or stop. The free beta runs in your browser. Personal tracking needs no account. Activity sharing is optional. If you opt in, you can [send feedback from day one](https://play.130-61-72-172.sslip.io/playtest-feedback?source=betabound) and answer a short survey when you return after day 14.
-
-#### Personal invitations
-
-Use for a small first group of adults who welcome a beta invitation. Keep this source distinct from public listings.
-
-> I’m testing Habit Cash, a browser app where checking off a habit moves a fictional stock chart. If you’re 18+ and have one routine you want to try, could you use it for up to 14 days? I’d love to hear what feels easy or where you lose interest. It’s free and personal tracking needs no account. Sharing activity is optional. [Try the beta](https://play.130-61-72-172.sslip.io/?source=direct-invite) · [Send feedback](https://play.130-61-72-172.sslip.io/playtest-feedback?source=direct-invite)
-
-#### Peerlist Launchpad
-
-Reserve for a later wave. Peerlist invites project owners to get early users and feedback. Publishing requires a verified owner profile and the Monday launch window. Keep this cohort identifiable because the audience mainly consists of developers and designers. [Launchpad](https://peerlist.io/launchpad) · [Verification rule](https://peerlist.io/scroll/post/ACTHOK8Q9KRBE8GML2AMLAPBBR9689)
-
-> I built Habit Cash to see whether a fictional stock chart makes small habits easier to follow. I’m running a free, 14-day browser beta for adults 18+. Try logging one real habit and tell me whether the chart is clear after the first check-in. Personal tracking needs no account. Activity sharing is optional. [Try Habit Cash](https://play.130-61-72-172.sslip.io/?source=peerlist-launchpad) · [Send feedback](https://play.130-61-72-172.sslip.io/playtest-feedback?source=peerlist-launchpad)
-
-### Publisher outreach and playtest promotion
-
-#### BrainSoft-Apps
-
-**Status (2026-11-27)** Submitted as a beta with the source-tagged browser demo. The form confirmed receipt and says to expect a reply within three business days. [Publishing application](https://brainsoft-apps.com/publishing/)
-
-> I’m Luc, the developer of Habit Cash. It’s a habit tracker for iOS, Android, and the web that turns completed routines into movement on a fictional stock chart. Tick, the orange companion, makes a check-in and its result easy to follow. A free browser playtest is available. I’d like to discuss distribution and what evidence you look for in an early-stage productivity app. [Playtest](https://play.130-61-72-172.sslip.io/?source=brainsoft)
-
-#### NaviStack
-
-NaviStack handles growth and partnership inquiries through its general contact address. [NaviStack contact](https://navistack.app/contact)
-
-**Status** NaviStack declined free playtest coverage. They offered to revisit a performance-based partnership when a native store app has a paid tier and paying users.
-
-> I’m Luc, the developer of Habit Cash. It’s a browser-based habit tracker that turns completed routines into movement on a fictional stock chart. The free playtest lets people try the core experience without creating an account. Do you feature browser-based productivity apps or have an unpaid channel for sharing a playtest? [Playtest](https://play.130-61-72-172.sslip.io/?source=navistack)
-
-#### Scrappy Startups
-
-**Status (2026-11-27)** The free Productivity listing entered manual review. The receipt links to the planned listing. [Habit Cash listing](https://scrappystartups.com/startup/habit-cash)
-
-**Tagline** Check off habits and watch your fictional stock chart move.
-
-**Playtest URL** https://play.130-61-72-172.sslip.io/?source=scrappy-startups
-
-### Reddit status
-
-Pause Reddit for this wave. Five prior submissions were automatically filtered. Do not resubmit them or route around the filters.
-
-- r/TestMyApp (`1y0m3kf`)
-- r/SideProject (`1y0m4im`)
-- r/alphaandbetausers (`1y0mbc8`)
-- r/betatesters (`1y0mcej`)
-- r/ProductivityHQ (`1y284oj`). The moderation request failed with “You can’t message that user.”
-
-The earlier drafts are available in Git history. Before any later attempt, verify current rules, eligibility and placement. The old r/ProductivityApps thread is archived.
