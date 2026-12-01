@@ -26,3 +26,5 @@ Run `npm run lint` and `npm run typecheck` before marking changes complete. Use 
 3. Wait for GitHub Actions to finish. Oracle polls about every two minutes. Confirm both the [production manifest](https://tracker.130-61-72-172.sslip.io/oracle-release.json) and [Playtest manifest](https://play.130-61-72-172.sslip.io/oracle-release.json) contain the expected commit. Check that [production health](https://tracker.130-61-72-172.sslip.io/api/healthz) and [Playtest health](https://play.130-61-72-172.sslip.io/api/healthz) report `ok`.
 
 Use Actions for routine deployments. Reserve Bastion SSH and `scripts/deploy-oracle.ps1` for recovery or explicit maintenance. If the workflow passes and a live commit lags, check the release poll first. See [Oracle recovery](TECHNICAL.md#oracle-recovery) and [Playtest operations](TECHNICAL.md#playtest-operations).
+
+Keep it simple and efficient. Work structured.

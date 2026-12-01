@@ -8,6 +8,7 @@ import { Button, Copy, useTheme } from './ui';
 import { goalDash, goalStrokeLayers } from './theme';
 import { coolBlue, persimmon } from './app-palette';
 import { TickShape } from './tick';
+import { excludeTabSwipe } from './swipe-pager';
 
 export type Point = { at: number; value: number };
 function chartGeometry(points: Point[], width: number, zero: boolean, viewport?: ChartViewport, scale?: { min: number; max: number }, compact = false, boundsOnly = false) {
@@ -145,7 +146,11 @@ function ChartPlot({ points, history = points, explorable = false, resetTime = 0
     if (measured >= 84) setWidth(measured);
   }} style={{ gap: 8 }}>
     <View ref={surface} accessible accessibilityLabel={`Stock chart. Latest ${money(points.at(-1)!.value)}.${zoomable ? ' Pinch to zoom the milestone lines.' : selectable ? ' Touch and drag to inspect chart values.' : explorable ? ' Drag horizontally or vertically to move the chart. Pinch or use the mouse wheel to zoom.' : ''}`}
-      onTouchStart={e => { const touch = e.nativeEvent.touches[0]; if (touch) touchStart.current = { x: touch.pageX, y: touch.pageY }; }}
+      onTouchStart={e => {
+        if (selectable || navigating) excludeTabSwipe(e);
+        const touch = e.nativeEvent.touches[0];
+        if (touch) touchStart.current = { x: touch.pageX, y: touch.pageY };
+      }}
       onStartShouldSetResponder={e => selectable || navigating || zoomable && e.nativeEvent.touches.length > 1}
       onMoveShouldSetResponder={e => selectable || zoomable && e.nativeEvent.touches.length > 1 || navigating && shouldPanChart(e.nativeEvent.pageX - touchStart.current.x, e.nativeEvent.pageY - touchStart.current.y, e.nativeEvent.touches.length)}
       style={Platform.OS === 'web' ? { touchAction: selectable || navigating ? 'none' : 'pan-y' } as ViewStyle : undefined} onResponderTerminationRequest={() => !selectable && !navigating}
